@@ -7,7 +7,7 @@ only if you are still there. The tusker's blow is a charge in a straight line: s
 a tree, and stands stunned.
 """
 
-from ..tiles import DEPTH, DIRS
+from ..tiles import DEPTH, DIRS, TORCHES
 from .constants import cheb, sec, toward
 from .boss import Boss
 from .nyxwing import Nyxwing
@@ -36,7 +36,7 @@ PINCER_SEES, PINCER_WINDUP, PINCER_REST = 3, 0.6, 1.2
 STRAW_SEES, STRAW_WINDUP, STRAW_REST, STRAW_STEP = 14, 0.5, 1.5, 0.9
 WISP_SEES, WISP_LEAD, WISP_CALL = 9, 4, 6.0               # tiles; it keeps this far ahead of you; seconds between calls
 WYRM_SEES, WYRM_REACH, WYRM_WINDUP, WYRM_REST = 7, 2, 0.5, 2.0
-LIGHT, LIGHT_R = ("campfire", "fire"), 6
+LIGHT, LIGHT_R = ("campfire", "fire", *TORCHES.values()), 6
 
 
 BITE_HIGH = 4            # layers: how far up or down a bite reaches (two tiles: as far as your own hand, next to it)

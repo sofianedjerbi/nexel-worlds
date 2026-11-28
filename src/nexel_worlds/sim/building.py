@@ -161,7 +161,7 @@ class Building:
         if item not in PLACEABLE:
             raise ActionError("not_placeable", f"{item} cannot be placed. Placeable: "
                               f"{', '.join(sorted(PLACEABLE) + sorted(T.FILLERS))}")
-        block = PLACEABLE[item]
+        block = self._torch(x, y, args.get("wall")) if item == "torch" else PLACEABLE[item]
         if block in T.FOOTPRINT:
             return (yield from self._place_structure(a, item, block, x, y))
         if b != "none":
@@ -193,6 +193,18 @@ class Building:
             self.world.set_meta(x, y, {"text": text, "by": a.name})
         a.bump("placed")
         return {}
+
+    def _torch(self, x, y, wall):
+        """A torch's block: on the floor, or hung on the wall on that side of its tile (wall: N, E, S or W)."""
+        if not wall:
+            return T.TORCHES[None]
+        if wall not in T.DIRS:
+            raise ActionError("bad_args", "wall is N, E, S or W: the side of the tile its wall is on")
+        dx, dy = T.DIRS[wall]
+        on = self.world.block(x + dx, y + dy)
+        if on not in T.HANGS_ON:
+            raise ActionError("bad_target", f"a torch hangs on a wall ({', '.join(T.HANGS_ON)}), not on {on}", why="torch_wall", on=on)
+        return T.TORCHES[wall]
 
     def _structure_spot(self, a, block, x, y):
         anchor, tiles = T.footprint(block, x, y, a.x, a.y)

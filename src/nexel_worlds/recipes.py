@@ -28,7 +28,7 @@ RECIPES = {
         Recipe("sign", {"wood": 1}, {"sign": 1}, 2),
         Recipe("flag", {"wood": 1, "fiber": 1}, {"flag": 1}, 2),
         Recipe("campfire", {"wood": 3, "stone": 2}, {"campfire": 1}, 4),
-        Recipe("torch", {"wood": 1, "fiber": 1}, {"torch": 1}, 2),
+        Recipe("torch", {"wood": 1, "fiber": 1, "coal": 1}, {"torch": 4}, 2),
         Recipe("rope", {"fiber": 3}, {"rope": 1}, 3),
         Recipe("name_tag", {"plank": 1, "fiber": 1}, {"name_tag": 1}, 2),     # a name for an animal: used up on it (sim/animals.py)
         Recipe("wood_axe", {"wood": 3, "fiber": 1}, {"wood_axe": 1}, 4),            # the first tools: no workbench

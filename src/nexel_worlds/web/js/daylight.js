@@ -77,9 +77,9 @@ function lamp(g, cx, cy, r, color, a, shift, steps = LIGHT.steps) {
 //     open: your lantern under the sky, 0..1: none by day (the clock's: the owner, "remove the halo around the player, especially in daylight"), from the day's last dark (DUSK, read off the
 //     row above at the hour the night begins) up to the night's deepest, one line. (Not from .45 of dark: a pool of light round you in the day's last minutes; and no third number, .35, for
 //     "a fire casts the shadows", that nothing hangs on: the sun's shadow fades with dark by itself, sunland.js)}
-//   Light.lamp(what, roof) -> a lamp's strength: a fire 2; a person 1, under the land 2 (roof: hd_level.js cover: your lantern is the light there); else 0
+//   Light.lamp(what, roof) -> a lamp's strength: a fire or a torch 2; a person 1, under the land 2 (roof: hd_level.js cover: your lantern is the light there); else 0
 const Light = (() => {
-  const LAMPS = .2, NIGHT_AT = .75, FIRE = new Set(["^", "x", "fire"]);
+  const LAMPS = .2, NIGHT_AT = .75, FIRE = new Set(["^", "x", "fire", "I", "A", "D", "G", "P"]);   // (a fire, and a torch: sprites.js TORCH_AT)
   const darkOf = (t) => Math.max(0, Math.min(1, (1 - (.3 * t[0] + .59 * t[1] + .11 * t[2]) / 255) / .36)), DUSK = darkOf(lightAt(NIGHT_AT));
   let key = "", v = null;
   function now() {
@@ -89,5 +89,5 @@ const Light = (() => {
       open: Math.max(0, (dark - DUSK) / (1 - DUSK)) * (1 - n / 100)});
   }
   const lamp = (what, roof) => (what === "person" ? (roof ? 2 : 1) : FIRE.has(what) ? 2 : 0);
-  return {now, lamp};
+  return {now, lamp, fire: (c) => FIRE.has(c)};   // (fire: it throws no sun shadow, hd_cards.js)
 })();

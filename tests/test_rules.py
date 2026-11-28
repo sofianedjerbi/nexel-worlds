@@ -86,6 +86,7 @@ def test_no_rule_table_is_typed_in_the_client_again():
 # goes in rules.py's table instead (the bare plant a picked one leaves, tiles.js, was the last one typed: RULES.picked).
 # A table found that is not on this list fails, and so does one on it that names something the world does not have.
 KEPT = {
+    "sprites.js TORCH_AT": "art: where a torch's picture stands on its tile and up its wall",
     "assets.js LATE": "art: the sheets of the creatures drawn later than the rest",
     "blurbs.js BLURB": "words: what the book says of each thing",
     "bossbar.js BOSS_NAME": "words: a boss's name, written across the top on its bar",

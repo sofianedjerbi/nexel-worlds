@@ -45,7 +45,7 @@ def sound_names() -> set[str]:
     return set(re.findall(r'^@sfx\("([a-z_]+)"', (MUSIC / "sfx.py").read_text(), re.M))
 
 
-SOUNDS_LIKE = {"ladder": "fence"}     # pieces put down with the sound of another: a ladder goes up as a post does
+SOUNDS_LIKE = {"ladder": "fence", "torch": "sign"}     # pieces put down with the sound of another: a ladder goes up as a post does, a torch as a sign
 
 
 def place_maps(names: set[str]) -> tuple[dict, dict]:

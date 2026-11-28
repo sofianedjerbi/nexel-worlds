@@ -104,7 +104,16 @@ BLOCKS = [
     Block("cave_wall", "R", hardness=14, drops={"stone": 1}, tool="pickaxe", wall=True),   # underground rock
     Block("hole", "O", solid=False),          # dug down through the ground: walk onto it, you drop to the level below
     Block("ladder", "l", solid=False, flammable=True, hardness=4, drops={"ladder": 1}, tool="axe"),   # against something taller: up it (sim/climbing.py)
+    # a torch: a light like the campfire's (sim/wild.py LIGHT), on the floor or hung on the wall beside its tile
+    Block("torch", "I", solid=False, flammable=True, hardness=2, drops={"torch": 1}),
+    Block("torch_n", "A", solid=False, flammable=True, hardness=2, drops={"torch": 1}),
+    Block("torch_e", "D", solid=False, flammable=True, hardness=2, drops={"torch": 1}),
+    Block("torch_s", "G", solid=False, flammable=True, hardness=2, drops={"torch": 1}),
+    Block("torch_w", "P", solid=False, flammable=True, hardness=2, drops={"torch": 1}),
 ]
+# A torch's block, by the side of its tile the wall it hangs on is (None: it stands on the floor), and what it hangs on
+TORCHES = {None: "torch", **{d: "torch_" + d.lower() for d in DIRS}}
+HANGS_ON = ("wood_wall", "stone_wall")
 
 # Picking these leaves them bare (block, seconds until the fruit is back); digging the bare one removes it.
 PICKED = {"berry_bush": ("bare_bush", 180), "fruit_tree": ("bare_fruit_tree", 240)}
@@ -163,7 +172,7 @@ PLACEABLE = {
     "chest": "chest",
     "flower": "flower",
     "well": "well", "coop": "coop", "picnic_blanket": "picnic_blanket", "basket": "basket", "trough": "trough", "hay": "hay_bale",
-    "wood_wall": "wood_wall", "boat": "boat", "mailbox": "mailbox", "bed": "bed", "chair": "chair", "table": "table", "plant": "plant", "clock": "clock", "rug": "rug", "gate": "gate", "ladder": "ladder",
+    "wood_wall": "wood_wall", "boat": "boat", "mailbox": "mailbox", "bed": "bed", "chair": "chair", "table": "table", "plant": "plant", "clock": "clock", "rug": "rug", "gate": "gate", "ladder": "ladder", "torch": "torch",
 }
 # Items laid into the ground: item -> {ground it can go on: resulting ground}. One item, one obvious result
 # per surface; raw materials (wood, stone, fiber, ore) are never placeable themselves.
