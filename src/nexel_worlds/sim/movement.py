@@ -37,8 +37,8 @@ class Movement(Leaping):
         return self.thing(x, y, land).replace("_", " ") if land is not None and self.floors.get(x, y, land) else self.describe(x, y)
 
     def fell(self, a: Agent, layers: int) -> dict:
-        """Coming down `layers` at once: up to FALL_SAFE is nothing, each layer more hurts."""
-        if layers <= FALL_SAFE:
+        """Coming down `layers` at once: up to FALL_SAFE is nothing, each layer more hurts. Into water, nothing, whatever the height."""
+        if layers <= FALL_SAFE or self.swimming(a):
             return {}
         hurt = (layers - FALL_SAFE) * FALL_HP
         self.emit("fall", a.x, a.y, name=a.name, layers=layers, damage=hurt)

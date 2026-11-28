@@ -7,13 +7,16 @@
 // flecks a side that spread nearly twice as wide and last longer, with a churned line of white down the middle.
 
 const SWIM = {sink: 5, sinkMs: 150, line: 27, stroke: 260, tread: 700, wakeEvery: 110, wakeLife: 1400, dashStroke: 130, dashEvery: 45, dashLife: 2100};   // art px; sheet row of the waterline; ms
+const pool = (t) => wet(t[1]) && t[0] !== "V";              // a tile of standing water, nothing built over it
+// Coming down on (x, y) is into water: a fall there costs nothing, whatever its height (sim/movement.py fell, #246)
+const softLanding = (x, y) => { const t = tile(x, y); return !!t && pool(t); };
 function swimsAt(p, e) {
   if (e.sail) return false;
   // (you in the air, a jump's arc (leap.js) over the water: not in it. The tile under you is water, and you were drawn
   // swimming there, sunk to the face, while your name flew the arc over it: "teleported into the water")
   if (e.kind === "agent" && e.id === myId && Leap.on()) return false;
   const t = tile(Math.round(p.x), Math.round(p.y));
-  return t ? (wet(t[1]) && t[0] !== "V") || !!(e.swim && Flow.col(Math.round(p.x), Math.round(p.y))) : !!e.swim;   // (or in water that runs, deep enough: the server says, flow.js)
+  return t ? pool(t) || !!(e.swim && Flow.col(Math.round(p.x), Math.round(p.y))) : !!e.swim;   // (or in water that runs, deep enough: the server says, flow.js)
 }
 // The wake someone left: each mark two flecks of foam drifting apart and fading, in its own time. Drawn for a swimmer
 // and for someone who has just come out (characters.js): the marks behind them were all gone at once at the shore.
