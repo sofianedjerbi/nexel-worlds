@@ -243,6 +243,8 @@ def test_every_px_of_the_land_is_on_a_tile_and_the_sky_on_none(browser, server):
     assert len(sky) > 30 and sum(1 for p in sky if p[3] is not None) <= 2, [p for p in sky if p[3] is not None][:8]     # the clear sky: none (a point on a cliff's very edge aside)
     crest = g.js(f"Math.min(...Array.from({{length: 30}}, (_, n) => HdLook.screenOf({x} + .5, {y} - n, 0)[1]))")   # (the meadow's skyline, where the curved land's crest meets the far hills: #389)
     rims, on = g.js(RIM, [6, min(edge, crest) - 6, 6])
+    near = g.js(RIM, [int(min(edge, crest)) - 12, int(max(edge, crest)) + 6, 1])   # (and every row through the skyline itself, to the sky's edge: #389)
+    rims, on = rims + near[0], on + near[1]
     assert rims > 20 and not on, f"sky px beside the land's rim on a tile: {on[:12]} (of {rims} rims crossed, the sky's edge {edge}, the meadow's skyline {crest})"   # (the picture is whole art px: px by px, none of the sky)
     faces = g.js(FACES, [x, y])
     kinds = {k: sum(1 for f in faces if f[0] == k) for k in ("top", "south", "east", "west")}
