@@ -44,10 +44,12 @@ SHIM = """(() => { const K = %s; if (K === 1 || window.__pace) return; window.__
   // (a timer of N ms of the page's time fires once BOTH of its clocks have gone N ms on: when its turn comes short of
   // that (N / K real ms is no whole number of the machine's, and Date.now() is whole ms of it: at K 1.1 a 2500 ms note
   // read gone 2499.2 ms after it showed, #367), it waits out what is left. Its id is the page's: the same through a wait)
+  // (gone on, as a reader takes it: now - then. "Now has reached then + N" is not the same in floats: then + N is rounded, and
+  //  now - then came out 16.999999999999886 for a timer of 17, #427. now - then >= N here is >= N for any reader that read `then` before it set the timer)
   const ct = window.clearTimeout, on = new Map(); let ids = 1e9;
   window.setTimeout = (f, ms, ...a) => { if (typeof f !== "function") return st(f, Math.ceil((+ms || 0) / K), ...a);
-    const id = ++ids, N = +ms || 0, dD = Date.now() + N, dP = P.now() + N;
-    const go = () => { const left = Math.max(dD - Date.now(), dP - P.now()); if (left > 0) { on.set(id, st(go, Math.max(1, Math.ceil(left / K)))); return; } on.delete(id); f(...a); };
+    const id = ++ids, N = +ms || 0, d1 = Date.now(), p1 = P.now();
+    const go = () => { const left = N - Math.min(Date.now() - d1, P.now() - p1); if (left > 0) { on.set(id, st(go, Math.max(1, Math.ceil(left / K)))); return; } on.delete(id); f(...a); };
     on.set(id, st(go, Math.ceil(N / K))); return id; };
   window.clearTimeout = (id) => { const r = on.get(id); if (r === undefined) return ct(id); ct(r); on.delete(id); };
   window.setInterval = (f, ms, ...a) => si(f, Math.ceil((ms || 0) / K), ...a);
