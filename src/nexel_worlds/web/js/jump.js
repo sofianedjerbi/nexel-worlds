@@ -92,6 +92,7 @@ let fallQuake = null;                 // {t0, amp}: the ground shaking under you
 // the body's state (st.fall: {top, land: levels, t0, done}); anyone else reads the place (falling, jumping: below).
 const falling = (p) => BodyPlace.of(p).fall, jumping = (p) => BodyPlace.of(p).jump;
 function fallOf(p, now, st = BodyPlace.state(p)) {
+  const tile = [Math.round(p.x), Math.round(p.y)], from = st.tile || tile; st.tile = tile;   // (the tile it is seen on, and the one the frame before saw it on)
   // (you in a jump's arc (leap.js): the arc is your height, the ground under it whatever it is. A fall begun under the
   //  arc, over a hole three deep, drew you at the fall's height, the name at it too, while the arc went on: you went
   //  down into the hole, then up the fall's own curve again as the jump ended: "only the nametag jumps")
@@ -102,7 +103,13 @@ function fallOf(p, now, st = BodyPlace.state(p)) {
   const [ax, ay, bx, by, la, lb] = Floors.between(p), between = (ax !== bx || ay !== by) && la !== lb;
   const fwd = (ax === bx ? p.ty - p.y || p.fy : p.tx - p.x || p.fx) >= 0, down = between && fwd === la > lb;   // going to the lower one?
   const f = ax === bx ? p.y - ay : p.x - ax, u = la > lb ? f : 1 - f;         // how far from the higher tile's middle to the lower one's
+  // (a frame that took it off a higher tile onto a lower one: a frame of 100 ms goes from before the edge to the lower tile's middle in one. No frame
+  //  saw it past the edge between the two, so the fall waiting at the edge was dropped as a turn back, or never began: it came down the cliff's face
+  //  on the ground, no fall at all, #426. The fall begins on this frame, from the top. A step or two: further is a move of the world's, not a fall)
+  const far = Math.abs(tile[0] - from[0]) + Math.abs(tile[1] - from[1]), hi = far ? Floors.standOf(p, from[0], from[1]) : 0, lo = far ? Floors.standOf(p, tile[0], tile[1]) : 0;
+  const over = far > 0 && far <= 2 && hi - lo >= FALL.from && !Climb.onLadder(from[0], from[1], hi, tile[0], tile[1], lo);
   let F = st.fall;
+  if (!F && over) F = st.fall = {top: hi, land: lo, t0: now};
   if (!F) {
     if (!down || Math.abs(la - lb) < FALL.from || Climb.onLadder(ax, ay, la, bx, by, lb)) return null;
     if (mineWalking(p) && Leap.ledge(p, ...DIRV[walking.dir])) return null;   // (yours, walking: on the ground to the edge, and over it the jump's fall, leap.js dropDue. This one began on the tile before the edge, the eye on the ground under it at once: the body 13 px up the screen a frame)
@@ -118,8 +125,8 @@ function fallOf(p, now, st = BodyPlace.state(p)) {
     return {z: F.land, ground: F.land, air: false};
   }
   if (!F.t0) {                                            // to the edge, on the ground it leaves
-    if (!down) { st.fall = null; return null; }            // (turned back)
-    if (u < .5) return {z: F.top, ground: F.top, air: false};
+    if (!down && !over) { st.fall = null; return null; }   // (turned back)
+    if (u < .5 && !over) return {z: F.top, ground: F.top, air: false};
     F.t0 = now;
   }
   const t = (now - F.t0) / 1000, h = F.top - .5 * FALL.g / RELIEF_STEP * t * t, mine = p.e && p.e.kind === "agent" && p.e.id === myId;
