@@ -45,3 +45,17 @@ def test_a_hung_torch_lights_round_it_like_a_campfire(world):
     sim.world.set(x + 4, y - 3, block="wood_wall")
     sim.world.set(x + 4, y - 2, block="torch_n")
     assert sim.lit(x, y) and not sim.lit(x - 4, y)
+
+
+def test_a_torch_goes_by_a_pit_on_the_floor_and_on_its_wall(world):
+    """#442: what is placed by hand goes wherever a block goes, by a drop in the land too: a torch on a pit's rim,
+    on the floor or hung on a wall beside it."""
+    sim, a = world
+    a.add("torch", 2)
+    x, y = a.x, a.y
+    sim.world.set(x + 2, y, level=sim.world.level(x + 2, y) - 1)          # a pit dug in flat land: (x + 1, y) a rim
+    assert sim.world.rim(x + 1, y)
+    assert run(sim, a, "place", {"dir": "E", "item": "torch"})["ok"] and sim.world.block(x + 1, y) == "torch"
+    assert run(sim, a, "dig", {"dir": "E"})["ok"]
+    sim.world.set(x + 1, y - 1, block="stone_wall")
+    assert run(sim, a, "place", {"dir": "E", "item": "torch", "wall": "N"})["ok"] and sim.world.block(x + 1, y) == "torch_n"
