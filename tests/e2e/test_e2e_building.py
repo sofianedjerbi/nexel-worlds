@@ -116,3 +116,24 @@ def test_chest_store_and_take(game):
     game.press("0", 200)
     game.press("e", 800)                                 # empty hands: open (take out)
     assert game.inv("stone") == 5
+
+
+def test_a_wall_goes_by_a_dug_pit_as_a_block_does(game):
+    """The owner, 2026-11-28 (#439): holding a wall by a pit dug in flat land, E said "Nothing stays on the edge of a
+    hill" and placed nothing, where a block went. A pit makes the 8 tiles round it rims (lower ground beside them),
+    and nothing placed by hand stayed on a rim. What you place by hand goes wherever a block goes."""
+    x, y = game.pos()
+    lv = game.js(f"floorAt({x}, {y})")
+    low = "abcdefghijkl"[-lv] if lv <= 0 else str(lv - 1)
+    here = "abcdefghijkl"[-lv - 1] if lv < 0 else str(lv)
+    game.stamp(0, 0, ["..."], levels=[here + here + low])          # flat land, and a pit a level down two tiles east
+    game.settle(f"floorAt({x + 2}, {y}) === {lv - 1} && rimAt({x + 1}, {y})")
+    game.give(stone_wall=1)
+    game.hold_item("stone_wall")
+    game.face(1, 0)
+    said = game.actions()
+    assert "Nothing stays" not in said and "Place" in said, f"by the pit, a wall in hand, the keys say: {said!r}"
+    game.press("e")
+    game.settle(f"combAt({x + 1}, {y}) === '%'")
+    state = f"at ({x + 1}, {y}): {game.js(f'combAt({x + 1}, {y})')!r}, walls left {game.inv('stone_wall')}, toast {game.toast()!r}, keys {game.actions()!r}"
+    assert game.js(f"combAt({x + 1}, {y})") == "%" and game.inv("stone_wall") == 0, state
