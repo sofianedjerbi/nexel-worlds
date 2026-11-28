@@ -1,0 +1,40 @@
+# An experiment (#422), never merged: the same browser tests under Chrome settings, to measure what makes them faster.
+name: e2e bench
+on:
+  pull_request:
+    paths: [.github/workflows/e2e-bench.yml]
+permissions:
+  contents: read
+jobs:
+  bench:
+    name: bench ${{ matrix.variant }} ${{ matrix.rep }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [base, uncapped, lp1]
+        rep: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: "3.14"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked
+      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends mesa-vulkan-drivers
+      - run: nproc; lscpu | grep -E "Model name|^CPU\(s\)"
+      - name: tests
+        env:
+          BASE_ARGS: --use-angle=vulkan --enable-features=Vulkan --ignore-gpu-blocklist
+        run: |
+          case "${{ matrix.variant }}" in
+            base) export E2E_CHROME_ARGS="$BASE_ARGS" ;;
+            uncapped) export E2E_CHROME_ARGS="$BASE_ARGS --disable-frame-rate-limit --disable-gpu-vsync" ;;
+            lp1) export E2E_CHROME_ARGS="$BASE_ARGS"; export LP_NUM_THREADS=1 ;;
+          esac
+          start=$(date +%s)
+          uv run pytest -m e2e -n 0 -q --durations=15 --timeout=300 \
+            tests/e2e/test_e2e_hd_far.py tests/e2e/test_e2e_subpx.py tests/e2e/test_e2e_target.py || true
+          echo "BENCH ${{ matrix.variant }} ${{ matrix.rep }} $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
