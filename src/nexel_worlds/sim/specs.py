@@ -51,7 +51,8 @@ TOOL_SPECS = {
                     "the floor you stand level with) comes back into your pack, what stands on it first. "
                     "Out of a hole, or up through the land, cut a step: dig dir=up (the block over your head, if there is one), dig the block in front at z = your z + 2 "
                     "(your head's height), then jump that way: you land on the block left under it. Again for each layer"},
-    "place": {"args": {**DIR_ARG, "item": "str", "text": "str (what a sign or a flag says, optional)", "z": "int (optional): a height, to build over the ground"},
+    "place": {"args": {**DIR_ARG, "item": "str", "text": "str (what a sign or a flag says, optional)", "z": "int (optional): a height, to build over the ground",
+                       "wall": "N|E|S|W (optional): a torch hangs on the wall on that side of the tile"},
               "desc": "place an item: furniture/walls/etc. as blocks; a block of the land (dirt, stone_block) fills holes or water, and on open ground raises it a layer (dug again it is the same block); path lays cobble, plank makes a bridge (water) or floor (land); "
                       "roof lays a roof block over that tile, a storey up (3 layers: it rests on a wall or door under it, or holds to a block beside it; you can stand on it; under a roof you are sheltered). "
                       "stairs put beside a place 2 to 7 layers higher lay the whole flight down from it (a stairs a step); a ladder goes against something taller and is climbed by walking into it (placed facing a wall 2 to 12 layers higher than you, it stands on your own tile against that wall). "

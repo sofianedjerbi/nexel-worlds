@@ -206,6 +206,28 @@ GEN["bone"] = [
         "         oeeeeo ", "          oHeeo ", "           ooo  ", "                "]
 
 
+# The torch you place (#431, the owner's pick of the mockup: size S): a 2-px stick, its coal head (k, its ember r dark g
+# when unlit), a small flame of two flicker frames; on the floor, or hung on a wall: n the north wall's face (a plank at
+# its foot), s the south wall seen from behind, w the west wall from the side (a short stick out of a 1-px plank), e w
+# mirrored. Each "torch_<side>", "_lit0", "_lit1": the client stands it on its wall (sprites.js TORCH_AT)
+def _torches():
+    flame = (["       y        ", "      yYr       ", "       Yr       "], ["                ", "       y        ", "      yYr       "])
+    side = (["  y             ", "  Yr            "], ["   y            ", "  Yr            "])
+    body = {"floor": ["       kr       "] + ["       oW       "] * 4 + ["       oo       "],
+            "n": ["       kr       "] + ["       oW       "] * 2 + ["      oWWo      ", "      oooo      "],
+            "s": ["       kr       "] + ["       oW       "] * 3 + ["      oWWo      ", "      oooo      "],
+            "w": ["  kr            ", "o oW            ", "ooW             ", "o               "]}
+    for k, b in body.items():
+        f0, f1 = side if k == "w" else flame
+        for tag, rows in (("", [" " * 16] * len(f0) + [r.replace("r", "g") for r in b]), ("_lit0", f0 + b), ("_lit1", f1 + b)):
+            cell = [" " * 16] * (16 - len(rows)) + rows
+            GEN[f"torch_{k}{tag}"] = cell
+            if k == "w":
+                GEN[f"torch_e{tag}"] = [r[::-1] for r in cell]
+
+
+_torches()
+
 def gen_sheet():
     """The generated sprites in one strip, 16 px each, and their names in its order (web/assets gen.png, gen.txt)."""
     names = list(GEN)

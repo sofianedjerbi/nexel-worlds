@@ -59,7 +59,21 @@ function objectSprite(c, x, y, t, out) {
   const s5 = s[5] + dx, s6 = s[6] + dy; if (!out) return [s[0], s[1], s[2], s[3], s[4], s5, s6];
   if (s !== out) for (let i = 0; i < 5; i++) out[i] = s[i]; out[5] = s5; out[6] = s6; return out;
 }
+// A TORCH (#431): its cell of gen.png on a canvas of its own, TORCH_AT[c][1] px tall with the art in its top 16 rows. It
+// stands on its canvas's last row (hd_cards.js PLAIN), so a wall torch's art is lifted up its wall: [the wall it hangs on,
+// canvas height, dx, dy], the owner's pick of the mockup (the north one's plank 6 px up the wall's face, a south one's
+// head and flame over its wall, the side ones close to theirs). Lit when the lamps are (daylight.js), flickering like the campfire
+const TORCH_AT = {I: ["floor", P, 0, -6], A: ["n", 22, 0, -18], G: ["s", 20, 0, -6], P: ["w", 20, -3, -12], D: ["e", 20, 3, -12]}, torchCells = new Map();
+function torchSprite(c, x, t) {
+  const [k, h, dx, dy] = TORCH_AT[c], n = "torch_" + k + (Light.now().lamps ? (Math.floor(t * 6 + x) % 2 ? "_lit1" : "_lit0") : "");
+  let cv = torchCells.get(n);
+  if (!cv) { if (!IMG.gen || !IMG.gen.complete || GEN[n] === undefined) return null;
+    cv = document.createElement("canvas"); cv.width = P; cv.height = h; cv.id = n;      // (an id: a picture is kept by its sheet's src or id)
+    cv.getContext("2d").drawImage(IMG.gen, GEN[n] * P, 0, P, P, 0, 0, P, P); torchCells.set(n, cv); }
+  return S7(cv, 0, 0, P, h, dx, dy);
+}
 function spriteOf(c, x, y, t) {
+  if (TORCH_AT[c]) return torchSprite(c, x, t);
   const h = hash(x, y, 21);
   switch (c) {
     case "T": {
