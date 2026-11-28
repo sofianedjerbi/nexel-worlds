@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DURATIONS = ROOT / "tests/e2e/durations.json"
 REPO = "sofianedjerbi/nexel-worlds"
-RUNNERS = 16          # of the account's 20: the other checks of the run keep theirs
+RUNNERS = 20          # the account's 20: the run's other checks are done by the time the shards start (#422)
 TARGET = 300          # s of tests a runner: with its ~20 s of setup, the run's wall time is about this
 LINE = re.compile(r"(\d+(?:\.\d+)?)s (?:setup|call|teardown)\s+(tests/e2e/[^\s:]+\.py)::")
 

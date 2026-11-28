@@ -165,10 +165,10 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      # 16 at once, a pull request's like main's: one wave of shards, ~10 min, where 2 at a time made a pull request's 16
-      # shards take ~60 (#422). (The 2 was for ~10 agents' pull requests at once, #47/#212; a pull request's older run is
-      # cancelled by its newer push, above, and a main run waiting for runners still starts in full, in one wave)
-      max-parallel: 16
+      # every shard at once (tools/e2e_shards.py RUNNERS, the account's 20), a pull request's like main's: one wave, where 2
+      # at a time made a pull request's 16 shards take ~60 min (#422). (The 2 was for ~10 agents' pull requests at once,
+      # #47/#212; a pull request's older run is cancelled by its newer push, above)
+      max-parallel: 20
       matrix:
         files: ${{ fromJSON(needs.e2e-plan.outputs.shards) }}
     steps:
