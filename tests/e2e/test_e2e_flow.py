@@ -83,7 +83,10 @@ def test_a_can_poured_on_flat_ground_is_drawn_thinner_as_it_runs_out(browser, se
         g.give(watering_can=1)
         meadow = g.js(TILE, [x + 2, y - 3, 0])
         g.act("water", dir="E", **{"with": "watering_can", "pour": True})
-        g.wait(f"Flow.at({x + 1}, {y}, 1) === 8 && Flow.at({x + 1}, {y - 6}, 1) === 2", 15000)
+        # (all of the run, its last tile too: it comes a step of the world after the one before it, and is drawn in over
+        #  the frames that follow. Waited to the tile before only, the land was at rest, then the last tile came and was
+        #  read half drawn, between water and meadow: #445)
+        g.wait(f"Flow.at({x + 1}, {y}, 1) === 8 && Flow.at({x + 1}, {y - 7}, 1) === 1", 15000)
         g.rest()
         shot(g, "poured")
         levels = g.js(f"[0, 1, 2, 3, 4, 5, 6, 7].map((d) => Flow.at({x + 1}, {y} - d, 1))")
@@ -91,7 +94,7 @@ def test_a_can_poured_on_flat_ground_is_drawn_thinner_as_it_runs_out(browser, se
         near, far = g.js(TILE, [x + 1, y - 2, 0.75]), g.js(TILE, [x + 1, y - 7, 0.12])
         # (its levels are its face's height; its thin end is water still, the tint of the rest: it was a film "hardly
         # tinted", a pale box at the end of every run, the owner's "light box over the sand")
-        assert min(blue(near), blue(far)) > blue(meadow) + 25 and abs(blue(near) - blue(far)) < 15, (near, far, meadow)
+        assert min(blue(near), blue(far)) > blue(meadow) + 25 and abs(blue(near) - blue(far)) < 15, f"near {near}, far {far}, meadow {meadow}, levels {levels}"
     finally:
         tidy(g, x, y)
 
