@@ -158,6 +158,14 @@ def test_sprint_jumping_down_off_a_high_step_you_go_on_south_never_put_back(game
     print("frames", r, "told", game.js("__told"), "world", game.server())         # (shown when it fails)
     assert not [i for i, v in enumerate(r) if v[1] == -1], [v for v in r if v[1] == -1][:4]
     assert not [(a[0], b[0]) for a, b in zip(r, r[1:]) if b[0] < a[0] - .05], [(a[0], b[0]) for a, b in zip(r, r[1:]) if b[0] < a[0] - .05][:4]
+    # (and the world has answered all it was told, the last `stop` too: it says the tile the screen stopped on, and the world,
+    #  a tile further by then, goes back to it (sim/movement.py _tool_stop). Read before that answer the world is still the
+    #  tile further: page (6, 20), world (6, 21), its action "stop", the stop in `told` without its answer: #443. What the
+    #  world last said (meObs) was the tile it passed on its way, the same as the screen's: no wait at all)
+    try:
+        game.wait("__told.every((t) => t.length === 4)", 4000)
+    except Exception as e:
+        raise AssertionError(str({"unanswered": game.js("__told.filter((t) => t.length < 4)"), "page": game.pos(), "world": game.server()})) from e
     game.wait("myPos().x === meObs.self.x && myPos().y === meObs.self.y", 4000)
     agree(game)
     assert game.pos()[1] >= y + 5 and not game.errors, (game.pos(), y, game.errors)
