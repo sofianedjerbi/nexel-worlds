@@ -74,3 +74,28 @@ def test_a_drop_of_two_layers_is_still_a_hop_and_three_a_short_fall(game):
     game.stamp(-1, -1, ["..."] * 3, levels=["333"] * 3); game.rest()
     assert step(.3) == [True, True] and step(.6)[0]            # three: a fall (it walks to the edge, then drops)
     assert game.server()["hp"] == 20
+
+
+# every frame takes `ms` (a spin on the machine's clock), and each says [your x, in a fall, in the air, the height it draws you at]
+SLOW = """(ms) => { window.__s = []; const f = () => { const t = performance.now(); while (performance.now() - t < ms) { /* spin */ }
+  const p = ents.get('agent' + myId), fl = falling(p); __s.push([+p.x.toFixed(2), fl ? 1 : 0, fl && fl.air ? 1 : 0, fl ? +fl.z.toFixed(2) : null]); requestAnimationFrame(f); };
+  requestAnimationFrame(f); return 1; }"""
+
+
+@pytest.mark.realtime   # (frames made slow on purpose, by a busy wait: test_e2e_tap_slow.py)
+@pytest.mark.parametrize("ms", [100, 200])
+def test_moved_off_a_tower_on_a_slow_page_you_still_fall(game, ms):
+    """The world moves you off a tower eight layers high, on a page whose frames take 100 ms and more: you fall, through
+    the air, as on a fast one. A frame took you from before the edge to the lower tile's middle: the fall waiting at the
+    edge was dropped as a turn back, or never began, and you came down the tower's face on the ground (#430)."""
+    game.clear_area(10)
+    game.stamp(-1, -1, ["..."] * 3, levels=["888"] * 3); game.rest()       # a tower eight layers high under you
+    game.rpc("dev_needs", hp=20, hunger=17)
+    x, y = game.pos()
+    game.js(SLOW, ms)
+    game.rpc("dev_teleport", x=x + 2, y=y)                                 # (two tiles east: off the tower, on the ground beside it)
+    game.wait(f"(() => {{ const p = ents.get('agent' + myId); return p.x === {x + 2} && !falling(p); }})()", timeout=20000)
+    r = game.js("__s")
+    said = str({"[x, in a fall, in the air, drawn at] a frame": r})
+    assert any(v[2] for v in r), said                                      # in the air, a frame at the least: the one that took you over
+    assert next(v[3] for v in r if v[2]) > 7, said                         # from the top: that frame draws you up there still
