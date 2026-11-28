@@ -105,11 +105,11 @@ BLOCKS = [
     Block("hole", "O", solid=False),          # dug down through the ground: walk onto it, you drop to the level below
     Block("ladder", "l", solid=False, flammable=True, hardness=4, drops={"ladder": 1}, tool="axe"),   # against something taller: up it (sim/climbing.py)
     # a torch: a light like the campfire's (sim/wild.py LIGHT), on the floor or hung on the wall beside its tile
-    Block("torch", "I", solid=False, flammable=True, hardness=2, drops={"torch": 1}),
-    Block("torch_n", "A", solid=False, flammable=True, hardness=2, drops={"torch": 1}),
-    Block("torch_e", "D", solid=False, flammable=True, hardness=2, drops={"torch": 1}),
-    Block("torch_s", "G", solid=False, flammable=True, hardness=2, drops={"torch": 1}),
-    Block("torch_w", "P", solid=False, flammable=True, hardness=2, drops={"torch": 1}),
+    Block("torch", "|", solid=False, flammable=True, hardness=2, drops={"torch": 1}),
+    Block("torch_n", "{", solid=False, flammable=True, hardness=2, drops={"torch": 1}),
+    Block("torch_e", "]", solid=False, flammable=True, hardness=2, drops={"torch": 1}),
+    Block("torch_s", "}", solid=False, flammable=True, hardness=2, drops={"torch": 1}),
+    Block("torch_w", "[", solid=False, flammable=True, hardness=2, drops={"torch": 1}),
 ]
 # A torch's block, by the side of its tile the wall it hangs on is (None: it stands on the floor), and what it hangs on
 TORCHES = {None: "torch", **{d: "torch_" + d.lower() for d in DIRS}}

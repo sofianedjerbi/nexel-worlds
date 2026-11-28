@@ -59,3 +59,13 @@ def test_a_torch_goes_by_a_pit_on_the_floor_and_on_its_wall(world):
     assert run(sim, a, "dig", {"dir": "E"})["ok"]
     sim.world.set(x + 1, y - 1, block="stone_wall")
     assert run(sim, a, "place", {"dir": "E", "item": "torch", "wall": "N"})["ok"] and sim.world.block(x + 1, y) == "torch_n"
+
+
+def test_no_tile_shadows_a_body_in_the_grid_legend():
+    """#446: the torches had the letters of the Nyxwing (A), Old Mossback (G), a person (P), a tusker (D) and a pincer
+    (I); the tiles came last in the legend, so an agent read a north-wall torch as the Nyxwing. One letter, one thing."""
+    from nexel_worlds.sim.specs import BODIES, LEGEND
+    from nexel_worlds.tiles import BLOCKS, GROUNDS
+    tiles = [b.char for b in BLOCKS if b.name != "none"] + [g.char for g in GROUNDS]
+    assert len(tiles) == len(set(tiles)) and not set(tiles) & set(BODIES), sorted(set(tiles) & set(BODIES))
+    assert {LEGEND[c] for c in BODIES} == set(BODIES.values())

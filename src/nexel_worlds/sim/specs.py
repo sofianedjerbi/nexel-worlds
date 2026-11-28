@@ -3,7 +3,7 @@
 from ..tiles import BLOCKS, GROUNDS
 from .constants import SAY_R, SHOUT_R
 
-LEGEND = {
+BODIES = {     # who and what moves, in the grid: one letter each, none a tile's (tests/test_torch.py)
     "@": "you", "P": "person", "c": "chicken (food)", "k": "cow (food)",
     "D": "tusker (a boar: charges in a straight line, step aside)", "I": "pincer (a shore crab: snaps if you stand next to it)",
     "S": "strawman (a scarecrow: walks toward you at night, fears firelight)",
@@ -17,6 +17,9 @@ LEGEND = {
     "G": "Old Mossback (a giant tortoise, three tiles wide, asleep until hit: back off when it rises, step aside when its head pulls in)",
     "s": "sporeling (a small walking mushroom: one hit kills it)",
     "A": "Nyxwing (a dragon of the night sky, three tiles wide, always flying: get out of its line when its jaws glow, find the gaps in its rings of stars, run from its shadow, get far when its tail coils)",
+}
+LEGEND = {
+    **BODIES,
     "$": "items on ground",
     **{g.char: g.name for g in GROUNDS},
     **{b.char: b.name for b in BLOCKS if b.name != "none"},
