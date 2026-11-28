@@ -63,7 +63,7 @@ function objectSprite(c, x, y, t, out) {
 // stands on its canvas's last row (hd_cards.js PLAIN), so a wall torch's art is lifted up its wall: [the wall it hangs on,
 // canvas height, dx, dy], the owner's pick of the mockup (the north one's plank 6 px up the wall's face, a south one's
 // head and flame over its wall, the side ones close to theirs). Lit when the lamps are (daylight.js), flickering like the campfire
-const TORCH_AT = {I: ["floor", P, 0, -6], A: ["n", 22, 0, -18], G: ["s", 20, 0, -6], P: ["w", 20, -3, -12], D: ["e", 20, 3, -12]}, torchCells = new Map();
+const TORCH_AT = {"|": ["floor", P, 0, -6], "{": ["n", 22, 0, -18], "}": ["s", 20, 0, -6], "[": ["w", 20, -3, -12], "]": ["e", 20, 3, -12]}, torchCells = new Map();
 function torchSprite(c, x, t) {
   const [k, h, dx, dy] = TORCH_AT[c], n = "torch_" + k + (Light.now().lamps ? (Math.floor(t * 6 + x) % 2 ? "_lit1" : "_lit0") : "");
   let cv = torchCells.get(n);

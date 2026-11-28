@@ -79,7 +79,7 @@ function lamp(g, cx, cy, r, color, a, shift, steps = LIGHT.steps) {
 //     "a fire casts the shadows", that nothing hangs on: the sun's shadow fades with dark by itself, sunland.js)}
 //   Light.lamp(what, roof) -> a lamp's strength: a fire or a torch 2; a person 1, under the land 2 (roof: hd_level.js cover: your lantern is the light there); else 0
 const Light = (() => {
-  const LAMPS = .2, NIGHT_AT = .75, FIRE = new Set(["^", "x", "fire", "I", "A", "D", "G", "P"]);   // (a fire, and a torch: sprites.js TORCH_AT)
+  const LAMPS = .2, NIGHT_AT = .75, FIRE = new Set(["^", "x", "fire", "|", "{", "]", "}", "["]);   // (a fire, and a torch: sprites.js TORCH_AT)
   const darkOf = (t) => Math.max(0, Math.min(1, (1 - (.3 * t[0] + .59 * t[1] + .11 * t[2]) / 255) / .36)), DUSK = darkOf(lightAt(NIGHT_AT));
   let key = "", v = null;
   function now() {
