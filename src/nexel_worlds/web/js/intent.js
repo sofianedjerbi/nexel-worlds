@@ -105,7 +105,6 @@ function intent0(p, brk, t, c, g, flower, ent, s) {
   // placing the selected item
   if (selected && !brk) {
     const it = selected, block = PLACEABLE_BLOCK[it];
-    if (placeable(it) && rimAt(p.x, p.y)) return {text: "Nothing stays on the edge of a hill", ghost: it, ok: false};
     // containers first: clicking a chest, basket or trough with anything selected puts it in (`uses`: what you hold
     // goes there, so E does not eat it: keyboard.js facingNow; `uses` "faced": only the one you face)
     if (c === "e" && it !== "torch") return FEEDS.includes(it) ? {text: "Fill trough", uses: true, run: (d) => act("store", {dir: d, item: it, n: meObs.self.inventory[it] || 1})}

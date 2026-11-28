@@ -133,8 +133,6 @@ class Building:
             return (yield from up)
         x, y = self.target(a, args)
         item = str(args.get("item", ""))
-        if self.world.rim(x, y):
-            raise ActionError("cliff_edge", "nothing stays on the edge of a hill: build further in")
         if not a.count(item):
             raise ActionError("missing_item", f"you have no {item}", item=item, have=0)
         if item == "hob":                                  # a hob set down is lit: a creature, and yours (hob.py)

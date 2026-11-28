@@ -73,15 +73,6 @@ def test_generated_land_has_hills_and_peaks():
     assert gen_chunk(7, 5, 1) == gen_chunk(7, 5, 1)          # deterministic
 
 
-def test_nothing_is_built_on_a_hills_rim(world):
-    sim, a = world
-    plateau(sim, a)
-    assert sim.world.edge(a.x + 2, a.y - 2) and sim.world.rim(a.x + 4, a.y - 4) and not sim.world.rim(a.x + 2, a.y - 4)
-    a.add("chest", 1)
-    a.x, a.y = a.x + 2, a.y - 1                              # under the cliff: placing on its edge is refused
-    assert run(sim, a, "place", {"dir": "N", "item": "chest"})["error"] == "cliff_edge"
-
-
 def test_nothing_generates_on_a_rim():
     from nexel_worlds.gen import gen_cave, gen_level
     for cx in range(4, 9):
