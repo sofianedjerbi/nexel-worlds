@@ -249,14 +249,17 @@ def test_space_in_a_boat_moves_neither_the_boat_nor_your_name(game):
     and a jump's shadow was drawn, the boat and the sailor did not move. A body in a boat is in a boat (body_place.js:
     one mode for all that draws it): its name stays, no shadow."""
     game.clear_area(8)
-    game.stamp(1, -6, ["~~~~~~"] * 6)
-    game.give(boat=1)
+    game.stamp(1, -6, ["~~~~~~"] * 6); game.give(boat=1)
     game.rpc("dev_teleport", x=game.pos()[0] + 1, y=game.pos()[1]); game.arrive()
     game.hold_item("boat"); game.face(0, -1)
-    game.press("e", 800)
-    x, y = game.pos()
-    game.js(f"act('move_to', {{x: {x}, y: {y - 1}}})")
-    game.wait("meObs.self.sailing && ents.get('agent' + myId).e.sail", 5000)
+    x, y = game.pos(); game.press("e")
+    # (the boat on the water, as the world answered, before the step into it: 0.8 s was slept and the step sent whatever the page had; the answer later, you swam, never "sailing": #449)
+    try:
+        game.wait(f"combAt({x}, {y - 1}) === 'V' && !pendingAct && !busy", 8000)
+        game.js(f"act('move_to', {{x: {x}, y: {y - 1}}})")
+        game.wait("meObs.self.sailing && ents.get('agent' + myId).e.sail", 5000)
+    except Exception as e:
+        raise AssertionError(str({"boat": game.js(f"combAt({x}, {y - 1})"), "boats": game.inv("boat"), "toast": game.toast(), "world": game.server()})) from e
     game.rest()
     game.js(NAMED)
     game.frames(3)
