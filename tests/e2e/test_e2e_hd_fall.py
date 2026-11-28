@@ -9,7 +9,7 @@ from test_e2e_hd_sun import hd
 # a px of the land's top at (x, y, z), a tile's fraction in: the sum of r, g, b
 PX = """([x, y, z]) => { const p = HdLook.screenOf(x, y, z), k = devicePixelRatio, d = HdLook.read(Math.round(p[0] * k), Math.round(p[1] * k), 1, 1).data; return d[0] + d[1] + d[2]; }"""
 REC = """(() => { window.__r = []; window.__on = true; const f = () => { const p = ents.get('agent' + myId), fl = falling(p, performance.now());
-  __r.push([HdLook.level[0], HdLook.level[1], fl && fl.air ? 1 : 0, performance.now(), Leap.on() || Leap.gliding() ? 1 : 0]); if (__on) requestAnimationFrame(f); }; requestAnimationFrame(f); return 1; })()"""
+  __r.push([HdLook.level[0], HdLook.level[1], (fl && fl.air) || Leap.on() || Leap.gliding() ? 1 : 0, performance.now(), Leap.on() || Leap.gliding() ? 1 : 0]); if (__on) requestAnimationFrame(f); }; requestAnimationFrame(f); return 1; })()"""
 
 
 def cliff(g):
@@ -40,20 +40,26 @@ def test_the_edge_over_a_drop_that_hurts_has_no_dark_rim_as_a_step_has_none(brow
 
 
 @pytest.mark.stepped   # (the eye's move frame by frame: the page's time a 60th a frame, whatever the machine, #426)
-def test_off_a_cliff_the_eye_stays_while_you_fall_and_comes_down_with_no_jump(browser, server):
+@pytest.mark.parametrize("by", ["world", "key"])
+def test_off_a_cliff_the_eye_stays_while_you_fall_and_comes_down_with_no_jump(browser, server, by):
     g = hd(browser, server)
     x, y = cliff(g)
     g.wait("HdLook.level[1] === 9", timeout=4000)                       # (the eye come up to you)
     g.js(REC)
-    # (the world takes you over the rim, no key held: the fall is the body's own, jump.js fallOf, the one this test reads (its `air`). With ArrowUp held
-    # and let go "once the world has you down", it was let go before the rim (the world's place leads yours) or after it, by when the answer came: after it
-    # the fall is the walk's own, through the air (leap.js dropDue), which has no `air`: "0 >= 3", one run in five on a busy machine, #426)
-    g.rpc("dev_teleport", x=x, y=y - 2)
+    # (two ways off the rim, two falls. The world moving you, no key held: the body's own fall (jump.js fallOf, its `air`). Your own walk, ArrowUp held
+    # until the world has you down: let go before the rim (the world's place leads yours) it is the body's own again, after it the walk's own through
+    # the air (leap.js dropDue), by when the answer came. A frame "in the air" is either: read as the body's `air` alone, the walk's fall was "0 >= 3", #426)
+    if by == "world":
+        g.rpc("dev_teleport", x=x, y=y - 2)
+    else:
+        g.page.keyboard.down("ArrowUp")
+        g.wait(f"myPos().y <= {y - 2} && !falling(ents.get('agent' + myId), performance.now()) && !Leap.on() && !Leap.gliding()", timeout=8000)
+        g.page.keyboard.up("ArrowUp")
     g.wait("HdLook.level[1] === 0", timeout=8000)
     r = g.js("(() => { __on = false; return __r; })()")
     said = str({"[you, the eye, in the air, ms, in a leap] a frame": [[v[0], round(v[1], 3), v[2], round(v[3]), v[4]] for v in r]})
     air = [v for v in r if v[2]]
-    assert not any(v[4] for v in r), said                               # (no leap: the fall read here is the body's own)
+    assert by == "key" or not any(v[4] for v in r), said            # (the world's move: no leap, the fall is the body's own)
     assert len(air) >= 3, said                                          # it fell, over some frames (a desktop draws 9 or more of it, a renderer with no GPU 7)
     assert min(v[1] for v in air) >= 8.5, air                           # the eye stayed up while the body came down
     # the eye's way a 60th of a second, and how long it took to come down: it eases in time, and a slow frame holds more of it
