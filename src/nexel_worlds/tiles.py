@@ -127,6 +127,13 @@ CROPS = ["wheat", "pumpkin", "cauliflower", "lettuce", "eggplant", "carrot"]
 def crop_species(x: int, y: int) -> str:
     h = (((x * 73856093) & 0xFFFFFFFF) ^ ((y * 19349663) & 0xFFFFFFFF)) & 0xFFFFFFFF
     return CROPS[h % len(CROPS)]
+
+
+# a seed for each crop: what is planted is what grows (the owner, 2026-11-29: nexel-worlds#507). "seed" is wheat's:
+# the one seed of older saves. A crop planted before seeds had a kind keeps its tile's (crop_species).
+SEEDS = {"seed": "wheat", **{f"{c}_seed": c for c in CROPS[1:]}}
+SEED_OF = {c: s for s, c in SEEDS.items()}
+TILL_SEED = .25                 # tilling grass turns up a seed, one time in four: a field can be started anywhere
 B = {b.name: i for i, b in enumerate(BLOCKS)}
 
 # Multi-tile structures: (width, height). The block itself is stored on the bottom-left tile, the rest of the
@@ -167,7 +174,7 @@ PLACEABLE = {
     "workbench": "workbench",
     "sign": "sign",
     "flag": "flag",
-    "seed": "sprout",
+    **{s: "sprout" for s in SEEDS},
     "chest": "chest",
     "flower": "flower",
     "well": "well", "coop": "coop", "picnic_blanket": "picnic_blanket", "basket": "basket", "trough": "trough", "hay": "hay_bale",

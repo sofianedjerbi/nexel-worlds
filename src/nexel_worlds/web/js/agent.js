@@ -171,7 +171,7 @@ async function act(tool, args, quiet) {
     const p = ents.get("agent" + myId);
     if (Object.keys(gained).length) sfx("collect");
     if (Object.keys(gained).length && p) floats.push({x: p.tx, y: p.ty, text: "+" + fmt(gained), color: "#fff1a8", t: performance.now() / 1000});
-    if (tool === "place") markGoal({workbench: "placedBench", seed: "planted", campfire: "placedFire", mailbox: "placedMail"}[args.item] || "placed");
+    if (tool === "place") markGoal(RULES.sown[args.item] ? "planted" : {workbench: "placedBench", campfire: "placedFire", mailbox: "placedMail"}[args.item] || "placed");
     if (tool === "water") markGoal("watered");
     if (tool === "dig_down") sfx("crumble");
     if (tool === "milk") markGoal("milked");

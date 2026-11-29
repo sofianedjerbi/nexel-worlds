@@ -68,7 +68,9 @@ class Environment:
                 if kind == "ripen" and self.world.block(*pos) in ("sprout", "crop"):
                     nxt = "crop" if self.world.block(*pos) == "sprout" else "ripe_crop"
                     dry = "tilled" if self.world.ground(*pos) == "wet_tilled" else None  # water is used up
+                    kind = self.world.crop(*pos)                # (a tile's data goes with its block: said again for the next stage)
                     self.set_tile(*pos, ground=dry, block=nxt, cause="grew")
+                    self.world.set_meta(*pos, {"crop": kind})
                     if nxt == "crop":
                         self.timers[pos] = [self.tick + sec(150), "ripen"]
                 elif kind == "hatch" and self.items.get(pos, {}).get("egg") and (self.crowded(*pos) or not self.room_for("chick", *pos)):

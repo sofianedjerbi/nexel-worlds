@@ -2,7 +2,13 @@
 
 const CROPS = RULES.crops;
 const CROP_ROW = {wheat: 8, pumpkin: 9, cauliflower: 3, lettuce: 7, eggplant: 5, carrot: 2};
-const cropSpecies = (x, y) => CROPS[((Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0) % CROPS.length];
+let cropAt = new Map();     // "x,y" -> the crop planted there (its seed's: state.js onTick); a crop from before seeds had a kind: its tile's
+function cropsSeen(list) {    // the planted tiles in view, [[x, y, crop]], each tick
+  const crops = new Map(list.map(([x, y, c]) => [x + "," + y, c]));
+  for (const [k, c] of crops) if (cropAt.get(k) !== c) { const [x, y] = k.split(",").map(Number); cropAt.set(k, c); touch(x, y); landVer++; }   // (a crop's kind comes after its tile: the tile is drawn again as what it is)
+  for (const k of cropAt.keys()) if (!crops.has(k)) cropAt.delete(k);
+}
+const cropSpecies = (x, y) => cropAt.get(x + "," + y) || CROPS[((Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0) % CROPS.length];
 const FLOWERS = [[0, 3], [1, 3], [2, 3], [4, 3], [5, 3], [6, 3], [8, 3], [9, 3], [10, 3], [11, 3],
   [0, 4], [1, 4], [4, 4], [5, 4], [6, 4], [8, 4], [9, 4], [10, 4], [11, 4]];
 // animal sheets: [row, frames, ms per frame] per behaviour, measured from the pack

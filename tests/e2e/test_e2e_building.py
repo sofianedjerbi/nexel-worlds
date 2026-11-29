@@ -81,6 +81,30 @@ def test_farming_hoe_seed_water_harvest(game):
     assert game.tile(1, 0) == "o" and game.inv("seed") >= 2
 
 
+def test_a_seed_grows_its_own_crop_on_the_screen_too(game):
+    """#507: what is planted is what grows, whatever the tile (a tile used to choose). The page is told the crop
+    after the tile: it draws the sprout as that crop and says its name."""
+    x, y = game.pos()
+    tile = game.js(f"cropSpecies({x + 1}, {y})")                          # (what this tile grew before seeds had a kind)
+    kind = "pumpkin" if tile != "pumpkin" else "carrot"
+    game.give(hoe=1, **{kind + "_seed": 1})
+    game.face(1, 0)
+    game.hold_item("hoe")
+    game.press("e", 1200)
+    game.until(f"gndAt({x + 1}, {y}) === 'o'")
+    game.hold_item(kind + "_seed")
+    assert f"Plant {kind} seed" in game.actions(), game.actions()
+    game.press("e", 800)
+    game.until(f"combAt({x + 1}, {y}) === ';' && cropAt.get('{x + 1},{y}') === '{kind}'")   # (the tile, then the tick that names its crop)
+    game.press("0", 200)                                                    # (empty hands)
+    said = game.js(f"JSON.stringify([cropSpecies({x + 1}, {y}), intent(facingTile(), false).text, intent(facingTile(), true).text, [...cropAt]])")
+    assert f'"{kind}"' in said and f"Uproot {kind} sprout" in said, f"tile's own crop {tile}, planted {kind}: {said}"
+    had = game.inv(kind + "_seed")                                          # (the hoe may have turned one up in the grass)
+    game.press("e" if "Uproot" in game.js("intent(facingTile(), false).text") else "x", 1000)
+    game.until(f"combAt({x + 1}, {y}) === 'o' && !cropAt.has('{x + 1},{y}')")
+    assert game.inv(kind + "_seed") == had + 1, f"had {had}: {game.server()['inventory']}"       # (its own seed back)
+
+
 def test_tilling_needs_a_hoe(game):
     """Without a hoe nothing is tilled; and X does not answer "Needs a hoe" in red: X digs the tile down, by hand too."""
     x, y = game.pos()
