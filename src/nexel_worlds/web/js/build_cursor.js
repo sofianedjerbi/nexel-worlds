@@ -17,8 +17,9 @@ const BuildCursor = (S, K) => {
     const s = myPos(), me = myZ(s.x, s.y), r = ride(p), out = [];
     for (let t = Math.max(LOWEST, me - DEEPEST); t < r; t++) { const z = under(p, t); if (z < r && out[out.length - 1] !== z) out.push(z); }
     out.push(r);
-    const one = LAND_BLOCKS.has(piece());      // (earth, stone in hand: a level a press, the ghost goes up by one block, not a storey: no wall is two high)
-    for (let z = r + 1; z <= me + UPMOST; z++) if (landSolid(p.x, p.y, z) || (FLOORS && (one ? z > r + 1 : (z - r) % Floors.STOREY === 0) && !landSolid(p.x, p.y, z + 1))) out.push(z);   // (over it: in the ground a layer at a time, as under it: a tunnel's roof, the block over that; in the air a storey at a time, where there is room over it. Never a storey at a time through the rock: E from a tunnel's floor would go three layers up into it, "going up in tunnel really isn't intuitive")
+    const it = piece(), laid = it === "plank" && !Floors.get(p.x, p.y, r);      // (planks on the ground are a floor laid in it, not a block: build_says.js; on a built block they are the block on top of it)
+    const top = laid ? 0 : RULES.block_top[it] ?? (LAND_BLOCKS.has(it) || it === "plank" ? 1 : null);      // (a block in hand, earth, stone, planks, shingles: a level a press, the ghost goes up by one block, not a storey, #457: the next cell is the one over the cell the cursor on the ground puts it in. block_top: shingles go a storey over it. null: not a block)
+    for (let z = r + 1; z <= me + UPMOST; z++) if (landSolid(p.x, p.y, z) || (FLOORS && (top !== null ? z > r + top : (z - r) % Floors.STOREY === 0) && !landSolid(p.x, p.y, z + 1))) out.push(z);   // (over it: in the ground a layer at a time, as under it: a tunnel's roof, the block over that; in the air a level at a time with a block in hand, a storey at a time with what stands on a floor, where there is room over it. Never a storey at a time through the rock: E from a tunnel's floor would go three layers up into it, "going up in tunnel really isn't intuitive")
     return out;
   }
   function lift(d) {

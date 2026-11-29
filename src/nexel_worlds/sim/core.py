@@ -170,10 +170,12 @@ class Simulation(Persistence, Sessions, Bodies, Movement, Progress, Spawning, Un
 
     def sheltered(self, x, y) -> bool:
         """Inside a room: the area around (x, y) is closed off by walls/doors/gates within 160 tiles
-        (same rule the client uses to draw roofs). Next to 3+ walls also counts, as before. In a cave too."""
+        (same rule the client uses to draw roofs). Next to 3+ walls also counts, as before. In a cave too.
+        Blocks somebody put close it as walls do, two high (#457: one high is a step, not a wall)."""
         if self.world.roof(x, y):                          # (land over it, or a floor, a roof)
             return True
-        if sum(1 for dx, dy in DIRS.values() if BLOCKS[self.world.get(x + dx, y + dy)[1]].wall) >= 3:
+        up = self.world.level(x, y) + 1
+        if sum(1 for dx, dy in DIRS.values() if BLOCKS[self.world.get(x + dx, y + dy)[1]].wall or self.put_at(x + dx, y + dy, up)) >= 3:
             return True
         seen, stack = {(x, y)}, [(x, y)]
         while stack:
@@ -182,7 +184,7 @@ class Simulation(Persistence, Sessions, Bodies, Movement, Progress, Spawning, Un
                 return False
             for dx, dy in DIRS.values():
                 n = (cx + dx, cy + dy)
-                if n not in seen and self.world.block(*n) not in self.ENCLOSE:
+                if n not in seen and self.world.block(*n) not in self.ENCLOSE and not all(self.put_at(*n, self.world.level(cx, cy) + k) for k in (1, 2)):
                     seen.add(n)
                     stack.append(n)
         xs, ys = [p[0] for p in seen], [p[1] for p in seen]

@@ -29,7 +29,8 @@ def test_a_second_floor_is_built_and_climbed_by_keys_alone(game):
     game.press(game.js(SLOT, "plank"))
     game.press("b")
     assert game.js("Build.level()") == 0 and "Q E" in [r[0] for r in game.js("Build.rows()")]
-    game.press("e")                                            # the cursor up a floor: over the house, in the air
+    for _ in range(3):                                         # the cursor up a floor: over the house, in the air (a level a press with a block in hand, #457: three of them are a storey)
+        game.press("e")
     assert game.js("[Build.S.plane, Build.level()]") == [3, 3] and "+1" in game.js("Build.rows()")[0][1]      # (how far over your head: the floor over it. It said the layers over your floor, +3)
     at(0, -6)
     assert game.js("Build.hint(Build.S.at)")["ok"] is False    # in the open: nothing under it, nothing beside it
@@ -45,7 +46,8 @@ def test_a_second_floor_is_built_and_climbed_by_keys_alone(game):
     at(2, -4)                                                  # the stairwell: two blocks taken back, at the cursor's level
     game.press("x"); game.press("ArrowDown", 120); game.press("x")
     game.wait(f"({CELLS})([{x + 1}, {y - 5}, 5, 4, 3]) === 'ppppp/p.ppp/p.ppp/ppppp/' && Build.S.plans.size === 0", 30000)
-    game.press("q")                                            # down again: the cursor rides the ground
+    for _ in range(3):                                         # down again: the cursor rides the ground
+        game.press("q")
     assert game.js("[Build.S.plane, Build.S.deep, runKey]") == [None, None, False]
     at(2, -3)
     assert game.js("Build.hint(Build.S.at).text") == "Place plank on top"

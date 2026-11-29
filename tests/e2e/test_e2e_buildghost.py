@@ -66,10 +66,22 @@ def test_e_goes_up_one_level_and_the_ghost_says_where_in_a_few_words(game):
     assert game.js("Build.rows()")[0][1] == "BUILD · +1 · leave"
     game.press("q", 100)
     assert game.js("Build.hint(Build.S.at).z") == 2 and game.js("Build.hint(Build.S.at).ok")
-    game.give(plank=2)                                            # (what is not a block of the land goes a storey, as it did)
-    game.hold_item("plank")
+    seen = lambda: f"level {game.js('Build.level()')}, ways {game.js('Build.ways()')}, says {game.js('Build.hint(Build.S.at)')}, in hand {game.js('selected')!r}"
+    game.give(plank=2, roof=2, chair=1)
+    game.hold_item("plank")                                       # planks are a block as earth is: a level a press (#457: it went a storey, 3 levels up into the air, "No floor there")
+    assert game.js("Build.hint(Build.S.at).text") == "Lay floor", seen()      # (on the ground planks are a floor laid in it: the first block of planks is the cell right over it)
+    for z in (2, 3):
+        game.press("e", 100)
+        assert game.js("[Build.level(), Build.hint(Build.S.at).z]") == [z, z], seen()
+    game.press("q", 100); game.press("q", 100)
+    game.hold_item("roof")                                        # shingles go a storey over what the cursor is on (a roof over a room), and from there a level a press
+    assert game.js("[Build.level(), Build.hint(Build.S.at).z]") == [1, 1 + game.js("Floors.STOREY")], seen()
     game.press("e", 100)
-    assert game.js("Build.level()") == 1 + game.js("Floors.STOREY")
+    assert game.js("[Build.level(), Build.hint(Build.S.at).z]") == [2 + game.js("Floors.STOREY")] * 2, seen()
+    game.press("q", 100)
+    game.hold_item("chair")                                       # (what stands on a floor goes a storey, as it did: the next floor's height)
+    game.press("e", 100)
+    assert game.js("Build.level()") == 1 + game.js("Floors.STOREY"), seen()
     assert not game.errors
 
 
