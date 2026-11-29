@@ -4,7 +4,7 @@ from ..tiles import BLOCKS, GROUNDS
 from .constants import SAY_R, SHOUT_R
 
 BODIES = {     # who and what moves, in the grid: one letter each, none a tile's (tests/test_torch.py)
-    "@": "you", "P": "person", "c": "chicken (food)", "k": "cow (food)", "`": "sheep (wool: shear it)",     # (the letters are all taken: specs LEGEND)
+    "@": "you", "P": "person", "c": "chicken (food)", "k": "cow (food)",
     "D": "tusker (a boar: charges in a straight line, step aside)", "I": "pincer (a shore crab: snaps if you stand next to it)",
     "S": "strawman (a scarecrow: walks toward you at night, fears firelight)",
     "i": "wisp (a light at night: harmless, it leads you on)",
@@ -80,7 +80,6 @@ TOOL_SPECS = {
     "water": {"args": {**DIR_ARG, "with": "watering_can", "pour": "true: pour a full can out on open ground (water that runs)"},
               "desc": "water a growing crop with the can in hand: grows twice as fast; aim at a well or water to refill (poured water is taken back up)"},
     "milk": {"args": {"target": "cow id"}, "desc": "milk an adjacent cow (every 2 minutes)"},
-    "shear": {"args": {"target": "sheep id"}, "desc": "shear an adjacent sheep: 2 wool (its fleece grows back in 5 minutes)"},
     "feed": {"args": {"target": "animal id", "item": "food"}, "desc": "feed an adjacent animal; fed chickens lay eggs"},
     "name": {"args": {"target": "animal id", "text": "str"}, "desc": "name an animal within 2 tiles with a name tag you carry (used up; craft: 1 plank, 1 fiber): a named animal is yours, it never goes away (wild ones over the limit around a player do, out of sight)"},
     "sleep": {"args": DIR_ARG, "desc": "lie down in a bed nearby: you wake up there after dying"},

@@ -9,8 +9,6 @@ from .constants import (
     FARM,
     FLEE_STRIDE,
     NAME_MAX,
-    SHEAR_EVERY,
-    SHEAR_WOOL,
     TROUGH_EVERY,
     TROUGH_R,
     sec,
@@ -42,7 +40,7 @@ class Animals:
                     ex, ey = coop or (c.x, c.y)     # eggs go into the nest box at the coop's door
                     self.add_items(ex, ey, {"egg": 1})
                     self.emit("lay", ex, ey, id=c.id, coop=bool(coop))
-            if (c.kind in ("chicken", "cow", "sheep") and (self.tick + c.id) % sec(TROUGH_EVERY) == 0
+            if (c.kind in ("chicken", "cow") and (self.tick + c.id) % sec(TROUGH_EVERY) == 0
                     and c.love <= self.tick and not self.crowded(c.x, c.y)):
                 self.trough_feed(c)
             grows = CREATURES[c.kind].get("grows")
@@ -140,24 +138,6 @@ class Animals:
         a.add("milk")
         self.emit("milk", cow.x, cow.y, name=a.name, id=cow.id)
         return {"got": {"milk": 1}}
-
-    def shorn(self, c) -> bool:
-        """A sheep whose fleece was taken and is not back yet."""
-        return c.kind == "sheep" and bool(c.milked) and self.tick - c.milked < sec(SHEAR_EVERY)
-
-    def _tool_shear(self, a, args):
-        """Take a sheep's fleece: wool, and the sheep goes about bare until it has grown back."""
-        sheep = self._creature_target(a, args, "sheep")
-        if self.shorn(sheep):
-            raise ActionError("not_ready", "this sheep was shorn not long ago; its wool grows back in a while", why="shorn")
-        sheep.cooldown = max(sheep.cooldown, sec(1.5))  # stands still while being shorn
-        yield from self.wait(a, 1.2)
-        if sheep.id not in self.creatures or self.shorn(sheep):
-            raise ActionError("changed", "something changed there")
-        sheep.milked = self.tick
-        a.add("wool", SHEAR_WOOL)
-        self.emit("shear", sheep.x, sheep.y, name=a.name, id=sheep.id)
-        return {"got": {"wool": SHEAR_WOOL}}
 
     def _tool_feed(self, a, args):
         """Feed an animal: it loves you for a while; a fed chicken lays an egg soon."""

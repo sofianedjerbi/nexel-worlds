@@ -132,8 +132,6 @@ class Combat:
     def kill_creature(self, c: Creature, by: Agent | None):
         self.creatures.pop(c.id, None)
         drops = roll_drops(c.kind, self.rng, self.luck)      # (not the same thing every time: entities.py)
-        if self.shorn(c):
-            drops.pop("wool", None)                          # (a bare sheep has none to leave: animals.py)
         for item, n in c.loot.items():                       # and what it carried (a gustling's snatches: wild.py)
             drops[item] = drops.get(item, 0) + n
         self.add_items(c.x, c.y, drops)

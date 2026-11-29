@@ -11,7 +11,6 @@ const ANIMALS = {
   chicken: {fw: 16, idle: [0, 4, 220], walk: [2, 8, 90], alt: [0, 4, 260], sleep: [8, 4, 400], love: [26, 7, 140], hearts: [25, 7]},
   chick: {fw: 16, idle: [0, 4, 220], walk: [2, 8, 80], alt: [0, 4, 260], sleep: [8, 4, 400], love: [14, 7, 140], hearts: [13, 7]},
   cow: {fw: 32, idle: [0, 3, 260], walk: [1, 8, 90], alt: [6, 4, 220], sleep: [4, 4, 400], love: [7, 6, 160]},
-  sheep: {fw: 32, idle: [0, 3, 260], walk: [1, 8, 90], alt: [2, 4, 220], sleep: [3, 4, 400], love: [4, 6, 160]},     // (its own sheets, tools/sheep_art.py: alt is its grazing)
   calf: {fw: 32, idle: [0, 2, 300], walk: [6, 8, 90], alt: [7, 4, 220], sleep: [4, 4, 400], love: [8, 6, 160]},
 };
 // Wild enemies (sim/wild.py): one sheet each, drawn in design/enemies; rows are down, up, left, right. Each animation is
@@ -138,7 +137,6 @@ function drawWild(p, x, y, now) {
 }
 const VARIANTS = {chicken: ["chicken", "chicken", "chicken_brown", "chicken_red", "chicken_blue", "chicken_green"],
   cow: ["cow", "cow", "cow_light", "cow_pink", "cow_purple", "cow_green"],
-  sheep: ["sheep"],
   chick: ["chick", "chick", "chick_brown", "chick_red", "chick_blue", "chick_green"],
   calf: ["calf", "calf", "calf_light", "calf_pink", "calf_purple", "calf_green"]};
 const animalSheet = (kind, id) => IMG[VARIANTS[kind][Math.floor(hash(id, 3, 91) * VARIANTS[kind].length)]];
