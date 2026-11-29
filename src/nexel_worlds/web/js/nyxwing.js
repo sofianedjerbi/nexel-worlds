@@ -29,7 +29,7 @@ const Nyx = (() => {
   }
   // (the one rule, wherever it is first asked: drawn, drawn in the land, or by a test: the server's `came` seconds ago,
   // now if it has not said; a page that first drew it at its own `now` started a late player's entrance from 0)
-  // (what it was dated from is kept, `dated`: the page's `now` and the server's `came` of that one frame. A test reads the
+  // (the two numbers the start is dated from are kept, `dated`: the page's `now` and the server's `came` of that one frame. A test reads the
   //  two together: `came` read any later is the server's seconds since, which a page whose frames are slow does not keep up with, #521)
   const began = (e, now = performance.now()) => { const s = st(e.id); if (s.arriveAt === undefined) s.dated = {now, came: e.came ?? 0}; return came(e, now - (e.came ?? 0) * 1000); };
   // (its parts, each its own file, made in order: each takes what it uses from K)
