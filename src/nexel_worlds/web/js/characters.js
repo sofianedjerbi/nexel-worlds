@@ -119,7 +119,7 @@ function drawBody(p, sx, sy, S, t, now) {
       if (frame >= 3 && frame <= 6 && p.lastDrop !== n) { p.lastDrop = n; const [tx, ty] = action.at || [Math.round(p.tx) + p.fx, Math.round(p.ty) + p.fy];
         parts.push({x: tx + .3 + Math.random() * .4, y: ty - .1, vx: (Math.random() - .5) * .6, vy: 1.5, g: 9, life: .35, age: 0, c: "#8fd3f4", s: 1});
         if (n % 3 === 0) sfx("pour", tx, ty); }
-    } else if (tool === "milk" || tool === "feed" || tool === "sleep") {
+    } else if (tool === "milk" || tool === "shear" || tool === "feed" || tool === "sleep") {
       bob = tool === "sleep" ? 0 : Math.round(Math.abs(Math.sin(k * 8)) * 2) * z;
       if (tool === "sleep" && !emotes.has(e.name)) emote(e.name, "sleep");
     } else if (tool === "eat") {                      // three bites (see eatPose): a small nod on each, crumbs fall
@@ -210,7 +210,7 @@ function drawBody(p, sx, sy, S, t, now) {
     }
     if (hitK < .12) { ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = .7; ctx.drawImage(sheetImg, sxx, syy, 48, 48, cellX, cellY, 48 * z, 48 * z); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }   // (over the body where it is drawn: at its feet's place, a hurt landing drew a second, white body under the jump's, 15 px off)
   } else if (ANIMALS[e.kind]) {
-    const A = ANIMALS[e.kind], img = animalSheet(e.kind, e.id), fw = A.fw, big = fw === 32;
+    const A = ANIMALS[e.kind], img = e.shorn ? IMG.sheep_shorn : animalSheet(e.kind, e.id), fw = A.fw, big = fw === 32;
     const moving = now - p.moved < 350 || Math.abs(p.x - p.tx) + Math.abs(p.y - p.ty) > .05;
     let st;
     if (moving) st = A.walk;
@@ -244,7 +244,7 @@ function drawNameplate(p, sx, sy, S) {
   if (e.kind === "agent" && e.hp < HP_MAX) { ctx.fillStyle = "#5b3f36"; ctx.fillRect(x - 16, y + 4, 32, 5); ctx.fillStyle = e.hp > .4 * HP_MAX ? "#6aa66f" : "#d9473a"; ctx.fillRect(x - 15, y + 5, 30 * e.hp / HP_MAX, 3); }
   ctx.textAlign = "start";
 }
-const AMBLE = {chicken: 1.6, chick: 1.4, cow: 1.2, calf: 1.3, tusker: 1.2, pincer: 4, strawman: 1.2, wisp: 3.3, wyrm: 2.5, mossback: .9, sporeling: 2.2, nyxwing: 7, skeleton: 1.6, redknee: 2.2};   // tiles per second
+const AMBLE = {chicken: 1.6, chick: 1.4, cow: 1.2, sheep: 1.2, calf: 1.3, tusker: 1.2, pincer: 4, strawman: 1.2, wisp: 3.3, wyrm: 2.5, mossback: .9, sporeling: 2.2, nyxwing: 7, skeleton: 1.6, redknee: 2.2};   // tiles per second
 function drawProgress(sx, sy, S) {
   if (!progress || !me) return;
   const p = ents.get("agent" + myId); if (!p) return;
