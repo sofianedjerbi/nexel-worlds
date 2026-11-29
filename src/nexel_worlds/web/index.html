@@ -42,7 +42,7 @@
 // for the island's 0.8 s.)
 (() => {
   const el = document.getElementById("boot"), fill = document.getElementById("bootfill"), say = document.getElementById("bootsay");
-  let shown = 0, cols = -1, watched = false, movedAt = performance.now(), lastWant = 0, wantAt = performance.now(), slid = 0, ending = false;
+  let shown = 0, cols = -1, watched = false, movedAt = performance.now(), lastWant = 0, wantAt = performance.now(), slid = 0, ending = false, lookAt = wantAt; const news = [];      // (lookAt: the look before this one; news: when each new thing came and the part it made, [ms, part]. Both for BOOT_GAVE_UP, what the give-up read: a test's, #522)
   el.style.setProperty("--tipd", -Math.floor(Math.random() * 8) * 3.5 + "s");      // (the lines under it start at one of them, not always the first)
   const part = () => {
     const P = window.ASSET_PACK, of = window.ASSETS_OF || 0, dec = of ? (window.ASSETS_IN || 0) / of : 0;
@@ -56,7 +56,7 @@
     if (Math.floor(shown * 100) !== was) movedAt = t;
     paint(t);
     if (!watched && typeof ready === "object" && ready.catch) { watched = true; ready.catch(end); }      // (the pictures could not come: the page as it is, not a wait for ever)
-    if (want > lastWant + .001) { lastWant = want; wantAt = t; } else if (want >= .6 && t - wantAt > 8000) end();   // ("still stuck at 76%": the island never drawn, the GPU stuck: after 8 s of nothing new, the page as it is)
+    if (want > lastWant + .001) { lastWant = want; wantAt = t; news.push([Math.round(t), +want.toFixed(3)]); } else if (want >= .6 && t - wantAt > 8000) { window.BOOT_GAVE_UP = window.BOOT_GAVE_UP || {newAt: wantAt, before: lookAt, at: t, want, news}; end(); } lookAt = t;   // ("still stuck at 76%": the island never drawn, the GPU stuck: after 8 s of nothing new, the page as it is)
   };
   const paint = (t) => {
     const n = Math.floor(shown * 62);      // (the fill slides in, an art px at a time, in the tenth of a second till the next look: the compositor's, so a long task does not hold it)
