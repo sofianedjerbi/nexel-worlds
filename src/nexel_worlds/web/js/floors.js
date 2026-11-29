@@ -121,13 +121,14 @@ const Floors = (() => {
       const zz = z + (it === "roof" ? STOREY : 1), why = fits(p.x, p.y, zz);
       return why ? no(why, {ghost: it, z: zz}) : place(zz, it === "roof" ? "Lay roof" : "Put planks on top");
     }
+    if (it === "glass" && !isMe) { const zz = z + 1, why = fits(p.x, p.y, zz); return why ? no(why, {ghost: it, z: zz}) : place(zz, "Place glass"); }      // glass: a block on what you face, the ground or a block (#135)
     if (!c || isMe || (TORCH_AT[PLACEABLE_BLOCK[it]] && get(p.x, p.y, h + 1))) return null;      // (a torch aimed at the face of a block before you hangs on it, as on a wall: intent.js torchSpot)
     if (it && PLACEABLE_BLOCK[it] && c[0] === "stairs") return {text: "Not on a step", ghost: it, ok: false, z};
     if (it && PLACEABLE_BLOCK[it]) return on ? {text: "Something is there", ghost: it, ok: false, z} : tileOf(PLACEABLE_BLOCK[it]).upstairs ? place(z, `Place ${label(it)}`) : {text: "It needs the ground", ghost: it, ok: false, z};
     if (on === "B" && !shift) return {text: "Sleep", z, run: (d) => act("sleep", {dir: d})};
     if (on && !shift) return {text: label(CH[on]), info: true, quiet: true, z};      // (shift: X's verb, intent.js: E takes nothing down)
     if (on) { const tool = TOOL_FOR[on], w = inHand(); return {text: (HARVEST[on] || "Take down " + label(CH[on])) + (tool && toolKind(w) !== tool ? " (slow)" : ""), z, run: (d) => act("dig", {dir: d, z, ...(w ? {with: w} : {})})}; }
-    if (shift) return {text: c[0] === "roof" ? "Take the roof block" : c[0] === "stairs" ? "Take up the step" : "Take up the planks", z, ground: Math.abs(z - h) <= 1 || !get(p.x, p.y, z - 1), run: (d) => act("dig", {dir: d, z})};
+    if (shift) return {text: c[0] === "roof" ? "Take the roof block" : c[0] === "stairs" ? "Take up the step" : c[0] === "glass" ? "Take the glass" : "Take up the planks", z, ground: Math.abs(z - h) <= 1 || !get(p.x, p.y, z - 1), run: (d) => act("dig", {dir: d, z})};
     return {text: "Walk here", walk: true, run: () => act("move_to", {x: p.x, y: p.y, z})};
   }
   // a wall of blocks (#457): the blocks that stand on the floor at L, one on the other, up to z, of any kind (shingles as planks: #525, a roof is a block as the others) but a step, which is walked up; wall: one on the tile's own ground, two high or more

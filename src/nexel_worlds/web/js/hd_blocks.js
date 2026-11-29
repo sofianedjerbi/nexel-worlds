@@ -2,7 +2,6 @@
 // own picture of the block: its 16 rows the top, the rows under them its face.
 //   HdBlocks(S, T) (S: HdSheet; T: {UP, PITCH, FH, cast, hid}) -> {pitch, block}
 const HdBlocks = (S, T) => {
-  const glassLook = () => Math.max(1, Math.min(4, +(window.__glass || new URLSearchParams(location.search).get("glass")) || 1));   // (the glass block's look, ?glass=1..4: the mockup's options, until the owner picks one, #135)
   const {sheet, SW, room, pix, shotOf, cut, side, push, flat} = S, {UP, PITCH, FH, cast, hid} = T;
   // ---- built blocks (floors.js): a floor's planks, a step, a roof's shingles. The game's own picture of the block: its 16 rows the top, the rows under them its face
   // a roof tile's place in its run north-south: up, down: tiles of roof north and south of it; yr: where the ridge is (tiles from the run's north edge); hat(v): px the roof stands over its eave there; split: the ridge crosses this tile
@@ -33,12 +32,11 @@ const HdBlocks = (S, T) => {
       return;
     }
     if (kind === "glass") {           // glass (#135): a block you see through. A face keeps a px only where it has a colour: clear where it is 0, what is behind it shows. No shadow: the light goes through
-      const V = glassLook(), L = Structures.look(V === 3 ? "%" : "W"), TINT = 0xfff2eacf, WHITE = 0xffffffff, frame = V === 4 ? TINT : V === 2 ? L.cap : L.ink, gl = (dx, dy, dz = 0) => g(dx, dy, dz) === "glass";
-      const face = (W, H, l, r, t, b) => room("glass" + [V, W, H, +l, +r, +t, +b], W, H, (put) => { for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const d = i + j - (H >> 1), in1 = j > 1 && j < H - 2;
-        put(i, j, (t && j === 0) || (b && j === H - 1) || (l && i === 0) || (r && i === W - 1) ? frame : V === 1 && t && j === 1 ? L.cap : V === 3 && (i === W >> 1 || j === H >> 1) ? L.ink
-          : V === 2 ? ((i + j) % 2 ? 0 : TINT) : in1 && (d === 1 || d === 2) && i > 1 && i < 11 ? (d === 1 ? WHITE : TINT) : in1 && d === 5 && i > 6 && i < 10 ? TINT : 0); } });
+      const N = FH - UP, TINT = 0xfff2eacf, WHITE = 0xffffffff, gl = (dx, dy, dz = 0) => g(dx, dy, dz) === "glass";      // (N: a tile's px, the block's picture less its face. All glass: a pale edge, no frame; the edge only where the glass ends, so panes side by side are one sheet)
+      const face = (W, H, l, r, t, b) => room("glass" + [W, H, +l, +r, +t, +b], W, H, (put) => { for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const d = i + j - (H >> 1), in1 = j > 1 && j < H - 2;      // (d: the glint's diagonal, two px of it and a short one lower)
+        put(i, j, (t && j === 0) || (b && j === H - 1) || (l && i === 0) || (r && i === W - 1) ? TINT : in1 && (d === 1 || d === 2) && i > 1 && i < 11 ? (d === 1 ? WHITE : TINT) : in1 && d === 5 && i > 6 && i < 10 ? TINT : 0); } });
       const t = !gl(0, 0, 1), b = !gl(0, 0, -1), w = !gl(-1, 0), e = !gl(1, 0), n = !gl(0, -1), s = !gl(0, 1);
-      push(out, {x: 0, y: 0, z: (z - 1) * UP, w: 16, d: 16, h: UP, top: g(0, 0, 1) ? null : face(16, 16, w, e, n, s), front: g(0, 1) ? null : face(16, UP, w, e, t, b), west: g(-1, 0) ? null : face(16, UP, n, s, t, b), east: g(1, 0) ? null : face(16, UP, n, s, t, b)});
+      push(out, {x: 0, y: 0, z: (z - 1) * UP, w: N, d: N, h: UP, top: g(0, 0, 1) ? null : face(N, N, w, e, n, s), front: g(0, 1) ? null : face(N, UP, w, e, t, b), west: g(-1, 0) ? null : face(N, UP, n, s, t, b), east: g(1, 0) ? null : face(N, UP, n, s, t, b)});
       return;
     }
     cast(out, x, y, 0, [-1, -1, 17, 17], 0, (z - floorAt(x, y)) * UP, true);

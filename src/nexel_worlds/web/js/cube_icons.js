@@ -6,7 +6,7 @@
 // (13 in a 16 px cell: ui.js iconCanvas; 11 the slot's and the ground's, 8 in the hand), whole px, never a texture scaled: each px of a
 // face takes the px of the paint under it.
 const CubeIcon = (() => {
-  const CUBES = new Set(["dirt", "stone_block", "plank", "path"]), INK = 0xff604c75 >>> 0;   // (Structures.INK, #754c60)
+  const CUBES = new Set(["dirt", "stone_block", "plank", "path", "glass"]), INK = 0xff604c75 >>> 0;   // (Structures.INK, #754c60)
   const paints = new Map(), made = new Map();
   const rgbOf = (v) => [v & 255, v >>> 8 & 255, v >>> 16 & 255];
   const pack = ([r, g, b]) => (255 << 24 | b << 16 | g << 8 | r) >>> 0;
@@ -19,6 +19,8 @@ const CubeIcon = (() => {
     if (name === "plank") {
       const d = sheetData(IMG.house_walls), at = (x, y) => d.px[y * d.w + x];
       for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) { top[j * 16 + i] = at(16 + i, 16 + j); side[j * 16 + i] = j === 0 || j === 15 ? INK : at(56 + i, 9 + j % 7); }   // (floors.js cell: two courses of the wall's planks, the ink over and under them)
+    } else if (name === "glass") {                        // (hd_blocks.js block: its pale edge's tone all over, the glint across its side: a cube in the pack is never clear)
+      top.fill(0xfff2eacf); for (let k = 0; k < 256; k++) { const d = (k & 15) + (k >> 4); side[k] = d === 13 || d === 14 ? 0xffffffff : 0xfff2eacf; }      // (d: a px's column and row added: the glint's diagonal)
     } else {
       const g = BuildGhost.paintOf(name === "path" ? "dirt" : name); if (!g) return null;
       top.set(g.subarray(0, 256)); side.set(g.subarray(256, 512));
