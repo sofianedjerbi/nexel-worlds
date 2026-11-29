@@ -45,7 +45,7 @@ def dev_op(sim, agent, op: str, msg: dict) -> dict:
                     sim.set_tile(x0 + i, y0 + j, ground=gch[ch], block="none", level=lv, roof=rf, head=hd)
                 elif bch.get(ch) in WALLS:        # (a wall's char: the two blocks a wall is, #457. There is no wall piece)
                     sim.set_tile(x0 + i, y0 + j, ground="grass", block="none", level=lv, roof=rf, head=hd)
-                    sim.wall_of_blocks(x0 + i, y0 + j, lv, WALLS[bch[ch]])
+                    sim.wall_of_blocks(x0 + i, y0 + j, lv, WALLS[bch[ch]], tell=True)
                 elif ch in bch:
                     sim.set_tile(x0 + i, y0 + j, ground="grass", block=bch[ch], level=lv, roof=rf, head=hd)
         return {}

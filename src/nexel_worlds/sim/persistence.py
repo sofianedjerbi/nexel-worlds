@@ -38,19 +38,22 @@ class Persistence:
                 self.world.dirty_meta.add(pos)
         self.walls_to_blocks()
 
-    def wall_of_blocks(self, x, y, base, kind):
+    def wall_of_blocks(self, x, y, base, kind, tell=False):
         """A wall on the cell `base` of (x, y): two blocks of `kind` (plank, stone_block), what a wall of before is
-        (WALLS). A cell taken already is left as it is. -> how many were."""
+        (WALLS). A cell taken already is left as it is. `tell`: the screens are told, as of a block somebody puts (a
+        world being played: dev tools; a save being opened has nobody to tell). -> how many were."""
         taken = 0
         for z in (base + 1, base + 2):
             if z > HIGH or self.world.solid(x, y, z):
                 taken += 1
+            elif kind in KINDS and tell:
+                self.set_block(x, y, z, kind)
             elif kind in KINDS:                  # (a built block: floors.py; else the land's: landblocks.py)
                 self.world.set_cell(x, y, z, True)
                 self.floors.set(x, y, z, kind)
             else:
                 self.placed.put(x, y, z, kind)
-                self.world.set_cell(x, y, z, True)
+                (self.set_cell if tell else self.world.set_cell)(x, y, z, True)
         return taken
 
     def walls_to_blocks(self):
