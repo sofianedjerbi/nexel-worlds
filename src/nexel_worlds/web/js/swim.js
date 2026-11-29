@@ -17,7 +17,10 @@ function swimsAt(p, e) {
 }
 // Coming down on (x, y) is into water: a fall there costs nothing, whatever its height (sim/movement.py fell, #246).
 // The one answer to "is a body there in the water", asked for a body that is nobody's yet: standing water, nothing moored on it
-const softLanding = (x, y) => swimsAt({x, y}, {});
+// ...or water that runs, deep enough to swim in over the ground at z you land on: the server's own rule (sim/waters.py
+// wading: RULES.swim_deep of 8 in the cell over your feet). A leap into a deep stream showed the fall's hearts gone
+// and shook, till the world's word put them back (#438)
+const softLanding = (x, y, z) => swimsAt({x, y}, {swim: Flow.at(x, y, z + 1) >= RULES.swim_deep});
 // The wake someone left: each mark two flecks of foam drifting apart and fading, in its own time. Drawn for a swimmer
 // and for someone who has just come out (characters.js): the marks behind them were all gone at once at the shore.
 // A mark fades out over the last part of its life in whole art px, never by a smooth alpha (the HD look draws a
