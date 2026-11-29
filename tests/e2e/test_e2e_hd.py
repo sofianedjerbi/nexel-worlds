@@ -259,3 +259,30 @@ def test_the_aim_goes_round_the_piece_as_it_is_drawn(browser, server):
         assert r and 16 * z <= r["w"] <= 19 * z and 32 * z <= r["h"] <= 37 * z and r["x"] - z <= q[0] <= r["x"] + r["w"] + z, f"the aim {r}, the pointer {q}, zoom {z}"   # (16 px wide and the lean of its sides; two blocks up, 13 px each, and its top's 16 px seen from the south, 9 px)
     finally:
         g.page.close()
+
+
+def test_a_block_beside_a_roof_shows_its_side(browser, server):
+    """Planks north, west and east of a roof block on their level: each keeps the side that faces the roof (a roof is
+    7 px of shingles and a pitch, it does not cover a side of 16), and the north one's is seen over the roof: wood,
+    where the meadow behind showed through (#492)."""
+    g = hd(browser, server)
+    try:
+        x, y = g.pos()
+        bx, by = x + 3, y - 4
+        g.rpc("dev_give", items={"plank": 3, "roof": 1})
+        blocks = [[bx + 1, by, 1, "plank"], [bx, by + 1, 1, "plank"], [bx + 2, by + 1, 1, "plank"], [bx + 1, by + 1, 1, "roof"]]
+        assert g.js(PUT, [blocks, [[bx + 1, by + 3, 0], [bx + 1, by - 2, 0]]]) == []
+        g.rpc("dev_teleport", x=x, y=y, z=0); g.arrive()
+        g.until(f"(([x, y]) => [[x + 1, y], [x, y + 1], [x + 2, y + 1], [x + 1, y + 1]].every(([i, j]) => (HdThings.at(i, j) || []).length))([{bx}, {by}]) && HdLook.win.a === 0", 1200)
+        made = g.js(MADE, 900)
+        g.rest()
+        sides = g.js("""([x, y]) => [[x + 1, y], [x, y + 1], [x + 2, y + 1]].map(([i, j]) => (HdThings.at(i, j) || []).filter((b) => b.z === 0 && b.h === 16)
+          .map((b) => [!!b.front, !!b.west, !!b.east]))""", [bx, by])
+        face = g.js(AT, [bx + 1.5, by + 1, .8])                               # (the north block's south side, 13 px up it: over the roof's shingles, which end 9 px up)
+        said = str(("sides [front, west, east] of the blocks north, west, east of the roof", sides, "the north one's side, 13 px up", face, "frames to make the land", made,
+                    "cells", g.js("([x, y]) => [[x + 1, y], [x, y + 1], [x + 2, y + 1], [x + 1, y + 1]].map(([i, j]) => JSON.stringify([...(Floors.cells(i, j) || new Map()).entries()]))", [bx, by])))
+        assert made >= 0 and [len(s) for s in sides] == [1, 1, 1], said
+        assert sides[0][0][0] and sides[1][0][2] and sides[2][0][1], said     # the side facing the roof: north block's front, west block's east, east block's west
+        assert not green(face) and face[0] > face[2] + 20, said               # wood (the planks' face), not the meadow behind the block
+    finally:
+        g.page.close()
