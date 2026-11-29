@@ -18,7 +18,8 @@ const RECIPE_GROUPS = [
   ["Tools", "pickaxe", ["wood_axe", "wood_pickaxe", "wood_sword", "axe", "pickaxe", "stone_sword", "copper_axe", "copper_pickaxe", "copper_sword", "iron_axe", "iron_pickaxe", "iron_sword",
     "titanium_axe", "titanium_pickaxe", "titanium_sword", "hoe", "watering_can", "spear"]],
   ["Build", "plank", ["stone_block", "door", "glass", "roof", "stairs", "ladder", "fence", "gate", "sign", "flag", "chest"]],
-  ["Home", "bed", ["bed", "chair", "table", "plant", "clock", "rug", "well", "coop", "trough", "hob", "hay", "name_tag", "picnic_blanket", "basket"]],
+  ["Home", "bed", ["bed", "chair", "table", "plant", "clock", "rug", "well", "coop", "trough", "hob", "hay", "name_tag", "picnic_blanket", "basket",
+    "salad", "pumpkin_pie", "stew", "skewers", "meat_pie", "roast"]],      // (the dishes of several things, #507: one crop alone cooks in the window of a campfire, works.js)
   ["Metal", "iron_ingot", ["furnace", "gold_coin", "wire"]],      // (the ingots are smelted in a furnace: works.js)
   ["Wear", "straw_hat", []],             // (clothes, armor and charms: wear_items.js)
 ];

@@ -43,7 +43,7 @@ function structAt(x, y) {                 // the anchor of the structure a Z/z t
 }
 const wet = (g) => g in DEPTH_OF;                          // water: DEPTH_OF, how many layers down its bottom lies
 const LABEL = {seed: "wheat seed", name_tag: "name tag", wet_tilled: "watered soil", watering_can: "watering can", fruit_tree: "fruit tree", berry_bush: "berry bush", ripe_crop: "ripe wheat", crop: "young wheat",
-  cooked_meat: "cooked meat", deep_water: "deep water", mid_water: "deeper water", abyss: "the deep", picnic_blanket: "picnic blanket", hay_bale: "hay bale", eclipse_core: "Eclipse Core"};
+  cooked_meat: "cooked meat", carrot_soup: "carrot soup", cauliflower_soup: "cauliflower soup", roast_eggplant: "roast eggplant", pumpkin_pie: "pumpkin pie", meat_pie: "meat pie", roast: "roast and carrots", deep_water: "deep water", mid_water: "deeper water", abyss: "the deep", picnic_blanket: "picnic blanket", hay_bale: "hay bale", eclipse_core: "Eclipse Core"};
 LABEL.stone_block = "stone block";
 for (const n of ["bed_e", "bed_s", "bed_w"]) LABEL[n] = "bed";
 // A BED (#502), by the way its head points: its block's char -> N, E, S or W. Set down with no way said, its head is

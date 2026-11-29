@@ -25,6 +25,10 @@ WORKS = {
     "campfire": {
         "meat": Work(1, "cooked_meat", 1, 4),
         "wheat": Work(3, "bread", 1, 4),
+        # the dishes of one crop (#507; those of several things are recipes made at a campfire: recipes.py)
+        "carrot": Work(2, "carrot_soup", 1, 4),
+        "cauliflower": Work(2, "cauliflower_soup", 1, 4),
+        "eggplant": Work(1, "roast_eggplant", 1, 4),
     },
 }
 FUEL = {"coal": 4, "wood": 1}                              # works a piece of it lasts
