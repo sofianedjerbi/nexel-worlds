@@ -17,8 +17,8 @@ const BuildCursor = (S, K) => {
     const s = myPos(), me = myZ(s.x, s.y), r = ride(p), out = [];
     for (let t = Math.max(LOWEST, me - DEEPEST); t < r; t++) { const z = under(p, t); if (z < r && out[out.length - 1] !== z) out.push(z); }
     out.push(r);
-    const one = LAND_BLOCKS.has(piece());      // (earth, stone in hand: a level a press, the ghost goes up by one block, not a storey: no wall is two high)
-    for (let z = r + 1; z <= me + UPMOST; z++) if (landSolid(p.x, p.y, z) || (FLOORS && (one ? z > r + 1 : (z - r) % Floors.STOREY === 0) && !landSolid(p.x, p.y, z + 1))) out.push(z);   // (over it: in the ground a layer at a time, as under it: a tunnel's roof, the block over that; in the air a storey at a time, where there is room over it. Never a storey at a time through the rock: E from a tunnel's floor would go three layers up into it, "going up in tunnel really isn't intuitive")
+    const it = piece(), top = RULES.block_top[it] || +LAND_BLOCKS.has(it);      // (block_top: how far over the ground the cursor on it puts a built block, build_says.js: planks right on it, shingles a storey over it. a block in hand, earth, stone, planks, shingles: a level a press, the ghost goes up by one block, not a storey, #457: the next cell is the one over the cell the cursor on the ground puts it in. 0: not a block)
+    for (let z = r + 1; z <= me + UPMOST; z++) if (landSolid(p.x, p.y, z) || (FLOORS && (top ? z > r + top : (z - r) % Floors.STOREY === 0) && !landSolid(p.x, p.y, z + 1))) out.push(z);   // (over it: in the ground a layer at a time, as under it: a tunnel's roof, the block over that; in the air a level at a time with a block in hand, a storey at a time with what stands on a floor, where there is room over it. Never a storey at a time through the rock: E from a tunnel's floor would go three layers up into it, "going up in tunnel really isn't intuitive")
     return out;
   }
   function lift(d) {

@@ -26,11 +26,14 @@ function entityAt(p) {                        // (who stands there, near your ow
 // What the pointer means at a tile. A tree's crown hangs over the tiles above its trunk (a round tree's almost two
 // tiles, a thin one's one): pointing there means the tree, unless you hold something meant for that ground tile.
 const TALL = "TFU";
-// Where a torch hangs on the wall at w: the open tile beside it nearest you (s), and the side of that tile the wall is on
-function torchSpot(w, s) {
+// A block somebody put is the cell: a built one, or land whose top is a block of a pack (as the server's put_at, sim/building.py)
+const putAt = (x, y, z) => solidAt(x, y, z) && (!!Floors.get(x, y, z) || "sd".includes(matAt(x, y)[0] || "-"));
+// Where a torch hangs on the wall at w: the open tile beside it nearest you (s), and the side of that tile the wall is on.
+// (wall: a wall stands at w; else blocks put there, #457: they hold a torch where one of them stands beside the open tile)
+function torchSpot(w, s, wall) {
   let best = null;
   for (const [d, [dx, dy]] of Object.entries(DIRV)) { const x = w.x - dx, y = w.y - dy, t = tile(x, y);
-    if (!t || !(GROUND.has(t[0]) || t[0] === "f") || !WALKABLE_GROUND.has(t[1])) continue;
+    if (!t || !(GROUND.has(t[0]) || t[0] === "f") || !WALKABLE_GROUND.has(t[1]) || !(wall || putAt(w.x, w.y, floorAt(x, y) + 1))) continue;
     const far = (x - s.x) ** 2 + (y - s.y) ** 2; if (!best || far < best.far) best = {x, y, wall: d, far}; }
   return best;
 }
@@ -112,7 +115,8 @@ function intent0(p, brk, t, c, g, flower, ent, s) {
     if ((c === "C" || c === "q") && it !== "torch") return {text: `Store in ${c === "q" ? "basket" : "chest"}`, uses: "faced", run: (d) => act("store", {dir: d, item: it, n: meObs.self.inventory[it] || 1})};
     const free = !hasBlock && WALKABLE_GROUND.has(g);
     if (it === "torch") {            // a torch: hung on the wall you point at, on its face toward you; else on open ground; else it sets on fire what burns
-      if (c === "W" || c === "%") { const h = torchSpot(p, s);
+      const wall = c === "W" || c === "%", h = wall || !hasBlock ? torchSpot(p, s, wall) : null;
+      if (wall || h) {
         return h ? {text: "Hang torch", ghost: it, ok: true, own: h, run: (d) => act("place", {dir: d, item: it, wall: h.wall})} : {text: "No room by that wall", ok: false}; }
       if (free) return {text: "Place torch", ghost: it, ok: true, run: (d) => act("place", {dir: d, item: it})};
       return tileOf(GROUND.has(c) ? g : c).burns ? {text: "Set on fire", ok: true, run: (d) => act("ignite", {dir: d, with: "torch"})}
