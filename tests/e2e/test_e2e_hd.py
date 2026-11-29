@@ -294,6 +294,9 @@ GREENS = """([a, b]) => { const p = HdLook.screenOf(...a), q = HdLook.screenOf(.
 
 
 def test_a_roof_inside_a_closed_house_shows_nothing_behind_it(browser, server):
+    """The owner's picture (#500): inside a closed house the roof over the north wall stands, and under its eave, through
+    the eave's scallops, the meadow behind the house showed as a row of green px. What is seen there is the wall's top:
+    no px of the meadow's green is in the eave's strip, read from the picture."""
     g = hd(browser, server)
     try:
         x, y = g.pos()
@@ -305,7 +308,8 @@ def test_a_roof_inside_a_closed_house_shows_nothing_behind_it(browser, server):
         g.rpc("dev_teleport", x=x0 + 1, y=y0 + 1, z=0); g.arrive()
         made = g.js(MADE, 900)
         g.rest()
-        got = g.js(GREENS, [[x0, y0 - .5, 3], [x0 + 4, y0 + 1.5, 3]])
+        up = 7 / g.js("RELIEF_STEP")              # (the eave: 7 px of shingles' front over the wall's top, at the south edge of the roof's row that stands)
+        got = g.js(GREENS, [[x0 + .15, y0 + 1, 2 + up], [x0 + 3.85, y0 + 1, 2]])
         boxes = g.js("([x, y]) => [0, 1, 2, 3].map((i) => (HdThings.at(x + i, y) || []).map((b) => [b.z, b.h, !!b.top, !!b.front, !!b.west, !!b.east, b.y, b.d, JSON.stringify(b.tilt || 0)].join('/')).join(' '))", [x0, y0])
         assert not got["rows"], str((made, got, boxes))
     finally:
