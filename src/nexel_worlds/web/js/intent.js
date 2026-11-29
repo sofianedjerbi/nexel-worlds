@@ -87,8 +87,9 @@ function intent0(p, brk, t, c, g, flower, ent, s) {
       return {ent, text: `Give to ${ent.e.name}`, reach: "give", uses: "faced", run: (d) => act("give", {target: ent.e.id, item: selected, n: 1})};
     if (!brk) {                                        // E: the peaceful thing
       if (ent.e.kind === "cow") return {ent, text: "Milk cow", reach: "animal", diag: true, run: () => act("milk", {target: ent.e.id})};
+      if (ent.e.kind === "sheep" && !ent.e.shorn) return {ent, text: "Shear sheep", reach: "animal", diag: true, run: () => act("shear", {target: ent.e.id})};
       if (ent.e.kind === "agent") return {ent, text: `${ent.e.name}: hold a thing to give it`, info: true};
-      return {ent, text: {chicken: "Chicken: feed it for eggs", chick: "A chick", calf: "A calf",
+      return {ent, text: {chicken: "Chicken: feed it for eggs", chick: "A chick", calf: "A calf", sheep: "A sheep: its wool is growing back",
         tusker: "A tusker: it charges, step aside", pincer: "A pincer: it snaps up close",
         strawman: "A strawman: it fears firelight", wisp: "A wisp",
         wyrm: "A wyrm: stay out of its line", gustling: "A gustling: it snatches what you hold",

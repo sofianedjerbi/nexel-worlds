@@ -134,7 +134,7 @@ def test_new_land_comes_with_herds_and_only_land_near_players_lives(world, monke
     sim.step()
     far = [c for c in sim.creatures.values() if c.y // CHUNK == 40]
     assert len(sim.creatures) > before and far              # some of them got a herd...
-    assert len({c.kind for c in far} - {"chicken", "cow"}) == 0
+    assert len({c.kind for c in far} - {"chicken", "cow", "sheep"}) == 0
     spot = {c.id: (c.x, c.y) for c in far}
     for _ in range(sec(20)):
         sim.step()

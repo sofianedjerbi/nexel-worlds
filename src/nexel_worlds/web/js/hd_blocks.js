@@ -39,7 +39,7 @@ const HdBlocks = (S, T) => {
     const top = room("plankT" + bits, 16, 16, (put) => { for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) put(i, j, (!n && j === 0) || ends(i) ? ink : T.px[j * 16 + i]); });
     const front = room("plankF" + bits, 16, UP, (put) => { for (let j = 0; j < UP; j++) for (let i = 0; i < 16; i++) put(i, j, j === 0 || j === UP - 1 || ends(i) ? ink : F.px[(j % 7) * 16 + i]); });
     const tone = F.px[((UP / 2) % 7) * 16 + 7];
-    push(out, {x: 0, y: 0, z: (z - 1) * UP, w: 16, d: 16, h: UP, top: g(0, 0, 1) ? null : top, front: full(0, 1) ? null : front, west: w ? null : flat(tone, 16, UP, tone), east: e ? null : flat(tone, 16, UP, tone)});
+    push(out, {x: 0, y: 0, z: (z - 1) * UP, w: 16, d: 16, h: UP, top: STANDS[g(0, 0, 1)] ? null : top, front: full(0, 1) ? null : front, west: w ? null : flat(tone, 16, UP, tone), east: e ? null : flat(tone, 16, UP, tone)});   // (its top is hidden only by what stands on it whole or half. Shingles stand none: under a roof's eave the wall's top is what is seen through the eave's scallops. Without it, from inside the house, the meadow behind showed there, #500)
   }
   return {pitch, block};
 };
