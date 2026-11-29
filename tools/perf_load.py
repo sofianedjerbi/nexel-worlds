@@ -3,6 +3,7 @@
     PYTHONPATH=src python tools/perf_load.py demo  --line fast3g [--warm] [--cpu 4] [--dist dist] [--pyodide DIR]
     PYTHONPATH=src python tools/perf_load.py local --line fast3g [--warm] [--bundle]
     PYTHONPATH=src python tools/perf_load.py demo  --line none --walk 10 --cpu 6        (frames while sprinting, in the world)
+    PYTHONPATH=src python tools/perf_load.py demo  --budget --pyodide DIR [--dist dist]  (the wait's budget: exit 1 when over)
 
 `demo`: the built site (tools/build_pages.py) behind tools/perf_serve.py, which is the line (the page's worker too).
 `local`: the game's own server on a temporary world; the line is Chrome's own (its page's requests only).
@@ -25,6 +26,13 @@ ROOT = Path(__file__).resolve().parent.parent
 PORT = 7819
 sys.path.insert(0, str(ROOT / "tools"))
 from perf_serve import LINES, serve  # noqa: E402
+
+# The wait's budget on the mid phone (#10: a Galaxy A52, CPU x7.5 as tools/phone_sim.py has it, on 4G), ms from the
+# visit's start to the land drawn round you. `back`: a returning player, every file kept. `first`: nothing kept and
+# Pyodide's own files on the line too (6284 KB: 5.6 s of 4G alone, #486). `bar`: the longest the first screen's bar
+# stands still. `island`: the title's island shown; read and printed, held by `--budget` once #486 brings it under.
+# Read on 2026-11-29 (three runs, the Mac busy): back 4.7 s, first 10.3 to 11.0 s, bar 0.3 to 0.4 s, island 3.1 s.
+BUDGET = {"back": 6000, "first": 12000, "bar": 1000, "island": 1500}
 
 WATCH = """
 window.__perf = {long: [], m: {}, frames: null};
@@ -127,9 +135,14 @@ def main():
     p.add_argument("--until", default="usable", choices=["ready", "usable"], help="ready: the first screen whole (no Python needed)")
     p.add_argument("--desk", action="store_true", help="a desk's 1440x900 window, not a phone")
     p.add_argument("--no-sw", action="store_true")
+    p.add_argument("--budget", action="store_true", help="demo: a first visit and a returning one, both into the world, against BUDGET (4g, CPU x7.5): exit 1 when over")
     p.add_argument("--stale", action="store_true", help="demo: the warm visit is a day later (the site's files are asked for again: 304s)")
     a = p.parse_args()
     a.join = a.join or a.walk > 0
+    if a.budget:                                             # (the budget's own phone and line, whatever else was asked)
+        if a.what != "demo" or not a.pyodide:
+            p.error("--budget: demo --pyodide DIR, on a build made with DEMO_PYODIDE=/pyodide/ (Pyodide's files on the line)")
+        a.join, a.warm, a.line, a.cpu = True, True, "4g", 7.5
     threading.Timer(150, lambda: (print("watchdog: 150 s", flush=True), os._exit(3))).start()
     from playwright.sync_api import sync_playwright
     proc = httpd = None
@@ -170,7 +183,7 @@ def main():
                 except Exception:  # noqa: BLE001
                     res["sw"] = "not ready after 60 s"
             if name == "warm":
-                a.join_saved, a.join = a.join, False
+                a.join_saved, a.join = a.join, a.budget
             res[name] = visit(page, url, a, cdp)
             if name == "warm":
                 a.join = a.join_saved
@@ -199,8 +212,13 @@ def main():
         if proc:
             proc.terminate()
             proc.wait(10)
+    over = []
+    if a.budget:
+        got = {"back": res["warm"]["marks"]["world"], "first": res["cold"]["marks"]["world"], "bar": res["cold"]["bar"]["still_ms"], "island": res["cold"]["marks"]["island"]}
+        over = [k for k in ("back", "first", "bar") if got[k] > BUDGET[k]] + ([] if "pyodide" in res["cold"]["net"]["by_kind"] else ["Pyodide was not on the line"])
+        res["budget"] = {"got": got, "budget": BUDGET, "over": over, "island_over": got["island"] > BUDGET["island"]}
     print(json.dumps(res), flush=True)
-    os._exit(0)
+    os._exit(1 if over else 0)
 
 
 if __name__ == "__main__":

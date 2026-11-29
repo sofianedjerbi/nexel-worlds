@@ -188,7 +188,7 @@ class Storeys:
                 raise ActionError("changed", "something changed there")
             for k, n in block.drops.items():
                 a.add(k, n)
-            self.tire(a, "dig")
+            self.worked(a, tool, block)
             self.set_block(x, y, z, kind, by=a, cause="dig")
             a.bump("dug")
             return {"got": dict(block.drops)}
