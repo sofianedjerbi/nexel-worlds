@@ -24,6 +24,7 @@ from .sim.entities import CREATURES
 from .sim.leaping import LEAP_G, LEAP_TOP
 from .sim.persistence import WALLS
 from .sim.progress import LEVEL
+from .sim.waters import SWIM_DEEP
 from .sim.storeys import RESTS_ON, STOREY, UPSTAIRS
 from .sim.wear import SLOTS
 from .sim.wild import BITE_HIGH
@@ -68,7 +69,7 @@ def rules_table() -> dict:
         "stone": {"from": STONE_FROM, "earth": EARTH},     # (what the land is made of: chunks.py, world.py made_of; web/js cells.js stoneAt)
         "climb": {"max": CLIMB, "rise": list(RISE), "s": C.CLIMB_S},
         "reach": T.REACH, "long": T.LONG, "wide": {k: v["wide"] for k, v in CREATURES.items() if "wide" in v}, "layer": C.LAYER,
-        "leap": {"g": LEAP_G, "top": LEAP_TOP}, "fall_safe": C.FALL_SAFE, "fall_hp": C.FALL_HP, "bite_high": BITE_HIGH,
+        "leap": {"g": LEAP_G, "top": LEAP_TOP}, "fall_safe": C.FALL_SAFE, "fall_hp": C.FALL_HP, "swim_deep": SWIM_DEEP, "bite_high": BITE_HIGH,
         "level": list(LEVEL),
         "death_lines": DEATH_LINES,     # (a death's line, the server's pick: death_lines.py; the page fills it in, death.js)
         "recipes": {k: {"inputs": r.inputs, "output": r.output, "station": r.station} for k, r in T.RECIPES.items()},
