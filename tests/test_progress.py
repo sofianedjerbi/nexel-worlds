@@ -77,13 +77,8 @@ def test_every_thing_that_can_be_made_has_a_line_about_it():
     from nexel_worlds.tiles import RECIPES
     text = (Path(__file__).parent.parent / "src/nexel_worlds/web/js/blurbs.js").read_text()
     blurbs = dict(re.findall(r'^  (\w+): "((?:[^"\\]|\\.)*)",$', text, re.M))
-<<<<<<< HEAD
-    found = {"wood", "stone", "fiber", "coal", "copper_ore", "iron_ore", "gold_ore", "titanium_ore", "dirt", "stone_block", "seed", "berries", "fruit", "mushroom", "egg", "milk", "meat", "wheat", "pumpkin", "cauliflower", "lettuce",
-             "eggplant", "carrot", "flower", "shell_plate", "eclipse_core", "hide", "wool"}          # what is not made has its line too (the inventory shows it)
-=======
     found = {"wood", "stone", "fiber", "coal", "copper_ore", "iron_ore", "gold_ore", "titanium_ore", "dirt", "stone_block", "seed", "pumpkin_seed", "cauliflower_seed", "lettuce_seed", "eggplant_seed", "carrot_seed", "berries", "fruit", "mushroom", "egg", "milk", "meat", "wheat", "pumpkin", "cauliflower", "lettuce",
-             "eggplant", "carrot", "flower", "shell_plate", "eclipse_core", "hide"}          # what is not made has its line too (the inventory shows it)
->>>>>>> 9171dc6a (feat(sim): a seed for each crop, and what is planted is what grows)
+             "eggplant", "carrot", "flower", "shell_plate", "eclipse_core", "hide", "wool"}          # what is not made has its line too (the inventory shows it)
     assert set(blurbs) == set(RECIPES) | found, (set(RECIPES) | found - set(blurbs), set(blurbs) - set(RECIPES) - found)
     assert len(set(blurbs.values())) == len(blurbs)
     assert all(8 <= len(b) <= 50 and b[-1] in ".?!" for b in blurbs.values()), [b for b in blurbs.values() if not 8 <= len(b) <= 50]
