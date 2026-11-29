@@ -21,5 +21,5 @@ function strikeSound(target, held) {
   return !held && (mat === "wood" || mat === "stone") ? "punch" : STRIKE[mat];
 }
 const STEP = {n: "tock", ":": "tock", _: "click", "~": "wade", "(": "wade", "=": "wade", ")": "wade"};                  // ground char under the feet -> footstep (default: step)
-const VOICE = {cow: "moo", calf: "moo", chicken: "cluck", chick: "chirp"};       // an animal's ordinary voice
+const VOICE = {cow: "moo", calf: "moo", sheep: "baa", chicken: "cluck", chick: "chirp"};       // an animal's ordinary voice
 const animalVoice = (kind) => VOICE[kind] || "cluck";

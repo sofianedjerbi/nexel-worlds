@@ -54,6 +54,7 @@ const BLURB = {
   titanium_ingot: "Light as a feather. Hard as a grudge.",
   gold_ingot: "Too soft for tools. Just right for showing off.",
   hide: "What a cow wore before you.",
+  wool: "A sheep's coat, on loan. It grows another.",
   copper_axe: "Trees hear it coming. They glint about it.",
   copper_pickaxe: "Halfway between a rock and a good idea.",
   gold_coin: "Money. Shiny, round, and everyone wants yours.",

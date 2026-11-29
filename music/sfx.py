@@ -1015,6 +1015,20 @@ def _(c):
     return (y + breath) * np.clip(t / 0.06, 0, 1) * np.clip((dur - t) / 0.18, 0, 1) ** 0.7
 
 
+@sfx("baa", "Animals", "a sheep bleats (petted, shorn, fed, hit)", 3, 0.4)
+def _(c):
+    dur = [0.85, 0.65, 1.0][c.v % 3]
+    n = N(dur)
+    t = tt(n)
+    x = t / dur
+    f0 = [330, 380, 300][c.v % 3] * c.u(0.97, 1.03) * (0.92 + 0.14 * np.sin(np.pi * np.clip(x * 1.3, 0, 1)) - 0.1 * x)
+    mouth = np.clip((x - 0.06) / 0.14, 0, 1) * (1 - 0.4 * np.clip((x - 0.8) / 0.2, 0, 1))   # "b" -> "eeh" -> closing
+    y = voice(n, f0, lambda t: [(420 + 280 * mouth, 1.0), (1500 + 450 * mouth, 0.2 + 0.5 * mouth), (2700, 0.05 + 0.15 * mouth)], 140, 30, c)
+    shake = 0.5 + 0.5 * np.sin(2 * np.pi * c.u(9.5, 12) * t)                               # the bleat: the throat shakes it
+    y = norm(y) * (1 - 0.55 * shake * np.clip((x - 0.1) / 0.15, 0, 1))
+    return y * np.clip(t / 0.03, 0, 1) * np.clip((dur - t) / 0.15, 0, 1) ** 0.7
+
+
 @sfx("milk", "Animals", "milking a cow into a pail", 2, 0.35)
 def _(c):
     n = N(0.95)
