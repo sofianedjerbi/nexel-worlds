@@ -64,7 +64,7 @@ const Target = (() => {
   }
   // a rect (the canvas's units) lies on a box drawn, or on the way's block (your own name is not written there: characters.js)
   api.over = (x, y, w, h) => [...api.drew.map((d) => d.r), typeof WayShow !== "undefined" && WayShow.block].some((r) => r && x < r.x + r.w && r.x < x + w && y < r.y + r.h && r.y < y + h);
-  // once a frame, in the marks pass: g, what a painter of marks needs (HdLook.art()), opts: {thing: what is aimed at stands (its own brackets), at: the tile they are round, shown(x, y): a tile's level as the picture has it}
+  // once a frame, in the marks pass: g, what a painter of marks needs (HdLook.art()), opts: {thing: what is aimed at stands (its own brackets), at: the tile they are round, shown(x, y): a tile's level as the picture has it, quiet: no box is painted (out of build mode, hd_marks.js)}
   // THE SELECTED CELL (the one the key in focus acts on: build mode the cursor's, else E's when it puts a block, else X's, else E's): its box always whole
   // ("which level am I interacting with?": a box at your body's cell or over your head was cut out of your sprite, or not drawn). At your body or over it:
   // drawn over you, your sprite seen through it (top()); under you: a box under your feet, your sprite in front of it whole. And your body aims at it (aim_art.js)
@@ -76,7 +76,7 @@ const Target = (() => {
   api.aim = null; api.sel = null; api.late = null;
   // OUT OF BUILD MODE NO BOX IS DRAWN (the owner, 2026-11-29: "orange thing should be build mode only": the orange square lay on the tile before you wherever you walked, cream when E had a use for it, #504).
   // The cell each key acts on is the same and still told (`drew`, quiet: true; your body aims at it; the block E would put is still seen in its place, its ghost): its box, the build cursor's, is build mode's.
-  const quiet = () => !Build.on && !api.show, told = (c) => ({x: c.x, y: c.y, z: c.z, kind: c.kind, held: "", seen: {}, quiet: true});
+  const quiet = () => !!api.opts.quiet && !api.show, told = (c) => ({x: c.x, y: c.y, z: c.z, kind: c.kind, held: "", seen: {}, quiet: true});
   api.top = (g) => { const L = api.late; api.late = null; if (!L) return; api.drew.push({...(quiet() ? told(L.c) : TargetBox.box(L.Q, L.c, L.K)), key: L.c.key, px: L.px, u: L.Q.u, r: quiet() ? null : L.r, over: true}); };
   api.paint = (g, art, opts = {}) => {
     api.opts = opts; api.drew = []; api.late = null; api.sel = null; api.aim = null;
