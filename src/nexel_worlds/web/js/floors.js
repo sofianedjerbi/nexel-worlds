@@ -123,8 +123,11 @@ const Floors = (() => {
     if (on === "B" && !shift) return {text: "Sleep", z, run: (d) => act("sleep", {dir: d})};
     if (on && !shift) return {text: label(CH[on]), info: true, quiet: true, z};      // (shift: X's verb, intent.js: E takes nothing down)
     if (on) { const tool = TOOL_FOR[on], w = inHand(); return {text: (HARVEST[on] || "Take down " + label(CH[on])) + (tool && toolKind(w) !== tool ? " (slow)" : ""), z, run: (d) => act("dig", {dir: d, z, ...(w ? {with: w} : {})})}; }
-    if (shift) return {text: c[0] === "roof" ? "Take the roof block" : c[0] === "stairs" ? "Take up the step" : "Take up the planks", z, ground: true, run: (d) => act("dig", {dir: d, z})};
+    if (shift) return {text: c[0] === "roof" ? "Take the roof block" : c[0] === "stairs" ? "Take up the step" : "Take up the planks", z, ground: Math.abs(z - h) <= 1 || !get(p.x, p.y, z - 1), run: (d) => act("dig", {dir: d, z})};
     return {text: "Walk here", walk: true, run: () => act("move_to", {x: p.x, y: p.y, z})};
   }
-  return {STOREY, K, WHY, UNHELD, no, any: (x, y) => !!colOf(x, y), get, set, load, cells, built, thingAt, fits, standOf, between, rise, alpha, eye, cell, intent, get ver() { return ver; }};
+  // a wall of blocks (#457): the blocks that stand on the floor at L, one on the other, up to z (not shingles, not a step); wall: one on the tile's own ground, two high or more
+  const stands = (x, y, z, L) => { for (let v = L + 1; v <= z; v++) { const c = get(x, y, v); if (!c || c[0] === "roof" || c[0] === "stairs") return false; } return true; };
+  const wall = (x, y) => { const L = floorAt(x, y); return stands(x, y, L + 2, L); };
+  return {STOREY, K, WHY, UNHELD, no, stands, wall, any: (x, y) => !!colOf(x, y), get, set, load, cells, built, thingAt, fits, standOf, between, rise, alpha, eye, cell, intent, get ver() { return ver; }};
 })();
