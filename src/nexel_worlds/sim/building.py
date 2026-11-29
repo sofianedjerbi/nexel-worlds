@@ -48,6 +48,7 @@ class Building:
             yield from self.wait(a, 1.0 * T.tool_time(pick))   # into a wall: that cell goes (a step cut down, or a tunnel)
             if not self.world.solid(x, y, z) or self.height(a) + 1 != z:
                 raise ActionError("changed", "something changed there")
+            self.use(a, pick)
             lost = self.lost(x, y, z, pick)                # (ore under too low a pickaxe crumbles: underground.py)
             got = self.take_land(a, x, y, z, keep=not lost)   # (the block itself, earth or stone: underground.py)
             return {"got": {} if lost else {got: 1}, **({"lost": lost} if lost else {}), "cell": [x, y, z]}
@@ -76,6 +77,7 @@ class Building:
             if self.world.block(x, y) != "none":
                 raise ActionError("changed", "something was placed there")
             self.set_tile(x, y, ground="tilled", by=a, cause="dig")
+            self.use(a, T.TILL_TOOL)
             if ground.name == "grass" and self.rng.random() < T.TILL_SEED:      # (a seed in the turned grass, of any crop)
                 found = self.rng.choice(sorted(T.SEEDS))
                 a.add(found)
@@ -97,6 +99,8 @@ class Building:
         yield from self.wait(a, seconds)
         if self.world.get(x, y)[1] != b:
             raise ActionError("changed", "the block changed while digging")
+        if tool and kind in (block.tool, block.needs_tool) and not block.quick:
+            self.use(a, tool)                        # (the tool that did the work: not one held while a flower is picked)
         drops = dict(block.drops)
         if block.name in ("sprout", "crop", "ripe_crop"):   # (its own seed back; ripe, its produce and a seed more)
             kind = self.world.crop(x, y)

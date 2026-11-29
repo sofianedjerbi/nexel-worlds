@@ -76,11 +76,16 @@ def test_a_player_who_comes_late_sees_its_entrance_where_it_is(game, browser, se
         game.wait(f"(() => {{ const q = {nyx}; return q && q.e.act === 'arrive' && q.e.came >= 4; }})()", 30000)
         late.rpc("dev_teleport", x=x, y=y + 1)
         late.wait(f"(() => {{ const q = {nyx}; return q && Nyx.began(q.e) !== undefined; }})()", 15000)
-        ago, came, act = late.js(f"(() => {{ const q = {nyx}; return [(performance.now() - Nyx.began(q.e)) / 1000, q.e.came, q.e.act]; }})()")
-        assert came >= 4 and abs(ago - came) < .6, (ago, came, act)     # (it was the time since this page first saw it: about 0)
+        # (both numbers of the one frame that dated it, Nyx.dated: how long before that frame the entrance began on this page, and the
+        #  `came` the server had said by then. `came` read now is the server's seconds since: on a runner's 117 ms frames the page's
+        #  clock, 1/60 s a frame, is 0.64 s behind it by this line, and the check failed by the frames between, #521)
+        ago, came, said = late.js(f"(() => {{ const q = {nyx}, d = Nyx.dated({cid}); return [(d.now - Nyx.began(q.e)) / 1000, d.came, JSON.stringify({{dated: d, began: Nyx.began(q.e), now: performance.now(), e: q.e}})]; }})()")
+        assert came >= 4 and abs(ago - came) < .6, (ago, came, said)     # (it was the time since this page first saw it: about 0)
         late.wait(f"(() => {{ const r = Nyx.rift({cid}); return r && performance.now() - r.at < 500; }})()", 10000)
-        r = late.js(f"(() => {{ const r = Nyx.rift({cid}); return {{...r, t: r.u * {BEAT} + (performance.now() - r.at) / 1000, came: {nyx}.e.came}}; }})()")
-        assert r["line"] == 1 and r["open"] > 0 and abs(r["t"] - r["came"]) < .6, r   # (its tear already parting)
+        # (the rift's beat against the entrance's age on this page's own clock, which the check above ties to the server's `came`:
+        #  against `came` as the server has it now, it was the two clocks again)
+        r = late.js(f"(() => {{ const r = Nyx.rift({cid}), now = performance.now(); return {{...r, t: r.u * {BEAT} + (now - r.at) / 1000, came: (now - Nyx.began({nyx}.e)) / 1000, server: {nyx}.e.came}}; }})()")
+        assert r["line"] == 1 and r["open"] > 0 and abs(r["t"] - r["came"]) < .6, str(r)   # (its tear already parting)
         assert not late.errors, late.errors
     finally:
         late.page.close()

@@ -136,6 +136,7 @@ class Underground:
             a.add("flower")
             self.world.set(x, y, block="none")
         self.tire(a, "dig")
+        self.use(a, pick)
         got = self.take_land(a, x, y, z, keep=not lost)
         if got in ORE_OF and not lost:
             self.gain_xp(a, 2 + 2 * ORE_OF[got].tier, x, y)    # (ore won from the rock: worth more the deeper its kind lies)
@@ -163,5 +164,6 @@ class Underground:
             raise ActionError("changed", "something changed here")
         z = self.height(a)
         lost = self.lost(x, y, z, pick)
+        self.use(a, pick)
         got = self.take_land(a, x, y, z, cause="dig_down", keep=not lost)
         return {"got": {} if lost else {got: 1}, **({"lost": lost} if lost else {}), "level": self.height(a), **self.fell(a, z - self.height(a))}

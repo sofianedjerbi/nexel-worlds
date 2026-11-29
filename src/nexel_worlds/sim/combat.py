@@ -57,10 +57,11 @@ class Combat:
             raise ActionError("missed", "target moved away")
         a.swing_ready = self.tick + sec(ATTACK_COOLDOWN)
         dmg = T.WEAPONS.get(weapon, T.FIST_DAMAGE)                 # (in half hearts, from a creature or a person alike)
-        dmg = self.shell(t, dmg) if isinstance(t, Creature) else self.guarded(t, dmg)     # Old Mossback's shell (boss.py), or armor (wear.py)
+        dmg = self.shell(t, dmg) if isinstance(t, Creature) else self.turned(t, dmg)     # Old Mossback's shell (boss.py), or armor (wear.py)
         if isinstance(t, Creature) and t.kind == "gustling":
             dmg = self.gust_struck(t, a, dmg)                        # spinning up, it scatters; otherwise it runs (wild.py)
         self.tire(a, "attack")
+        self.use(a, weapon)
         name = t.name if isinstance(t, Agent) else f"{t.kind}#{t.id}"
         self.emit("attack", a.x, a.y, who=ref(a), whom=ref(t), damage=dmg, weapon=weapon or "fists")
         a.bump("attacks")
