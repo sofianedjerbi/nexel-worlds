@@ -64,7 +64,7 @@ const Target = (() => {
   }
   // a rect (the canvas's units) lies on a box drawn, or on the way's block (your own name is not written there: characters.js)
   api.over = (x, y, w, h) => [...api.drew.map((d) => d.r), typeof WayShow !== "undefined" && WayShow.block].some((r) => r && x < r.x + r.w && r.x < x + w && y < r.y + r.h && r.y < y + h);
-  // once a frame, in the marks pass: g, what a painter of marks needs (HdLook.art()), opts: {thing: what is aimed at stands (its own brackets), at: the tile they are round, shown(x, y): a tile's level as the picture has it}
+  // once a frame, in the marks pass: g, what a painter of marks needs (HdLook.art()), opts: {thing: what is aimed at stands (its own brackets), at: the tile they are round, shown(x, y): a tile's level as the picture has it, quiet: no box is painted (out of build mode, hd_marks.js)}
   // THE SELECTED CELL (the one the key in focus acts on: build mode the cursor's, else E's when it puts a block, else X's, else E's): its box always whole
   // ("which level am I interacting with?": a box at your body's cell or over your head was cut out of your sprite, or not drawn). At your body or over it:
   // drawn over you, your sprite seen through it (top()); under you: a box under your feet, your sprite in front of it whole. And your body aims at it (aim_art.js)
@@ -74,14 +74,17 @@ const Target = (() => {
   // -> "up" | "ahead" | "down" | null: the selected cell against your body's cell (one over your floor)
   function aimOf(c) { const s = c && myPos(); if (!s) return null; const lv = c.z - (myZ(s.x, s.y) + 1); return lv > 0 ? "up" : lv < 0 ? "down" : "ahead"; }
   api.aim = null; api.sel = null; api.late = null;
-  api.top = (g) => { const L = api.late; api.late = null; if (!L) return; api.drew.push({...TargetBox.box(L.Q, L.c, L.K), key: L.c.key, px: L.px, u: L.Q.u, r: L.r, over: true}); };
+  // OUT OF BUILD MODE NO BOX IS DRAWN (the owner, 2026-11-29: "orange thing should be build mode only": the orange square lay on the tile before you wherever you walked, cream when E had a use for it, #504).
+  // The cell each key acts on is the same and still told (`drew`, quiet: true; your body aims at it; the block E would put is still seen in its place, its ghost): its box, the build cursor's, is build mode's.
+  const quiet = () => !!api.opts.quiet && !api.show, told = (c) => ({x: c.x, y: c.y, z: c.z, kind: c.kind, held: "", seen: {}, quiet: true});
+  api.top = (g) => { const L = api.late; api.late = null; if (!L) return; api.drew.push({...(quiet() ? told(L.c) : TargetBox.box(L.Q, L.c, L.K)), key: L.c.key, px: L.px, u: L.Q.u, r: quiet() ? null : L.r, over: true}); };
   api.paint = (g, art, opts = {}) => {
     api.opts = opts; api.drew = []; api.late = null; api.sel = null; api.aim = null;
     if (!art || api.off) return;   // (off: tests that count a ghost's own px)
     const s = myPos(), open = HdLook.win && HdLook.win.n && HdLook.win.a > 0, P = {g, u: art.u, at: art.at, behind: open ? null : art.behind, ex: s ? s.x + .5 : 0}, B = art.body;
     // (your sprite's box: nothing of a box is drawn in it, and out of build mode a box that shares much of it (40 % of the smaller of the two) is not drawn at all: the cell north of you, under your head from above, was a square round your head)
     const inB = (r) => (B && r ? Math.max(0, Math.min(r.x + r.w, B.x + B.w) - Math.max(r.x, B.x)) * Math.max(0, Math.min(r.y + r.h, B.y + B.h) - Math.max(r.y, B.y)) / Math.max(1e-6, Math.min(r.w * r.h, B.w * B.h)) : 0);
-    const all = cells(), sel = pick(all), me0 = myPos(), own = !!sel && !!me0 && sel.x === me0.x && sel.y === me0.y, after = [];
+    const all = cells(), sel = pick(all), me0 = myPos(), own = !!sel && !!me0 && sel.x === me0.x && sel.y === me0.y, after = [], Q0 = quiet(), box = (Q, c, K) => (Q0 ? told(c) : TargetBox.box(Q, c, K));
     api.sel = sel; api.aim = aimOf(sel);
     g.save(); if (B) { g.beginPath(); g.rect(-1e5, -1e5, 2e5, 2e5); g.rect(B.x, B.y, B.w, B.h); g.clip("evenodd"); }
     for (const c of all.sort((a, b) => a.y - b.y || (a.kind === "break") - (b.kind === "break") || a.z - b.z)) {
@@ -96,10 +99,10 @@ const Target = (() => {
         if (own && api.aim !== "down") api.late = {Q, c: {...c, over: true, ...you}, K, r, px}; else after.push([Q, c, K, r, px]); continue; }   // (yours: no cut, no skip)
       if (!Build.on && inB(r) > .4) { api.drew.push({x: c.x, y: c.y, z: c.z, kind: c.kind, key: c.key, under: true, px, u: P.u}); continue; }
       if (c.kind === "place" && c.item && !c.drawn) BuildGhost.block(g, Q.at, Q.u, c.x, c.y, c.z, c.item, .6, c.ok === false, Q.behind);
-      api.drew.push({...TargetBox.box(Q, c, K), key: c.key, px, u: P.u, r});
+      api.drew.push({...box(Q, c, K), key: c.key, px, u: P.u, r: Q0 ? null : r});
     }
     g.restore();
-    for (const [Q, c, K, r, px] of after) { if (c.kind === "place" && c.item && !c.drawn) BuildGhost.block(g, Q.at, Q.u, c.x, c.y, c.z, c.item, .6, c.ok === false, Q.behind); api.drew.push({...TargetBox.box(Q, c, K), key: c.key, px, u: P.u, r, sel: true}); }
+    for (const [Q, c, K, r, px] of after) { if (c.kind === "place" && c.item && !c.drawn) BuildGhost.block(g, Q.at, Q.u, c.x, c.y, c.z, c.item, .6, c.ok === false, Q.behind); api.drew.push({...box(Q, c, K), key: c.key, px, u: P.u, r: Q0 ? null : r, sel: true}); }
   };
   return api;
 })();
