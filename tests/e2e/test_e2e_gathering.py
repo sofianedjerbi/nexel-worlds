@@ -91,11 +91,16 @@ def test_chop_by_hand_and_with_an_axe(game):
     game.face(1, 0)
     assert "Chop tree (slow)" in game.actions()                # (a verb and a thing: "interaction sentences are wayyyy too long")
     # (by the world's ticks, not the machine's seconds: a loaded runner's second is not the game's)
-    tick = lambda: game.rpc("ping")["tick"]
-    t0 = tick()
+    # (and the work's own ticks, as the server counted them in its answer: a ping before the press and one after the page's
+    #  wait held the press's, the frame's and the answers' lag as well, and the axe's 13 ticks read as 13 on a slow runner, #511)
+    game.js("(() => { window.asked = []; const act0 = act; act = async (...a) => { const r = await act0(...a); asked.push([a, r]); return r; }; })()")
+    def work(n):                                         # the n-th thing asked of the server, once answered: its ticks, and all that was asked (a red reads it)
+        game.until(f"asked.length >= {n}")
+        asked = game.js("asked")
+        return asked[n - 1][1]["result"]["ticks"], str(asked)
     game.press("x", 0)
     game.wait(f"combAt({game.pos()[0] + 1}, {game.pos()[1]}) === 't'", 8000)
-    by_hand = tick() - t0
+    by_hand, said = work(1)
     assert game.inv("wood") == 3
     game.press("x", 0)                                   # the stump: one more wood
     game.wait(f"combAt({game.pos()[0] + 1}, {game.pos()[1]}) === '.'", 8000)
@@ -104,10 +109,10 @@ def test_chop_by_hand_and_with_an_axe(game):
     game.hold_item("axe")
     game.stamp(1, 0, ["T"])
     assert "Chop tree" in game.actions() and "(slow)" not in game.actions()
-    t0 = tick()
     game.press("x", 0)
     game.wait(f"combAt({game.pos()[0] + 1}, {game.pos()[1]}) === 't'", 8000)
-    assert tick() - t0 < by_hand / 2
+    with_axe, said = work(3)                             # (the stump was the second)
+    assert with_axe < by_hand / 2, f"by hand {by_hand} ticks, with an axe {with_axe}: {said}"
 
 
 def test_bushes_and_fruit_trees_stay_and_bear_again(game):
