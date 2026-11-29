@@ -3,6 +3,8 @@
 from .sim import DAY_TICKS, TICK_HZ
 from .tiles import BLOCKS, GROUNDS
 
+STAMP_SKIP = "/"     # in a stamp's rows: this tile is left as it is. No tile's letter and no body's (tests/test_torch.py)
+
 
 def dev_op(sim, agent, op: str, msg: dict) -> dict:
     """Run one dev op for `agent`; returns the reply fields."""

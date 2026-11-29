@@ -212,7 +212,7 @@ def test_letting_go_of_the_key_in_the_water_you_swim_on_into_place_not_walk(game
         game.hold(["d"], ms)                                   # (let go at these lengths: the input under test)
         game.still()                                           # (glided into place: not 1.3 s)
         rec = game.js("__sw")
-        glide += [(b[1] - a[1]) / min(.1, (b[0] - a[0]) / 1000) for a, b in zip(rec, rec[1:]) if not a[2] and not b[2] and b[0] > a[0] and b[1] != a[1]]
+        glide += [(b[1] - a[1]) / min(FRAME_MS, b[0] - a[0]) * 1000 for a, b in zip(rec, rec[1:]) if not a[2] and not b[2] and b[0] > a[0] and b[1] != a[1]]
         if len(glide) >= 5:
             break
     assert glide and max(glide) < 2.5 * 1.35, [round(v, 2) for v in glide]                    # (it was 5 to 6.5: the pace on land)

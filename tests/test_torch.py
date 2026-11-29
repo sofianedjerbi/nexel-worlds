@@ -64,8 +64,10 @@ def test_a_torch_goes_by_a_pit_on_the_floor_and_on_its_wall(world):
 def test_no_tile_shadows_a_body_in_the_grid_legend():
     """#446: the torches had the letters of the Nyxwing (A), Old Mossback (G), a person (P), a tusker (D) and a pincer
     (I); the tiles came last in the legend, so an agent read a north-wall torch as the Nyxwing. One letter, one thing."""
+    from nexel_worlds.devtools import STAMP_SKIP
     from nexel_worlds.sim.specs import BODIES, LEGEND
     from nexel_worlds.tiles import BLOCKS, GROUNDS
     tiles = [b.char for b in BLOCKS if b.name != "none"] + [g.char for g in GROUNDS]
     assert len(tiles) == len(set(tiles)) and not set(tiles) & set(BODIES), sorted(set(tiles) & set(BODIES))
+    assert STAMP_SKIP not in tiles and STAMP_SKIP not in LEGEND      # (a stamp's "leave this tile": "|" was no letter, then the torch's, and a test's cave was walled with torches, #453)
     assert {LEGEND[c] for c in BODIES} == set(BODIES.values())
