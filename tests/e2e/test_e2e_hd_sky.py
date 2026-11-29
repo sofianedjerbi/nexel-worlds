@@ -61,7 +61,15 @@ def test_walking_past_a_tall_mountain_the_sky_does_not_move(browser, server):
     # blue mass behind": test_e2e_hd_horizon.py; then the whole sky came down with it, 9 art px a level climbed)
     g.rpc("dev_col", tiles=[[x + 20 + i, y + 2 + j] for j in range(-2, 3) for i in range(-2, 3)], col=[z0 + 12])
     g.rpc("dev_teleport", x=x + 20, y=y + 2, z=z0 + 12); g.arrive(); g.rest()
-    g.wait(f"HdLook.low === {z0} && Math.abs(HdLook.sky(0).edge / zoom - HdLook.line[1] - 2) < 1", 5000)   # (eased down as the eye goes up)
+    # (eased down as the eye goes up: a quarter second's easing of the game's own clock (hd_eye.js lines), 1/60 s a frame
+    #  here, some 60 frames for the 50 px it comes down. Waited 5 s of the wall's clock, that was 40 frames on a runner's
+    #  130 ms frames: red there, the edge still on its way (#317). In frames, and what it read said)
+    try:
+        g.until(f"HdLook.low === {z0} && Math.abs(HdLook.sky(0).edge / zoom - HdLook.line[1] - 2) < 1", 1200)
+    except AssertionError as e:
+        raise AssertionError("the sky's edge is not down on the far land: %s; low %s (the meadow's %s), edge %s, line %s, the sky's line %s (flat %s), you %s, land at rest %s" % (
+            e, g.js("HdLook.low"), z0, g.js("HdLook.sky(0).edge / zoom"), g.js("JSON.stringify(HdLook.line)"), g.js("HdLook.sky(0).line / zoom"), flat,
+            g.js("JSON.stringify(myPos())"), g.js("!HdLook.busy"))) from None
     assert g.js("HdLook.sky(0).edge / zoom") > flat + 20
     assert g.js("HdLook.sky(0).line / zoom") == flat
 
