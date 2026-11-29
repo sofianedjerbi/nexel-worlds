@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 
 from .sim import CREATURES, DAY_TICKS, Creature
 from .sim.constants import FOOD_MAX, HP_MAX
+from .sim.gamerules import RULES
 from .tiles import FEED, FOOD, PLACEABLE, RECIPES, WEAPONS
 from .wearables import WEAR
 
@@ -36,7 +37,7 @@ class Ctx:
 
     @staticmethod
     def choices() -> dict:
-        return {"creatures": list(CREATURES), "items": ITEMS, "times": ["set"] + list(TIMES)}
+        return {"creatures": list(CREATURES), "items": ITEMS, "times": ["set"] + list(TIMES), "rules": list(RULES)}
 
     def player(self, name: str):
         if name in ("@s", "me"):
@@ -229,6 +230,22 @@ def say(c: Ctx, w):
     return "Said to everyone"
 
 
+def gamerule(c: Ctx, w):
+    """/gamerule: every rule and what it is; with a name: that one; with a value (or "default"): sets it."""
+    said = lambda n: f"**{n}** {c.sim.rules.get(n):g} (default {RULES[n].default:g}): {RULES[n].desc}"
+    if not w:
+        return "\n".join(said(n) for n in RULES)
+    if w[0] not in RULES:
+        raise CmdError(f"No rule called {w[0]} (the rules: {', '.join(RULES)})")
+    if len(w) == 1:
+        return said(w[0])
+    try:
+        v = c.sim.rules.set(w[0], None if w[1] == "default" else float(w[1]))
+    except ValueError as e:
+        raise CmdError(str(e) if w[0] in str(e) else f"{w[1]} is no number") from None
+    return f"{w[0]} set to {v:g}"
+
+
 @dataclass
 class Cmd:
     usage: str
@@ -256,6 +273,7 @@ COMMANDS = {
     "spawn": Cmd("/spawn", "teleport to spawn", spawn),
     "op": Cmd("/op <player>", "make an admin", lambda c, w: c.admins.op(c.player(w[0]).name), args=("player",)),
     "deop": Cmd("/deop <player>", "no longer an admin", lambda c, w: c.admins.deop(w[0]), args=("player",)),
+    "gamerule": Cmd("/gamerule [rule] [value | default]", "the world's rules: see them, set one", gamerule, args=("rule",)),
     "seed": Cmd("/seed", "the world's seed", lambda c, w: f"Seed: {c.sim.seed}"),
     "save": Cmd("/save", "save the world now", save),
     "say": Cmd("/say <text>", "say to everyone", say),
