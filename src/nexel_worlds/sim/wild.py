@@ -61,7 +61,7 @@ class Wild(Gust, Stump, Bloom, Hob, Boss, Nyxwing, Skeleton, Redknee):
     def bite(self, c, prey, dmg=None):
         if abs(self.height(prey) - self.height(c)) > BITE_HIGH:
             return                                             # (up on a ledge, down a drop: out of its reach, as it is out of yours)
-        dmg = self.guarded(prey, dmg or CREATURES[c.kind]["damage"])     # (armor: wear.py)
+        dmg = self.turned(prey, dmg or CREATURES[c.kind]["damage"])     # (armor: wear.py)
         self.emit("attack", c.x, c.y, who=ref(c), whom=ref(prey), damage=dmg, id=c.id)
         self.damage(prey, dmg, "bitten", who=c)
 

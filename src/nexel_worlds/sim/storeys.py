@@ -188,7 +188,7 @@ class Storeys:
                 raise ActionError("changed", "something changed there")
             for k, n in block.drops.items():
                 a.add(k, n)
-            self.tire(a, "dig")
+            self.worked(a, tool, block)
             self.set_block(x, y, z, kind, by=a, cause="dig")
             a.bump("dug")
             return {"got": dict(block.drops)}
@@ -280,7 +280,7 @@ class Storeys:
                 return None                              # (the ground itself: a floor laid in it, a bridge)
             if "z" in args:
                 return self.lay_block(a, x, y, s, item)
-            return self.lay_block(a, x, y, s + (STOREY if item == "roof" and not self.wall_top(x, y, s) else 1), item)
+            return self.lay_block(a, x, y, s + 1, item)          # (shingles as any block: one up, #525)
         return None if on_land else self.put_on(a, x, y, s, item)
 
     def dig_up(self, a, args):

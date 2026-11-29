@@ -82,3 +82,12 @@ def test_no_timer_no_numbers():
     r = subprocess.run([NODE, "-e", NO_TIMER, str(ROOT / "src/nexel_worlds/web/js/gpu_time.js")], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     assert json.loads(r.stdout) == [False, None, []]
+
+
+def test_the_waits_budget_is_refused_without_pyodide_on_the_line():
+    """`perf_load.py demo --budget` measures a first visit: with Pyodide left on the CDN it reads 4 s too short, so it
+    is refused before a browser is started (#10)."""
+    r = subprocess.run([sys.executable, str(ROOT / "tools/perf_load.py"), "demo", "--budget"], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 2 and "--pyodide DIR" in r.stderr, (r.returncode, r.stderr)
+    r = subprocess.run([sys.executable, str(ROOT / "tools/perf_load.py"), "local", "--budget", "--pyodide", "x"], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 2 and "--pyodide DIR" in r.stderr, (r.returncode, r.stderr)
