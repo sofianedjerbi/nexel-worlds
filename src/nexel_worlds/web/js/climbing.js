@@ -31,7 +31,7 @@ const ClimbFlight = (C) => {
       const g = settleAt(x, y, t - 1);                     // (none under t: the lowest, not under it)
       if (t <= g) return out.length ? out : "as_high";
       for (let c = g + 1; c <= t + 2; c++) if (solidAt(x, y, c)) return "no_room";
-      const cell = Floors.get(x, y, g), what = cell ? cell[1] : g === floorAt(x, y) ? combAt(x, y) : "";
+      const cell = Floors.get(x, y, g), what = cell ? cell[1] : g === thingZ(x, y) ? combAt(x, y) : "";
       const me_ = myPos();
       if ((what && !GROUND.has(what) && what !== "f") || (!cell && !stand(x, y)) || entityAt({x, y}) || (me_ && me_.x === x && me_.y === y)) return "in_way";
       out.push([x, y, g, t]);

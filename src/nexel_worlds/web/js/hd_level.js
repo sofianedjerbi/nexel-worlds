@@ -140,7 +140,7 @@ const HdLevel = (() => {
   // behind(x, y, Z0, k) -> is a body on (x, y) at level Z0 hidden to its head by what stands south of it, as the eye sees it: the land, and what is built (a house's walls and roof, HdThings' boxes, levels over the tile's floor)?
   // (bubbles.js: what someone says is not hung over a roof they are behind. Heights kept half a second: a tile's boxes are not made again each frame)
   const tall = new Map(); let tallAt = 0;
-  const standing = (x, y) => { const key = x + "," + y; let t = tall.get(key); if (t === undefined) { t = topAt(x, y); for (const b of HdThings.at(x, y) || []) t = Math.max(t, floorAt(x, y) + (b.z + (b.h || 0)) / RELIEF_STEP); tall.set(key, t); } return t; };
+  const standing = (x, y) => { const key = x + "," + y; let t = tall.get(key); if (t === undefined) { t = topAt(x, y); for (const b of HdThings.at(x, y) || []) t = Math.max(t, thingZ(x, y) + (b.z + (b.h || 0)) / RELIEF_STEP); tall.set(key, t); } return t; };
   function behind(x, y, Z0, k) {   // (k: levels the eye's line climbs a tile)
     if (performance.now() - tallAt > 500) { tall.clear(); tallAt = performance.now(); }
     const z = Z0 + 1, x0 = Math.floor(x), y0 = Math.floor(y);

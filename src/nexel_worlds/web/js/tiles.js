@@ -39,6 +39,9 @@ function putMat(b, i, m0) {
 function putOres(b, i, m) {   // (a Map by the tile's index, a number in the block: no name sent by the world becomes a property of anything)
   const k = Number(i); if (!Number.isInteger(k) || k < 0 || k >= B * B) return;
   if (m && typeof m === "object" && Object.keys(m).length) (b.ores || (b.ores = new Map())).set(k, m); else if (b.ores) b.ores.delete(k); }
+// The height a tile's block stands at, where it is not the lowest ground (a tree over a tunnel dug under it: standing.py; views.py stood, a tile event's `at`)
+function putStood(b, i, z) { const k = Number(i); if (!Number.isInteger(k) || k < 0 || k >= B * B) return; if (Number.isInteger(z)) (b.stood || (b.stood = new Map())).set(k, z); else if (b.stood) b.stood.delete(k); }
+function stoodAt(x, y, z) { const b = blockOf(x, y); if (b) putStood(b, (y - b.by * B) * B + (x - b.bx * B), z); }
 function oresAt(x, y, m) { const b = blockOf(x, y); if (b) putOres(b, (y - b.by * B) * B + (x - b.bx * B), m); }
 const stonesOf = (d, from) => { const s = new Int16Array(B * B); for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) s[j * B + i] = d.stones[j].charCodeAt(i) - from; return s; };
 function setTile(x, y, comb, gnd, who = null, col = null, mat = null) {    // (col: its column of cells, when sent: cells.js; mat: what it is made of, when sent: putMat)
@@ -87,12 +90,14 @@ function onRegion(d) {
     }
     if (d.stones) old.stone = stonesOf(d, from);
     old.ores = null; for (const i in d.ores || {}) putOres(old, i, d.ores[i]);
+    old.stood = null; for (const i in d.stood || {}) putStood(old, i, d.stood[i]);
     Floors.load(old, d); Flow.load(old, d);
     old.at = performance.now(); return;
   }
   const b = {bx, by, comb, gnd, lv, col, mat: null, stone: d.stones ? stonesOf(d, from) : null, objs: new Map(), drawn: false, canvas: null, at: performance.now()};   // (no stones: the first screen's island, stoneAt guesses)
   for (const i in d.mats || {}) putMat(b, i, d.mats[i]);
   for (const i in d.ores || {}) putOres(b, i, d.ores[i]);
+  for (const i in d.stood || {}) putStood(b, i, d.stood[i]);
   Floors.load(b, d); Flow.load(b, d);               // (what is built over its land: floors.js; water that runs: flow.js)
   comb.forEach((c, i) => { if (isObject(c)) b.objs.set(i, c); });
   blocks.set(k, b);
