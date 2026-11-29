@@ -157,7 +157,7 @@ def test_only_tuskers_and_pincers_spawn_by_themselves_and_creatures_stay_rare(wo
         assert sum(c.kind in PASSIVE for c in near) <= PASSIVE_CAP + 3      # (a herd may overshoot the cap a little)
         assert sum(c.kind not in PASSIVE for c in near) <= 4
         a.hp = 100
-    assert seen <= {"chicken", "cow", "chick", "calf", "tusker", "pincer"}      # no strawman, wisp or wyrm (and no gloom)
+    assert seen <= {"chicken", "cow", "sheep", "chick", "calf", "tusker", "pincer"}      # no strawman, wisp or wyrm (and no gloom)
 
 
 def test_a_world_from_before_is_thinned_once_and_copied_first(world):

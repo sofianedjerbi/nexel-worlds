@@ -15,7 +15,7 @@ spec.loader.exec_module(build_audio)
 
 NAMES = build_audio.sound_names()
 # strings that appear inside sfx(...) calls or the audio tables but are not sound names
-NOT_SOUNDS = {"wood", "stone", "plant", "soil", "cow", "calf", "chicken", "chick", "say", "shout", "join", "leave", "a gloom",
+NOT_SOUNDS = {"wood", "stone", "plant", "soil", "cow", "calf", "sheep", "chicken", "chick", "say", "shout", "join", "leave", "a gloom",
               "n", ":", "_", "~", "default"}
 
 

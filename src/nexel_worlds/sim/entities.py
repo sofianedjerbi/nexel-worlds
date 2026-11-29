@@ -108,13 +108,13 @@ def ref(e) -> dict:
 @dataclass
 class Creature:
     id: int
-    kind: str  # chicken | cow | chick | calf | tusker | pincer | strawman | wisp | wyrm | gustling | grumblestump | snapbloom | mossback | sporeling | nyxwing | hob | skeleton | redknee
+    kind: str  # chicken | cow | sheep | chick | calf | tusker | pincer | strawman | wisp | wyrm | gustling | grumblestump | snapbloom | mossback | sporeling | nyxwing | hob | skeleton | redknee
     x: int
     y: int
     hp: int
     z: int = -99        # the height it stands at, as a person's (sim/bodies.py); -99: nobody has said: the lowest ground
     cooldown: int = 0
-    milked: int = 0     # tick of the last milking (cows)
+    milked: int = 0     # tick of the last milking (cows), of the last shearing (sheep: its fleece is back SHEAR_EVERY later)
     love: int = 0       # fed: shows hearts and (chickens) lays an egg soon, until this tick
     lay: int = 0        # next tick a chicken may lay an egg
     born: int = 0       # tick of birth (chicks and calves grow up)
@@ -150,6 +150,7 @@ CREATURES = {
     "chicken": {"hp": 2, "drops": (("meat", .6, 1, 1), ("egg", .15, 1, 1), ("heart_charm", .02, 1, 1)), "char": "c"},
     "cow": {"hp": 6, "drops": (("meat", .8, 1, 2), ("hide", .5, 1, 1), ("milk", .15, 1, 1), ("leather_boots", .03, 1, 1)), "char": "k"},
     "chick": {"hp": 1, "drops": (("meat", .3, 1, 1),), "char": "c", "grows": ("chicken", 300)},
+    "sheep": {"hp": 4, "drops": (("meat", .8, 1, 1), ("wool", .6, 1, 1), ("wool_beanie", .03, 1, 1)), "char": "`"},
     "calf": {"hp": 3, "drops": (("meat", .5, 1, 1),), "char": "k", "grows": ("cow", 360)},
     "tusker": {"hp": 8, "drops": (("meat", .8, 1, 2), ("hide", .7, 1, 2), ("leather_vest", .05, 1, 1)), "char": "D", "damage": 3},
     "pincer": {"hp": 3, "drops": (("meat", .5, 1, 1), ("shell_plate", .05, 1, 1)), "char": "I", "damage": 1},
