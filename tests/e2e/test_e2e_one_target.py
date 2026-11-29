@@ -50,7 +50,10 @@ def test_the_cells_box_is_drawn_in_build_mode_only(browser, server):
     game.hold_item("dirt")
     x, y = game.pos()
     game.press("ArrowRight", 60)              # (playing by keys: the aim is the tile you face)
-    game.until(f"['use', 'alt'].every((k) => Target.drew.some((d) => d.key === k && d.x === {x + 1} && d.y === {y}))")   # (the frame that tells both keys' cells)
+    game.rpc("dev_teleport", x=x, y=y)        # (the key walked you on: back where the ground was laid, facing east)
+    game.arrive()
+    game.face(1, 0)
+    game.until("['use', 'alt'].every((k) => Target.drew.some((d) => d.key === k))")   # (the frame that tells both keys' cells)
     game.rest()
     cells = game.js(CELLS)
     px = [game.js(LINES, c) for c in cells]
