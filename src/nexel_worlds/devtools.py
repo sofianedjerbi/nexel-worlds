@@ -99,8 +99,11 @@ def dev_op(sim, agent, op: str, msg: dict) -> dict:
         if not agent.bot:
             sim.admins.op(agent.name)
         return {"admin": sim.admins.is_admin(agent)}
+    if op == "dev_used":      # what is gone of the things in use (the tests' worn tools: sim/durability.py)
+        agent.used.update({str(k): int(n) for k, n in dict(msg.get("items") or {}).items()})
+        return {"used": agent.used}
     if op == "dev_give":
         for k, n in dict(msg.get("items") or {}).items():
             agent.add(str(k), int(n))
         return {"inventory": agent.inventory}
-    return {"ok": False, "error": "unknown_op", "detail": "dev ops: dev_time, dev_pace, dev_skip, dev_teleport, dev_damage, dev_stamp, dev_col, dev_give, dev_creatures, dev_needs, dev_race, dev_luck"}
+    return {"ok": False, "error": "unknown_op", "detail": "dev ops: dev_time, dev_pace, dev_skip, dev_teleport, dev_damage, dev_stamp, dev_col, dev_give, dev_used, dev_creatures, dev_needs, dev_race, dev_luck"}
