@@ -72,6 +72,13 @@ function torchSprite(c, x, t) {
     cv.getContext("2d").drawImage(IMG.gen, GEN[n] * P, 0, P, P, 0, 0, P, P); torchCells.set(n, cv); }
   return S7(cv, 0, 0, P, h, dx, dy);
 }
+// A BED's picture (#502), its foot on its tile: the pack's own with its head to the north (furniture.png), the game's
+// for the three other ways (beds.png, tools/bed_art.py). [its sheet, x, y, w, h in it, dx, dy, the next blanket's cell:
+// x, y further; the head of who sleeps in it, on its pillow: where in its picture, and the row from which the bed is
+// drawn again over it (characters.js sleptIn: the three other ways; in the pack's bed the sleeper is drawn whole and
+// the blanket over them: characters.js)]
+const BED_AT = {B: ["furniture", 0, P, P, 2 * P, 0, -P, P, 0], 5: ["beds", 0, 0, P, 19, 0, -3, 0, 20, 1, 6, 14],
+  $: ["beds", P, 0, 2 * P, 17, -P, -1, 0, 20, 3, 3, 13], 3: ["beds", 3 * P, 0, 2 * P, 17, 0, -1, 0, 20, 15, 3, 13]};
 function spriteOf(c, x, y, t) {
   if (TORCH_AT[c]) return torchSprite(c, x, t);
   const h = hash(x, y, 21);
@@ -120,7 +127,7 @@ function spriteOf(c, x, y, t) {
       const [fx, fy] = FLOWERS[Math.floor(hash(x, y, 44) * FLOWERS.length)];
       return S7(IMG.nature, fx * 16, fy * 16, 16, 16, 0, -1);
     }
-    case "B": return S7(IMG.furniture, Math.floor(h * 3) * 16, 16, 16, 32, 0, -16);         // bed: foot on this tile
+    case "B": case "5": case "$": case "3": { const [s, bx, by, w, hh, dx, dy, vx, vy, hx] = BED_AT[c], v = Math.floor(h * 3), in_ = hx !== undefined && typeof sleeperIn === "function" && sleeperIn(x, y), k = in_ && sleptIn(c, v, in_, t); if (k) return S7(k, 0, 0, w, hh, dx, dy); return S7(IMG[s], bx + v * vx, by + v * vy, w, hh, dx, dy); }   // bed: foot on this tile
     case "h": return S7(IMG.furniture, CHAIR[chairFaces(x, y)], 32, 16, 16, 0, -3);       // (turned to what it is set at: world_decor.js)
     case "L": return S7(IMG.furniture, 48, 48, 16, 16, 0, -3);
     case "p": return S7(IMG.furniture, 48 + Math.floor(h * 3) * 16, 0, 16, 32, 0, -16);

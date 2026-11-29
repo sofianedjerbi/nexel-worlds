@@ -88,13 +88,12 @@ class Needs:
         return {"picnic": picnic} if picnic else {}
 
     def _tool_sleep(self, a, args):
-        """Lie down in a bed nearby: you'll wake up there after dying (and it heals a little)."""
+        """Lie down in a bed nearby: you'll wake up there after dying. (It does not heal: #502.)"""
         x, y = self.target(a, args)
         z = self.surface(a, x, y)                          # (a bed upstairs: on the floor nearest your own height)
-        if self.thing(x, y, z) != "bed":
+        if self.thing(x, y, z) not in T.BED_BLOCKS:
             raise ActionError("no_bed", f"{args.get('dir')} is {self.describe(x, y)}, not a bed")
         yield from self.wait(a, 1)
-        a.hp = min(HP_MAX, a.hp + 2)
         a.spawn = [x, y, z] if self.floors.get(x, y, z) else [x, y]
         return {"spawn": a.spawn}
 

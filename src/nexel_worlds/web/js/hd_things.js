@@ -46,7 +46,7 @@ const HdThings = (() => {
     const out = [], run = (tx, ty, fn) => { const l = []; ghosting = true; try { fn(l); } finally { ghosting = false; } for (const b of l) out.push([tx, ty, Object.assign(b, {ghost: true})]); };
     if (steps) for (const [tx, ty, g, t] of steps) for (let zz = g + 1; zz <= t; zz++) run(tx, ty, (l) => block(l, "stairs", tx, ty, zz));
     else if (item === "roof" || item === "plank" || item === "glass") run(x, y, (l) => block(l, item, x, y, z));
-    else run(x, y, (l) => stand(l, PLACEABLE_BLOCK[item], x, y, z === undefined ? floorAt(x, y) : z));
+    else run(x, y, (l) => stand(l, blockAs(item, x, y), x, y, z === undefined ? floorAt(x, y) : z));
     return out;
   }
   function loose(x, y) { const cells = Floors.cells(x, y), out = []; if (cells) for (const [z, [, ch]] of cells) if (ch && !is(ch) && !hid(x, y, z)) out.push([ch, z]); return out; }

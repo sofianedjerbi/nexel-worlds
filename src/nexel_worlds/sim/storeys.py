@@ -21,7 +21,7 @@ from .entities import BLOCK_WHY, ActionError
 
 STOREY = 3                                        # a floor is this many layers over the one under it
 RESTS_ON = ("door",)    # what holds a block up from under, a storey below it
-UPSTAIRS = ("door", "fence", "gate", "chair", "table", "bed", "plant", "clock", "rug", "ladder")
+UPSTAIRS = ("door", "fence", "gate", "chair", "table", "bed", "plant", "clock", "rug", "ladder", "bed_e", "bed_s", "bed_w")
 EARTH = LAND_BLOCKS                               # the pieces that raise the land a layer: a block of earth, of stone
 
 
@@ -147,9 +147,9 @@ class Storeys:
         a.bump("placed")
         return {"z": z}
 
-    def put_on(self, a, x, y, z, item):
-        """Stand a thing of the pack on the built block at (x, y, z)."""
-        block = PLACEABLE.get(item)
+    def put_on(self, a, x, y, z, item, face=None):
+        """Stand a thing of the pack on the built block at (x, y, z) (`face`: the way a bed's head points)."""
+        block = self.faced(a, item, x, y, face)
         if block not in UPSTAIRS:
             raise ActionError("bad_target", f"a {item.replace('_', ' ')} needs the ground under it", why="needs_ground", item=item)
         if not a.count(item):
@@ -281,7 +281,7 @@ class Storeys:
             if "z" in args:
                 return self.lay_block(a, x, y, s, item)
             return self.lay_block(a, x, y, s + 1, item)          # (shingles as any block: one up, #525)
-        return None if on_land else self.put_on(a, x, y, s, item)
+        return None if on_land else self.put_on(a, x, y, s, item, args.get("face"))
 
     def dig_up(self, a, args):
         """A `dig` at what is built over the ground: at `z`, or by hand the block in front of you (the highest your

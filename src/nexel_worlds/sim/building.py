@@ -168,7 +168,7 @@ class Building:
         if item not in PLACEABLE:
             raise ActionError("not_placeable", f"{item} cannot be placed. Placeable: "
                               f"{', '.join(sorted(PLACEABLE) + sorted(T.FILLERS))}")
-        block = self._torch(x, y, args.get("wall")) if item == "torch" else PLACEABLE[item]
+        block = self._torch(x, y, args.get("wall")) if item == "torch" else self.faced(a, item, x, y, args.get("face"))
         if block in T.FOOTPRINT:
             return (yield from self._place_structure(a, item, block, x, y))
         if b != "none":
@@ -206,6 +206,16 @@ class Building:
         """The cell is a block somebody put: a built one, or land whose top is a block of a pack (what a screen is
         told of it, core.py mat; web/js intent.js putAt reads the same). What a torch hangs on and what closes a room."""
         return self.world.solid(x, y, z) and (self.floors.get(x, y, z) is not None or bool(self.placed.mat(x, y, self.land_runs(x, y))))
+
+    def faced(self, a, item, x, y, face=None):
+        """The block an item is set down as at (x, y): its own, and a bed's by the way its head points (`face`: N, E,
+        S or W; none said: away from you)."""
+        if item != "bed":
+            return PLACEABLE.get(item)
+        block = T.bed_block(face, x - a.x, y - a.y)
+        if not block:
+            raise ActionError("bad_args", "face is N, E, S or W: the way the bed's head points")
+        return block
 
     def _torch(self, x, y, wall):
         """A torch's block: on the floor, or hung on the wall on that side of its tile (wall: N, E, S or W): a block
