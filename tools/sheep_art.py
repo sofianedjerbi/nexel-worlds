@@ -61,6 +61,11 @@ def frame(shorn=False, bob=0, legs=(0, 0, 0, 0), head=(0, 0), eye="open", lie=Fa
         for cx, cy in ((9, 0), (13, -2), (17, 1), (12, 2), (7, -3), (16, -4)):
             if px[cx, int(by) + cy] == body:
                 px[cx, int(by) + cy] = shade
+    if lie and shorn:                                          # lying down, its legs folded under it (the fleece hides them; bare, they show)
+        for x0, x1, hoof in ((8, 12, 12), (16, 20, 20)):       # the hind leg, the fore leg: along the ground, the hoof forward
+            for x in range(x0, x1 + 1):
+                px[x, base] = FD if x == hoof else F
+            px[x0, base - 1] = px[x0 + 1, base - 1] = F        # the knee, bent up against the belly
     hx, hy = 23 + head[0], by - 2 + head[1]                    # the head: a dark face, an ear, a tuft of wool over it
     ellipse(px, hx, hy, 3.4, 3.2, F)
     ellipse(px, hx + 1.6, hy + 1.6, 2.2, 1.7, F)
