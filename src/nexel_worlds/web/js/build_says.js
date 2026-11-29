@@ -25,7 +25,7 @@ const BuildSays = (S, K) => {
       return why ? Floors.no(why, {ghost: it, z, ...at}) : {text: `Place ${label(it)}`, ok: true, ghost: it, z, ...at};
     }
     if (BLOCK(it) && (FLOORS || it === "roof") && !(it === "plank" && on && !c && t && FILLS.plank[t[1]] && GROUND.has(t[0]))) {     // a block, for a cell
-      const z = !on ? L : it === "roof" ? L + Floors.STOREY : L + 1, why = S.plans.has(key(p, z)) ? "planned" : Floors.fits(p.x, p.y, z, planned);
+      const z = !on ? L : it === "roof" ? L + roofRise(p.x, p.y, L) : L + 1, why = S.plans.has(key(p, z)) ? "planned" : Floors.fits(p.x, p.y, z, planned);
       return why ? Floors.no(why, {ghost: it, z}) : {text: `Place ${label(it)}${on && it === "plank" ? " on top" : ""}`, ok: true, ghost: it, z};
     }
     if (S.plans.has(key(p, L))) return {text: "Planned", ok: false, ghost: it};

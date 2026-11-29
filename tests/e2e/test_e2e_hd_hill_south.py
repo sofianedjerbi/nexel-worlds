@@ -42,7 +42,7 @@ def test_the_land_shown_reaches_the_screen_s_foot_up_a_hill_climbed_south(browse
         g.wait("myAt && !BodyPlace.of(ents.get('agent' + myId)).jump && HdLook.level[1] === myAt.z", 8000)   # (you stand, the eye at your level)
         g.frames(2)
         last, me = g.js(LAST_ROW)
-        assert me[1] >= -72 and me[2] >= 5, me                # (four rows south, two levels up, or a row more)
+        assert me[1] >= -72 and me[2] >= 5, f"you {me}, the land's tops from row -78 to -70 at x 13: {g.js('[...Array(9).keys()].map((i) => topAt(13, -78 + i)).join()')}"   # (four rows south, two levels up, or a row more)
         assert last <= box[3], f"the screen shows row {last}, the land shown ends at row {box[3]} (made at -76: {box})"
     finally:
         g.js("HdLook.hold = null")

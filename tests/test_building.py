@@ -89,10 +89,10 @@ def test_a_walled_room_is_sheltered(world):
     sim, a = world
     for dx in range(-2, 3):
         for dy in (-2, 2):
-            sim.world.set(a.x + dx, a.y + dy, block="wood_wall")
+            sim.wall_of_blocks(a.x + dx, a.y + dy, 0, "plank")
     for dy in range(-1, 2):
-        sim.world.set(a.x - 2, a.y + dy, block="wood_wall")
-        sim.world.set(a.x + 2, a.y + dy, block="door" if dy == 0 else "wood_wall")
+        sim.wall_of_blocks(a.x - 2, a.y + dy, 0, "plank")
+        sim.world.set(a.x + 2, a.y, block="door") if dy == 0 else sim.wall_of_blocks(a.x + 2, a.y + dy, 0, "plank")
     assert sim.sheltered(a.x, a.y)
     sim.world.set(a.x + 2, a.y, block="none")      # an open doorway is not a room
     assert not sim.sheltered(a.x, a.y)

@@ -20,14 +20,14 @@ def hd(browser, server):
     x, y = home.PLACE
     g.rpc("dev_teleport", x=x, y=y)
     g.arrive()
-    near = [b for b in game_module.BUILT if b[2] >= x - 60 and b[0] <= x + 60 and b[3] >= y - 60 and b[1] <= y + 60]
-    game_module.BUILT.clear()
+    near = [b[:4] for b in game_module.BUILT if b[4] == server and b[2] >= x - 60 and b[0] <= x + 60 and b[3] >= y - 60 and b[1] <= y + 60]
+    game_module.BUILT[:] = [b for b in game_module.BUILT if b[4] != server]
     for x0, y0, x1, y1 in near:
         if not (x0 >= x - 12 and x1 <= x + 12 and y0 >= y - 12 and y1 <= y + 12):      # (inside the square laid out below anyway)
             g.js("(a) => rpc('dev_stamp', a)", {"x": x0, "y": y0, "rows": ["." * (x1 - x0 + 1)] * (y1 - y0 + 1), "levels": [], "roofs": [], "heads": []})
     g.rpc("dev_creatures", clear=60)
     g.clear_area(12)
-    game_module.BUILT.clear()                                # (the square: laid out by every HD test anyway)
+    game_module.BUILT[:] = [b for b in game_module.BUILT if b[4] != server]   # (the square: laid out by every HD test anyway)
     g.rpc("dev_teleport", x=x, y=y)
     g.arrive()
     g.rest()                                                 # (the land made and shown: it slept 1.2 s)

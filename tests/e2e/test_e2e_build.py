@@ -64,7 +64,7 @@ def test_a_roof_is_laid_a_block_at_a_time_and_seen_through_from_under_it(game):
     game.stamp(2, -3, ["WWWW", "W..W", "WW+W"]); game.rest()               # walls and a door, no roof: nothing draws one by itself
     assert game.js("FLOORS") is True and game.js(ROW, [x + 2, y - 3, 4]) == "...."
     # what was wrong in the clip: a door that looked like a window in hand and as a plan, a floor that let the grass through
-    assert game.js("objectSprite('+', 0, 0, 0)[0] === IMG.door && fullIcon('door') !== fullIcon('wood_wall')")
+    assert game.js("objectSprite('+', 0, 0, 0)[0] === IMG.door && fullIcon('door') !== fullIcon('plank')")
     game.give(roof=7)                                          # (one left in hand: with a roof in hand X is about roofs)
     kb = game.page.keyboard
     game.press(game.js(SLOT, "roof"))

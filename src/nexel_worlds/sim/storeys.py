@@ -20,8 +20,8 @@ from ..tiles import BLOCKS, DIRS, GROUNDS, PLACEABLE, B
 from .entities import BLOCK_WHY, ActionError
 
 STOREY = 3                                        # a floor is this many layers over the one under it
-RESTS_ON = ("wood_wall", "stone_wall", "door")    # what holds a block up from under, a storey below it
-UPSTAIRS = ("wood_wall", "stone_wall", "door", "fence", "gate", "chair", "table", "bed", "plant", "clock", "rug", "ladder")
+RESTS_ON = ("door",)    # what holds a block up from under, a storey below it
+UPSTAIRS = ("door", "fence", "gate", "chair", "table", "bed", "plant", "clock", "rug", "ladder")
 EARTH = LAND_BLOCKS                               # the pieces that raise the land a layer: a block of earth, of stone
 
 
@@ -280,7 +280,7 @@ class Storeys:
                 return None                              # (the ground itself: a floor laid in it, a bridge)
             if "z" in args:
                 return self.lay_block(a, x, y, s, item)
-            return self.lay_block(a, x, y, s + (STOREY if item == "roof" else 1), item)
+            return self.lay_block(a, x, y, s + (STOREY if item == "roof" and not self.wall_top(x, y, s) else 1), item)
         return None if on_land else self.put_on(a, x, y, s, item)
 
     def dig_up(self, a, args):

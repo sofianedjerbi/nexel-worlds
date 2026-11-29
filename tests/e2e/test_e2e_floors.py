@@ -41,7 +41,7 @@ def test_a_second_floor_is_built_and_climbed_by_keys_alone(game):
             game.press("ArrowRight", 110)
         kb.up("Space")
     game.wait(f"({CELLS})([{x + 1}, {y - 5}, 5, 4, 3]) === 'ppppp/ppppp/ppppp/ppppp/' && Build.S.plans.size === 0", 60000)
-    assert game.inv("plank") == 10 and game.js(f"[combAt({x + 1}, {y - 5}), tile({x + 2}, {y - 4})[1]]") == ["W", "n"]    # what is under it is as it was
+    assert game.inv("plank") == 10 and game.js(f"[[1, 2].map((z) => Floors.get({x + 1}, {y - 5}, z)[0]).join(), tile({x + 2}, {y - 4})[1]]") == ["plank,plank", "n"]    # what is under it is as it was
     assert all(len(r[1]) <= 26 for r in game.js("Build.rows()"))
     at(2, -4)                                                  # the stairwell: two blocks taken back, at the cursor's level
     game.press("x"); game.press("ArrowDown", 120); game.press("x")
@@ -228,7 +228,7 @@ def test_build_mode_cuts_nothing_in_the_open_and_opens_the_room_its_cursor_is_in
     for at in (room, upstairs):                                               # what you see through, standing there yourself
         go(game, *at)
         yours[at] = hidden()
-    assert yours[room] == sorted(c for c in cells if c[2] >= 3) and yours[upstairs] == sorted(c for c in cells if c[2] >= 4), f"yours: {yours}"      # (upstairs, beside its wall: from the wall's blocks up)
+    assert yours[room] == sorted(c for c in cells if c[2] >= 3) and yours[upstairs] == sorted(c for c in cells if c[2] >= 6), f"yours: {yours}"      # (upstairs as downstairs: the roof and no wall: a wall of blocks beside you stands on your floor, it is not over your head, #457)
     go(game, x, y, 0)                                                         # outside, and there you stay
     assert hidden() == []
     game.hold_item("plank")

@@ -48,7 +48,7 @@ from .specs import TOOL_SPECS
 class Simulation(Persistence, Sessions, Bodies, Movement, Progress, Spawning, Underground, Building, Storeys, Climbing, Items, Combat, Animals, Wild, Wear, Needs, Social, Environment, Waters, Observation):
     """The world and everyone in it, advanced one tick at a time. Each mixin owns one domain."""
 
-    ENCLOSE = ("wood_wall", "stone_wall", "door", "gate")   # what closes a room (shelter)
+    ENCLOSE = ("door", "gate")   # what closes a room (shelter), with the blocks of its walls (two high: sheltered)
     current = None                                      # the action being stepped right now (wait() marks its length on it)
 
     def __init__(self, store: Store | str | Path, seed: int | None = None, event_log: Path | str | None = None):

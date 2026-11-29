@@ -7,8 +7,10 @@ const HdRoom = () => {
   function roomNow() { const p = Floors.eye(); if (!p) return null; const L = p.z, k = [p.x, p.y, L, Floors.ver, landVer].join(); if (k === roomK) return room0; roomK = k; room0 = null; roomZ = L; roomS = -1e9;
     const over = (x, y) => { const c = Floors.cells(x, y); if (c) for (const z of c.keys()) if (z > L) return true; return false; }; if (!over(p.x, p.y)) return null;
     const seen = new Set([p.x + "," + p.y]), q = [[p.x, p.y, 0]];
-    for (let n = 0; n < q.length && q.length < 120; n++) { const [x, y, d] = q[n]; if (d < 10) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy, k2 = X + "," + Y; if (seen.has(k2) || !over(X, Y) || [0, 1, 2, 3].some((dz) => Structures.WALLS.includes(Floors.thingAt(X, Y, L - dz) || "-"))) continue; seen.add(k2); q.push([X, Y, d + 1]); } }
+    for (let n = 0; n < q.length && q.length < 120; n++) { const [x, y, d] = q[n]; if (d < 10) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy, k2 = X + "," + Y; if (seen.has(k2) || !over(X, Y) || stands(X, Y, L + 1, L) || [0, 1, 2, 3].some((dz) => Structures.WALLS.includes(Floors.thingAt(X, Y, L - dz) || "-"))) continue; seen.add(k2); q.push([X, Y, d + 1]); } }
     room0 = new Map(); for (const [x, y] of q) { roomS = Math.max(roomS, y); for (let dx = -1; dx <= 1; dx++) room0.set(x + dx, Math.min(room0.has(x + dx) ? room0.get(x + dx) : 1e9, y)); } return room0; }   // (a column -> the room's northmost row in it or beside it)
-  const hid = (x, y, z) => { const r = roomNow(); if (!r || z <= roomZ) return false; const n = r.get(x); return n !== undefined && y >= n && y - n <= 14; };
+  // a wall of blocks (#457): the blocks that stand on the room's floor, one on the other, up to z (not shingles, not a step). It stops the room as a wall does; the room's own stand whole, east and west of you, and the south one, between the eye and you, is not drawn
+  const stands = Floors.stands;
+  const hid = (x, y, z) => { const r = roomNow(); if (!r || z <= roomZ) return false; const n = r.get(x); return n !== undefined && y >= n && y - n <= 14 && (!stands(x, y, z, roomZ) || y > roomS); };
   return {hid, south: () => roomS};
 };

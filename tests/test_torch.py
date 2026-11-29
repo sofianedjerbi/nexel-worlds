@@ -21,7 +21,7 @@ def test_a_torch_stands_on_the_floor_or_hangs_on_the_wall_on_each_side(world):
     assert run(sim, a, "place", {"dir": "E", "item": "torch"})["ok"]
     assert sim.world.block(a.x + 1, a.y) == "torch"
     for side, (dx, dy) in DIRS.items():                  # a wall on that side of the tile north of you, the torch hung on it
-        sim.world.set(a.x + dx, a.y - 1 + dy, block="wood_wall" if side in "NS" else "stone_wall")
+        sim.wall_of_blocks(a.x + dx, a.y - 1 + dy, 0, "plank" if side in "NS" else "stone_block")
     for side in DIRS:
         assert run(sim, a, "place", {"dir": "N", "item": "torch", "wall": side})["ok"], side
         assert sim.world.block(a.x, a.y - 1) == "torch_" + side.lower()
@@ -42,7 +42,7 @@ def test_a_hung_torch_lights_round_it_like_a_campfire(world):
     sim, a = world
     x, y = a.x + 30, a.y
     assert not sim.lit(x, y)
-    sim.world.set(x + 4, y - 3, block="wood_wall")
+    sim.wall_of_blocks(x + 4, y - 3, 0, "plank")
     sim.world.set(x + 4, y - 2, block="torch_n")
     assert sim.lit(x, y) and not sim.lit(x - 4, y)
 
@@ -57,7 +57,7 @@ def test_a_torch_goes_by_a_pit_on_the_floor_and_on_its_wall(world):
     assert sim.world.rim(x + 1, y)
     assert run(sim, a, "place", {"dir": "E", "item": "torch"})["ok"] and sim.world.block(x + 1, y) == "torch"
     assert run(sim, a, "dig", {"dir": "E"})["ok"]
-    sim.world.set(x + 1, y - 1, block="stone_wall")
+    sim.wall_of_blocks(x + 1, y - 1, 0, "stone_block")
     assert run(sim, a, "place", {"dir": "E", "item": "torch", "wall": "N"})["ok"] and sim.world.block(x + 1, y) == "torch_n"
 
 

@@ -111,9 +111,9 @@ BLOCKS = [
     Block("torch_s", "}", solid=False, flammable=True, hardness=2, drops={"torch": 1}),
     Block("torch_w", "[", solid=False, flammable=True, hardness=2, drops={"torch": 1}),
 ]
-# A torch's block, by the side of its tile the wall it hangs on is (None: it stands on the floor), and what it hangs on
+# A torch's block, by the side of its tile the wall it hangs on is (None: it stands on the floor). What it hangs on:
+# a block somebody put (sim/building.py put_at; there are no wall pieces, #457)
 TORCHES = {None: "torch", **{d: "torch_" + d.lower() for d in DIRS}}
-HANGS_ON = ("wood_wall", "stone_wall")
 
 # Picking these leaves them bare (block, seconds until the fruit is back); digging the bare one removes it.
 PICKED = {"berry_bush": ("bare_bush", 180), "fruit_tree": ("bare_fruit_tree", 240)}

@@ -78,7 +78,7 @@ const Floors = (() => {
     if (key === over.key) return over;
     const zs = (x, y) => { const c = colOf(x, y); return c ? [...c.keys()] : []; }, tiles = new Set();
     let z = 99;
-    if (s && zs(s.x, s.y).some((v) => v > s.z)) for (const [dx, dy] of [[0, 0], ...Object.values(DIRV)]) for (const v of zs(s.x + dx, s.y + dy)) if (v > s.z && v < z) z = v;
+    if (s && zs(s.x, s.y).some((v) => v > s.z)) for (const [dx, dy] of [[0, 0], ...Object.values(DIRV)]) for (const v of zs(s.x + dx, s.y + dy)) if (v > s.z && v < z && !((dx || dy) && stands(s.x + dx, s.y + dy, v, s.z))) z = v;   // (a wall of blocks beside you is not over your head: it stands on your floor, #457)
     const line = z < 99 ? [[s.x, s.y]] : [];
     if (line.length) tiles.add(s.x + "," + s.y);
     for (let i = 0; i < line.length && i < 900; i++) for (const [dx, dy] of Object.values(DIRV)) {
@@ -117,14 +117,17 @@ const Floors = (() => {
       const zz = z + (it === "roof" ? STOREY : 1), why = fits(p.x, p.y, zz);
       return why ? no(why, {ghost: it, z: zz}) : place(zz, it === "roof" ? "Lay roof" : "Put planks on top");
     }
-    if (!c || isMe) return null;
+    if (!c || isMe || (TORCH_AT[PLACEABLE_BLOCK[it]] && get(p.x, p.y, h + 1))) return null;      // (a torch aimed at the face of a block before you hangs on it, as on a wall: intent.js torchSpot)
     if (it && PLACEABLE_BLOCK[it] && c[0] === "stairs") return {text: "Not on a step", ghost: it, ok: false, z};
     if (it && PLACEABLE_BLOCK[it]) return on ? {text: "Something is there", ghost: it, ok: false, z} : tileOf(PLACEABLE_BLOCK[it]).upstairs ? place(z, `Place ${label(it)}`) : {text: "It needs the ground", ghost: it, ok: false, z};
     if (on === "B" && !shift) return {text: "Sleep", z, run: (d) => act("sleep", {dir: d})};
     if (on && !shift) return {text: label(CH[on]), info: true, quiet: true, z};      // (shift: X's verb, intent.js: E takes nothing down)
     if (on) { const tool = TOOL_FOR[on], w = inHand(); return {text: (HARVEST[on] || "Take down " + label(CH[on])) + (tool && toolKind(w) !== tool ? " (slow)" : ""), z, run: (d) => act("dig", {dir: d, z, ...(w ? {with: w} : {})})}; }
-    if (shift) return {text: c[0] === "roof" ? "Take the roof block" : c[0] === "stairs" ? "Take up the step" : "Take up the planks", z, ground: true, run: (d) => act("dig", {dir: d, z})};
+    if (shift) return {text: c[0] === "roof" ? "Take the roof block" : c[0] === "stairs" ? "Take up the step" : "Take up the planks", z, ground: Math.abs(z - h) <= 1 || !get(p.x, p.y, z - 1), run: (d) => act("dig", {dir: d, z})};
     return {text: "Walk here", walk: true, run: () => act("move_to", {x: p.x, y: p.y, z})};
   }
-  return {STOREY, K, WHY, UNHELD, no, any: (x, y) => !!colOf(x, y), get, set, load, cells, built, thingAt, fits, standOf, between, rise, alpha, eye, cell, intent, get ver() { return ver; }};
+  // a wall of blocks (#457): the blocks that stand on the floor at L, one on the other, up to z (not shingles, not a step); wall: one on the tile's own ground, two high or more
+  const stands = (x, y, z, L) => { for (let v = L + 1; v <= z; v++) { const c = get(x, y, v); if (!c || c[0] === "roof" || c[0] === "stairs") return false; } return true; };
+  const wall = (x, y) => { const L = floorAt(x, y); return stands(x, y, L + 2, L); };
+  return {STOREY, K, WHY, UNHELD, no, stands, wall, any: (x, y) => !!colOf(x, y), get, set, load, cells, built, thingAt, fits, standOf, between, rise, alpha, eye, cell, intent, get ver() { return ver; }};
 })();
