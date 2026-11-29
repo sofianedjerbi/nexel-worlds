@@ -106,8 +106,16 @@ def test_a_shaft_and_its_way_out_are_one_view(browser, server):
     for dx, dy in ((4, -1), (2, -3)):
         g.rpc("dev_teleport", x=x + dx, y=y + dy)
         g.arrive()
-        g.until("!HdLook.busy && Math.abs(HdLook.cam.pitch - HdLook.cam.want) < .01")   # (the eye at rest where it is going: a tilt it would take is taken)
-        assert g.js("HdLook.cam.pitch") < 36.1, (dx, dy)
+        # (the eye at rest where it is going: a tilt it would take is taken. And where it is going is read once the cover it comes
+        #  from is let go: the eye keeps the stair's cover 300 ms after land last hid you (hd.js HOLD), and arriving in fewer frames
+        #  than that the eye is at 58, at rest on what it wants, 58, and the wait ends at once. The eye that goes on wanting 58 at
+        #  the cliff's foot never ends this wait: its red says the eye's whole state and the land round you)
+        EYE = "JSON.stringify({pitch: HdLook.cam.pitch, want: HdLook.cam.want, base: HdLook.cam.base, steep: HdLook.steep, win: HdLook.win.a, busy: HdLook.busy, me: [myAt.x, myAt.y, myPos().x, myPos().y], builds: HdLook.builds, tops: [-3, -2, -1, 0, 1, 2, 3].map((j) => [-3, -2, -1, 0, 1, 2, 3].map((i) => colTop(colAt(myAt.x + i, myAt.y + j))).join(' '))})"   # (tops: the land's heights seven by seven round you, north first)
+        try:
+            g.until("!HdLook.busy && HdLook.cam.want < 36.1 && Math.abs(HdLook.cam.pitch - HdLook.cam.want) < .01")
+        except Exception as e:
+            raise AssertionError(f"at {(dx, dy)} the eye does not come to rest in the open: {g.js(EYE)}") from e
+        assert g.js("HdLook.cam.pitch") < 36.1, f"{(dx, dy)}: {g.js(EYE)}"
 
 
 def deep_room(g, x, y, depth):

@@ -120,6 +120,15 @@ class Waits:
         if late:
             warnings.warn(f"the land was not at rest after {timeout} ms: frames, frames since its last piece, tiles to draw, arriving, the eye's way to go, frames nothing faded, the land on the screen all come: {late}", stacklevel=2)
 
+    def known(self, timeout=60000):
+        """Until the land the page holds is the server's: every block the HD look draws from (HdLook.far) is asked for
+        again, as after a resync (state.js), has come, and the land is at rest. (A tile changed before the page watched
+        it, a join's cleared trees past a phone's screen, is told with the block's next coming, 30 s on (tiles.js
+        askFar, #530): its chunks are made in whichever build is then counted, #534's red on main: 12 chunks for a tile.)"""
+        self.js("(() => { const f = farBox(); for (const b of blocks.values()) if (b.bx >= f[0] && b.bx <= f[2] && b.by >= f[1] && b.by <= f[3]) b.at = -1e9; })()")
+        self._until("[...blocks].every(([k, b]) => b.at > -1e9 && !requested.has(k))", timeout)
+        self.rest()
+
     def arrive(self, timeout=8000):
         """After a teleport: until you are drawn where the server has you, and the land there is at rest. It fails when
         you stop getting there: no nearer for `timeout` ms AND 30 frames (#67: once 0.82 of a tile short for 8 s), not
