@@ -25,7 +25,11 @@ def look(g):
     edges = g.js(EDGES, 24)
     assert set(edges) == {"n", "s", "e", "w"}, (edges, g.pos(), g.js("[HdLook.live, !!HdLook.screenOf(0, 0, 0), zoom]"))
     ids = {k: g.rpc("dev_creatures", kind="chicken", dx=dx, dy=dy, still=100000)["spawned"] for k, (dx, dy) in edges.items()}
-    g.wait(f"[{','.join(str(i) for i in ids.values())}].every((i) => ents.has('chicken' + i))", 8000)   # (the server told of them)
+    try:
+        g.wait(f"[{','.join(str(i) for i in ids.values())}].every((i) => ents.has('chicken' + i))", 8000)   # (the server told of them)
+    except Exception as e:                                     # (the red says where the watch was: #381 said only "timeout")
+        told = g.js("JSON.stringify({zoom, far: HdLook.far, reach: HdLook.reach, box: HdLook.box, told: [...ents.keys()].filter((k) => k.startsWith('chicken'))})")
+        raise AssertionError(f"not told of every chicken at the screen's edges: you {g.pos()}, edges {edges}, ids {ids}, page {told}") from e
     g.tick(2)
     g.frames(3)
     drawn = g.js("HdLook.bodies().filter((b) => b[0] === 'chicken').length")
