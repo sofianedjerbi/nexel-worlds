@@ -50,6 +50,8 @@ def test_into_a_house_and_out_each_tile_of_it_changes_once_each_way(browser, ser
     for t in room:                                             # the room opened: no roof over its tiles from inside
         k = f"{t[0]},{t[1]}"
         assert inn[k][1][0] and inn[k][1][-1] == "", f"{k} {said}"
+    for k in inn:                                              # and over its rim: nothing from the roof's level up on the walls' own tiles, the north wall's and the corners' too (#515: "cut by geometry")
+        assert inn[k][1][-1] == "", f"over {k} from inside: {inn[k][1][-1]!r} {said}"
     # the sill: stood in the doorway the room is open already, to the tile as it is from inside (no second change a step in)
     g.rpc("dev_teleport", x=x, y=y - 4, z=0); g.arrive(); g.rest(); g.still()
     g.wait(f"HdLevel.place && HdLevel.place.ty === {y - 4} && !HdLook.busy", 8000)

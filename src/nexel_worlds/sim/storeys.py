@@ -280,7 +280,7 @@ class Storeys:
                 return None                              # (the ground itself: a floor laid in it, a bridge)
             if "z" in args:
                 return self.lay_block(a, x, y, s, item)
-            return self.lay_block(a, x, y, s + (STOREY if item == "roof" and not self.wall_top(x, y, s) else 1), item)
+            return self.lay_block(a, x, y, s + 1, item)          # (shingles as any block: one up, #525)
         return None if on_land else self.put_on(a, x, y, s, item)
 
     def dig_up(self, a, args):

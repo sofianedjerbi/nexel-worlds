@@ -207,11 +207,6 @@ class Building:
         told of it, core.py mat; web/js intent.js putAt reads the same). What a torch hangs on and what closes a room."""
         return self.world.solid(x, y, z) and (self.floors.get(x, y, z) is not None or bool(self.placed.mat(x, y, self.land_runs(x, y))))
 
-    def wall_top(self, x, y, s) -> bool:
-        """The height `s` of the tile is a wall's top: two put blocks or more, one on the other. A roof goes right on
-        it, not a storey over it (#462; web/js intent.js roofRise reads the same)."""
-        return self.put_at(x, y, s) and self.put_at(x, y, s - 1)
-
     def _torch(self, x, y, wall):
         """A torch's block: on the floor, or hung on the wall on that side of its tile (wall: N, E, S or W): a block
         somebody put standing beside it (#457: what is built is built of blocks, there is no wall piece)."""
