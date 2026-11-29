@@ -169,5 +169,8 @@ class Bodies:
             if d not in DIRS:
                 raise ActionError("bad_args", "aim with dir (N, E, S or W) or with x and y")
             x, y = a.x + DIRS[d][0], a.y + DIRS[d][1]
-        self.reach(a, x, y, z=self.height(a) if flat else None)
+        on = None if flat or self.world.block(x, y) == "none" else self.world.stands(x, y)   # (what stands there is reached at its own height: a chest up on the land
+        self.reach(a, x, y, z=self.height(a) if flat else on)                                 #  was opened from the tunnel dug under it, the tunnel's floor being the ground nearest you, #482)
+        if on is not None and self.land_between(a, x, y, on):
+            raise ActionError("out_of_range", f"the {self.world.block(x, y).replace('_', ' ')} at ({x},{y}) is behind the land: nothing is reached through it", why="behind")
         return x, y
