@@ -183,6 +183,11 @@ GEN["hide"] = [
     "                ", "                ", "   cc      cc   ", "   cBccccccBc   ", "    cBBBBBBBc   ", "   cBBbbbbBBBc  ",
     "  cBBbbBbbbBBc  ", "  cBbbbbbbBbBc  ", "  cBBbbbbbbBBc  ", "   cBBbBbbbBc   ", "   cBBBBBBBBc   ", "  cBc cccc cBc  ",
     "  cc        cc  ", "                ", "                ", "                "]
+# wool: a tuft off a sheep's back, three curls of it, cream with a shaded underside (what the wool clothes are made of)
+GEN["wool"] = [
+    "                ", "                ", "                ", "     uuu uuu    ", "    ueeeueeeu   ", "   ueeeeeeeeeu  ",
+    "  ueeeeeeeeeeeu ", "  ueeeeeeeeeeeu ", " ueeeeeeeeeeeeu ", " ueeeeeeeeeeebu ", " ubeeeeeeeeebbu ", "  ubbeeeebbbbu  ",
+    "   uubbbbbbuu   ", "     uuuuuu     ", "     xxxxxxx    ", "                "]
 GEN["gold_coin"] = [
     "                ", "                ", "                ", "      nnnn      ", "    nnNNNNnn    ", "   nNNYYNNNNn   ",
     "   nNYNnnNNNn   ", "  nNNNnNNnNNNn  ", "  nNNNnnnNNNNn  ", "  nNNNNnNNnNNn  ", "   nNNnnnNNNn   ", "   nnNNNNNNnn   ",
