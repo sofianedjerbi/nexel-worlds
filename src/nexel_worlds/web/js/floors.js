@@ -70,8 +70,11 @@ const Floors = (() => {
 
   // What is over your head: with a block over you, the lowest one over your height on your tile or the next (on the
   // steps, the floor you are climbing to), and every tile that goes on from yours with a block that high or higher
+  // Whose window it is, the cell the view opens for: your body's; in build mode the cursor's cell (#465: "the block
+  // selection becomes the player's x-ray"), so in the open nothing is cut and under a roof the room opened is the cursor's
+  const eye = () => { if (Build.on && Build.S.at) return {x: Build.S.at.x, y: Build.S.at.y, z: Build.level()}; const P = HdLevel.place; return P && !P.free ? {x: P.tx, y: P.ty, z: P.L} : null; };
   function mine() {
-    const P = HdLevel.place, s = P && !P.free ? {x: P.tx, y: P.ty, z: P.L} : null, key = s ? [s.x, s.y, s.z, ver].join() : "";   // (where your body is: hd_level.js place)
+    const s = eye(), key = s ? [s.x, s.y, s.z, ver].join() : "";   // (where your body is: hd_level.js place)
     if (key === over.key) return over;
     const zs = (x, y) => { const c = colOf(x, y); return c ? [...c.keys()] : []; }, tiles = new Set();
     let z = 99;
@@ -86,7 +89,7 @@ const Floors = (() => {
   }
   // How much of what is at height z of the tile is drawn: over you, or over the cursor's floor, as the view has it
   // (cut away: none of it)
-  const alpha = (x, y, z) => ((mine().tiles.has(x + "," + y) && z >= over.z) || (Build.on && z > Build.level()) ? 0 : 1);
+  const alpha = (x, y, z) => (mine().tiles.has(x + "," + y) && z >= over.z ? 0 : 1);      // (in build mode too: the cursor's level alone cuts nothing, #465)
   // A step of a flight, painted (climbing.js: its own picture). Planks and a roof are data the land's painter lays: hd_things.js block
   // (drawn with the land, not on a 2D canvas here)
   function cell(kind, x, y, z, sx, sy, S, a) { return Climb.drawStep(x, y, z, sx(x), syUp(sy, y, shOf(z) * zoom), a); }
@@ -123,5 +126,5 @@ const Floors = (() => {
     if (shift) return {text: c[0] === "roof" ? "Take the roof block" : c[0] === "stairs" ? "Take up the step" : "Take up the planks", z, ground: true, run: (d) => act("dig", {dir: d, z})};
     return {text: "Walk here", walk: true, run: () => act("move_to", {x: p.x, y: p.y, z})};
   }
-  return {STOREY, K, WHY, UNHELD, no, any: (x, y) => !!colOf(x, y), get, set, load, cells, built, thingAt, fits, standOf, between, rise, alpha, cell, intent, get ver() { return ver; }};
+  return {STOREY, K, WHY, UNHELD, no, any: (x, y) => !!colOf(x, y), get, set, load, cells, built, thingAt, fits, standOf, between, rise, alpha, eye, cell, intent, get ver() { return ver; }};
 })();
