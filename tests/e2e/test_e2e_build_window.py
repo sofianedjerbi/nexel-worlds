@@ -2,7 +2,7 @@
 With the cursor's cell under the land (a cave, a room dug in a hill) the window opens round that cell's space as it does
 round your body; with the cursor back in the open it shuts. The eye stays yours: its pitch does not move."""
 
-from test_e2e_hd_behind import calm, tidy
+from test_e2e_hd_behind import tidy
 from test_e2e_hd_sun import hd
 
 
@@ -16,8 +16,7 @@ def held(g, want, state):
 
 
 def test_in_build_mode_the_lands_window_opens_round_the_cursor_under_the_land_and_shuts_in_the_open(browser, server):
-    g = hd(browser, server)
-    calm(g)
+    g = hd(browser, server)                                                # (no hour set: the world's hour is the next test's too, and no px is read here)
     x, y = g.pos()
     g.stamp(3, -1, ["..."] * 3, levels=["000"] * 3, roofs=["444"] * 3)     # a room 3 x 3 under a hill four high, east of you: shut on all sides
     g.rest()
