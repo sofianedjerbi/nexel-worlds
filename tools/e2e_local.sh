@@ -11,6 +11,12 @@
 set -u
 [ $# -ge 1 ] || { echo "usage: $0 <test id> [n]" >&2; exit 2; }
 id=$1 n=${2:-10}
+# (never the whole suite: an empty id gave pytest no test to pick, and `-m e2e` ran all of them on the Mac, 5 h 33 at load 9 to 14, #353.
+#  ONE test: a file's test, `path::name`; a file or a folder alone is many. n: 1 to 10)
+case $id in tests/e2e/*.py::?*) ;; *) echo "$0: one test id, tests/e2e/<file>.py::<test>, not '$id' (never a file, a folder or the whole suite: GitHub runs those)" >&2; exit 2 ;; esac
+case $id in *[[:space:]]tests/*) echo "$0: one test id, not several: '$id'" >&2; exit 2 ;; esac
+case $n in ''|*[!0-9]*) echo "$0: n is a number, 1 to 10, not '$n'" >&2; exit 2 ;; esac
+[ "$n" -ge 1 ] && [ "$n" -le 10 ] || { echo "$0: n is 1 to 10, not $n" >&2; exit 2; }
 cd "$(dirname "$0")/.." || exit 2
 py=${PYTHON:-.venv/bin/python}
 load() { sysctl -n vm.loadavg | awk '{print int($2)}'; }
