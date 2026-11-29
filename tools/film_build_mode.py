@@ -11,24 +11,30 @@ from filmkit import ROOT, SLOT, caption, keys, shoot
 
 def scene(g, rec):
     g.clear_area(5)
-    g.give(wood_wall=14, door=1, plank=6, roof=20, axe=1)
+    g.give(plank=32, door=1, roof=20, axe=1)             # (13 tiles of wall, two blocks high: 26; the floor: 6)
     kb = g.page.keyboard
     cap = lambda t: caption(g, t)
 
     def row(seq, wait=190):                                    # Space held while the cursor moves
         kb.down("Space"); g.sleep(250); keys(g, seq, wait); g.sleep(150); kb.up("Space")
-    done = lambda ms=90000: g.wait("Build.S.plans.size === 0", ms)
+    done = lambda ms=120000: g.wait("Build.S.plans.size === 0", ms)
     g.sleep(1200)
     rec.start()
     cap("Build mode: a house, by keyboard alone"); g.sleep(2600)
-    cap("1 to 9: take a piece in hand"); g.sleep(700); g.press(g.js(SLOT, "wood_wall")); g.sleep(1500)
+    cap("1 to 9: take a piece in hand"); g.sleep(700); g.press(g.js(SLOT, "plank")); g.sleep(1500)
     cap("B: build mode. The arrows move a cursor, not you"); g.sleep(600); g.press("b"); g.sleep(1400)
     keys(g, ["ArrowRight"] * 2 + ["ArrowUp"] * 3, 230); g.sleep(500)
-    cap("Hold Space and move: a row of plans")
-    row(["ArrowRight"] * 4 + ["ArrowDown"] * 3 + ["ArrowLeft"] * 4 + ["ArrowUp"] * 2)
+    # a wall is blocks, two high (#457): the cursor a layer up (E), a row of blocks on the ground round the house (the
+    # door's tile left open), and the same row back, on top of them
+    cap("E: the cursor a layer up. Hold Space and move: a row of blocks"); g.press("e"); g.sleep(900)
+    row(["ArrowRight"] * 4 + ["ArrowDown"] * 3 + ["ArrowLeft"]); keys(g, ["ArrowLeft"] * 2, 230); row(["ArrowLeft"] + ["ArrowUp"] * 2)
     g.sleep(700); cap("Your character builds them, one by one"); done(); g.sleep(900)
-    cap("A door goes in a wall's place"); g.press(g.js(SLOT, "door")); g.sleep(500)
-    keys(g, ["ArrowDown"] * 2 + ["ArrowRight"] * 2, 230); g.sleep(500); g.press("Space"); done(); g.sleep(900)
+    cap("The same way back, on top of them: a wall")
+    row(["ArrowDown"] * 2 + ["ArrowRight"]); keys(g, ["ArrowRight"] * 2, 230); row(["ArrowRight"] + ["ArrowUp"] * 3 + ["ArrowLeft"] * 4)
+    done(120000); g.sleep(900)
+    cap("E again: the cursor rides the wall's top. A door in the gap"); g.press("e"); g.sleep(500)   # (Q would sink it into the wall: no roof is laid from there)
+    g.press(g.js(SLOT, "door")); g.sleep(500)
+    keys(g, ["ArrowDown"] * 3 + ["ArrowRight"] * 2, 230); g.sleep(500); g.press("Space"); done(); g.sleep(900)
     cap("A floor, the same way"); g.press(g.js(SLOT, "plank")); g.sleep(500)
     keys(g, ["ArrowUp"] * 2 + ["ArrowLeft"], 230)
     row(["ArrowRight"] * 2 + ["ArrowDown"] + ["ArrowLeft"] * 2); done(); g.sleep(900)
