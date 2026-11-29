@@ -59,7 +59,7 @@ const HdLook = (() => {
   const come = (x, y) => { for (let j = y - 12; j <= y + 6; j += 9) for (let i = x - 10; i <= x + 10; i += 10) if (!blockOf(i, j)) return false; return true; };   // (the blocks of the world round (x, y) are here: a land made before they came has nothing there)
   // where a tile's thing stands: the game has it on the tile's lowest ground. What grows under the sky (a tree, a bush, a flower, a crop) over a room dug under it: on the land's top, where it grew; while the x-ray window is on that tile it is not drawn (after)
   // (flowers stood on a cave's floor, a tree in a tunnel)
-  const standAt = (c, x, y) => ("TFUtbvHf;\"w".includes(c) ? Math.max(topAt(x, y), floorAt(x, y)) : floorAt(x, y));
+  const standAt = (c, x, y) => ("TFUtbvHf;\"w".includes(c) ? Math.max(topAt(x, y), floorAt(x, y)) : thingZ(x, y));
   const solidAt = (c, z) => { for (let i = 0; i < c.length; i += 2) if (z <= c[i]) return i === 0 || z > c[i - 1]; return false; };
   // a bank's top: the pack's shore tile has a white line of foam along the water's edge, where the classic picture's water laps. Here the water lies a level under the bank:
   // the line stood up on the rim, a bright white line along a pond. Its white px take the earth px next inward.
@@ -126,7 +126,7 @@ const HdLook = (() => {
     api.aim = aim;   // (aim: build mode's cursor under the land, #466: the window is on its cell, the eye and its tilt stay yours: hd_level.js aim)
     if (cov0) covAt = now; if (cut0) cutAt = now;   // (the window shuts 300 ms after the land last hid you, and the eye's tilt)
     grow = cut ? Math.min(CAP, grow + dt / GROW * CAP) : Math.max(0, grow - dt / GROW * CAP); api.u = grow / CAP; const st = cut ? CAP : 0;   // (u: how open the window is as this file counts it; the painter eases its own, vox_style.js)
-    eng = eng || VoxStyle.create(Object.assign({}, Voxels.host, {paintTop: shore, sunk: (x, y, f) => cutBareAt && HdLevel.veils(x, y, f, eng.at), models: (x, y, cz) => { const a = Models.at(x, y), b = floorAt(x, y) > cz ? null : HdThings.at(x, y); return a && b ? a.concat(b) : a || b; },
+    eng = eng || VoxStyle.create(Object.assign({}, Voxels.host, {paintTop: shore, sunk: (x, y, f) => cutBareAt && HdLevel.veils(x, y, f, eng.at), models: (x, y, cz) => { const a = Models.at(x, y), b = thingZ(x, y) > cz ? null : HdThings.at(x, y); return a && b ? a.concat(b) : a || b; },
       chunkKey: (x0, y0, n) => { let c = built.get(x0 + "," + y0); if (!c || c[0] !== Floors.ver) { let f = ""; for (let y = y0; y < y0 + n && !f; y++) for (let x = x0; x < x0 + n; x++) if (Floors.any(x, y)) { f = "f"; break; } if (built.size > 2000) built.clear(); built.set(x0 + "," + y0, c = [Floors.ver, f]); } const fl = c[1];   // (what stands in a chunk hangs on the hour, what is built, open doors; where you are only if something is built in it: a roof over your head is open. And on the blocks of the world that have come, its own and the ones beside it)
         return (fl ? keyNear : keyFar) + fl + [[0, 0], [-1, 0], [n, 0], [0, -1], [0, n]].map(([i, j]) => (blockOf(x0 + i, y0 + j) ? 1 : 0)).join(""); }}), cfg);   // (what is built and put down: small 3D pieces, hd_things.js)
     if (eng.lost) { eng.forget(); key = ""; }   // (a tile that changed: drawTile, below: its chunk alone is made again. It was the whole land, and all its paints, at every change)

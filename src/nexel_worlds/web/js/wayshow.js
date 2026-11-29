@@ -23,7 +23,7 @@ const WayShow = (() => {
     step: (h, x, y, fx, fy) => landAt(h, x, y, fx, fy), ladder: (x, y, z, qx, qy, z2) => Climb.onLadder(x, y, z, qx, qy, z2),
     enter: (x, y, z) => stand(x, y, z),
     can: (x, y, h, dx, dy) => topAt(x, y) > h || inHole({x, y}, {x: x + dx, y: y + dy}, h),                 // (where R cuts a step: under the land, in a hole)
-    on: (x, y, z, qx, qy) => GROUND.has(combAt(qx, qy)) || floorAt(qx, qy) !== z + 1,                    // (as keyboard.js offers Space's "Dig on")
+    on: (x, y, z, qx, qy) => GROUND.has(combAt(qx, qy)) || thingZ(qx, qy) !== z + 1,                    // (as keyboard.js offers Space's "Dig on")
     down: (x, y) => { const c = combAt(x, y); return !!c && GROUND.has(c) && !":n".includes(c); }};       // (...and X's "Dig down")
   function clear() { heading = null; gen = null; genKey = ""; res = null; cur = null; }
   // Once a frame, before the pictures: a slice of the search, then what is shown now (cur), or nothing
