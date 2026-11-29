@@ -78,7 +78,7 @@ const Floors = (() => {
     if (key === over.key) return over;
     const zs = (x, y) => { const c = colOf(x, y); return c ? [...c.keys()] : []; }, tiles = new Set();
     let z = 99;
-    if (s && zs(s.x, s.y).some((v) => v > s.z)) for (const [dx, dy] of [[0, 0], ...Object.values(DIRV)]) for (const v of zs(s.x + dx, s.y + dy)) if (v > s.z && v < z) z = v;
+    if (s && zs(s.x, s.y).some((v) => v > s.z)) for (const [dx, dy] of [[0, 0], ...Object.values(DIRV)]) for (const v of zs(s.x + dx, s.y + dy)) if (v > s.z && v < z && !((dx || dy) && stands(s.x + dx, s.y + dy, v, s.z))) z = v;   // (a wall of blocks beside you is not over your head: it stands on your floor, #457)
     const line = z < 99 ? [[s.x, s.y]] : [];
     if (line.length) tiles.add(s.x + "," + s.y);
     for (let i = 0; i < line.length && i < 900; i++) for (const [dx, dy] of Object.values(DIRV)) {

@@ -228,7 +228,7 @@ def test_build_mode_cuts_nothing_in_the_open_and_opens_the_room_its_cursor_is_in
     for at in (room, upstairs):                                               # what you see through, standing there yourself
         go(game, *at)
         yours[at] = hidden()
-    assert yours[room] == sorted(c for c in cells if c[2] >= 3) and yours[upstairs] == sorted(c for c in cells if c[2] >= 4), f"yours: {yours}"      # (upstairs, beside its wall: from the wall's blocks up)
+    assert yours[room] == sorted(c for c in cells if c[2] >= 3) and yours[upstairs] == sorted(c for c in cells if c[2] >= 6), f"yours: {yours}"      # (upstairs as downstairs: the roof and no wall: a wall of blocks beside you stands on your floor, it is not over your head, #457)
     go(game, x, y, 0)                                                         # outside, and there you stay
     assert hidden() == []
     game.hold_item("plank")
