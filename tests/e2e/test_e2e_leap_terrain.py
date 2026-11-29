@@ -196,7 +196,7 @@ def test_a_leap_into_running_water_deep_enough_to_swim_in_shows_no_cost(game):
     try:
         game.give(watering_can=1)
         game.act("water", dir="E", **{"with": "watering_can", "pour": True})
-        game.wait(f"Flow.at({x + 1}, {y}, 1) === 8 && Flow.at({x + 1}, {y - 7}, 1) === 1", 15000)      # (all of the run, its thin end too)
+        game.until(f"Flow.at({x + 1}, {y}, 1) === 8 && Flow.at({x + 1}, {y - 7}, 1) === 1", 2400)      # (all of the run, its thin end too)
         game.rpc("dev_col", tiles=[[x + i, y + j] for i in range(-3, 1) for j in (-1, 0, 1)], col=[6])
         game.rpc("dev_col", tiles=[[x + 2, y + j] for j in (-1, 0, 1)], col=[8])       # (a wall past the water: the leap ends on the stream's tile however long a frame carries it)
         game.rpc("dev_teleport", x=x - 2, y=y, z=6); game.arrive(); game.face(1, 0); game.rest()
