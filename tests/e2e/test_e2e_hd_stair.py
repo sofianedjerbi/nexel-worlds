@@ -10,8 +10,10 @@ import pytest
 from test_e2e_hd_sun import hd
 
 # every frame: [your x, the eye's pitch, land over you, the window open on your tile (half its px or more), your body's y on the screen (px), the level drawn, the level the game has you at, how open the window is, ms]
+# (ms: the frame's own time, render.js lastT, the one the game moved your body by. It was the clock read as the frame ended: a long frame and a short one after it
+# read 8 ms apart, the body moved for the 83 between their starts: 11.5 px "in 8 ms", #470)
 REC = """(() => { window.__r = []; window.__on = true; const f = () => { const e = ents.get('agent' + myId), tx = Math.round(e.x), ty = Math.round(e.y), lv = HdLook.level, b = HdLook.screenOf(e.x + .5, e.y + .5, lv[2]);
-  if (b && myAt) __r.push([e.x, HdLook.cam.pitch, topAt(tx, ty) > myAt.z ? 1 : 0, HdLook.win.a >= .5 && HdLook.winAt(tx, ty) ? 1 : 0, b[1], lv[0], myAt.z, HdLook.win.a, performance.now()]); if (__on) requestAnimationFrame(f); }; requestAnimationFrame(f); return 1; })()"""
+  if (b && myAt) __r.push([e.x, HdLook.cam.pitch, topAt(tx, ty) > myAt.z ? 1 : 0, HdLook.win.a >= .5 && HdLook.winAt(tx, ty) ? 1 : 0, b[1], lv[0], myAt.z, HdLook.win.a, lastT]); if (__on) requestAnimationFrame(f); }; requestAnimationFrame(f); return 1; })()"""
 PX = """([x, y, z]) => { const a = HdLook.screenOf(x, y, z), k = devicePixelRatio; return [...HdLook.read(Math.round(a[0] * k), Math.round(a[1] * k), 1, 1).data.slice(0, 3)]; }"""
 lum = lambda c: (c[0] * 3 + c[1] * 6 + c[2]) / 10
 
