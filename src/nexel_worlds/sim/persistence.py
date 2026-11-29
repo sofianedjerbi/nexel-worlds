@@ -4,7 +4,12 @@ import json
 import sqlite3
 
 from ..cells import HIGH, LOW
+from ..floors import KINDS
+from ..gen import CHUNK
 from ..ores import RENAMED
+from ..tiles import B
+
+WALLS = {"wood_wall": "plank", "stone_wall": "stone_block"}   # a wall of before, and the block it is two of now (#457)
 
 
 class Persistence:
@@ -31,6 +36,77 @@ class Persistence:
         for pos, m in self.world.meta.items():
             if isinstance(m.get("items"), dict) and renamed(m["items"]):
                 self.world.dirty_meta.add(pos)
+        self.walls_to_blocks()
+
+    def walls_to_blocks(self):
+        """Once, when a world that has walls is first opened without them (#457: everything is built with blocks):
+        the world file is copied aside first (world.before-blocks.sqlite). Each wall that stands becomes the two
+        blocks it was as high as, in the two cells over what it stood on: a wooden wall two blocks of planks, a stone
+        wall two blocks of stone (the land's, as one put from the pack); on the ground and on a built floor alike. A
+        cell that is taken already (over the top of the world, or something solid in it) is left as it is and counted.
+        Each wall in a pack, a pile or a chest is two of those blocks. What was done is printed, and kept (meta
+        `walls`)."""
+        store = self.store
+        if store.get_meta("walls") is not None:
+            return
+        saved = store.db.execute("SELECT cx, cy FROM chunks").fetchall()
+        aside = store.path.with_name(store.path.stem + ".before-blocks.sqlite")
+        if saved:
+            store.commit()
+            copy = sqlite3.connect(aside)
+            store.db.backup(copy)
+            copy.close()
+        n = {"ground": 0, "floors": 0, "cells_skipped": 0, "items": 0}
+        def stack(x, y, base, wall):
+            for z in (base + 1, base + 2):
+                if z > HIGH or self.world.solid(x, y, z):
+                    n["cells_skipped"] += 1
+                elif WALLS[wall] in KINDS:                  # (a built block: floors.py; else the land's: landblocks.py)
+                    self.world.set_cell(x, y, z, True)
+                    self.floors.set(x, y, z, WALLS[wall])
+                else:
+                    self.placed.put(x, y, z, WALLS[wall])
+                    self.world.set_cell(x, y, z, True)
+        ids = {B[w]: w for w in WALLS}
+        for cx, cy in saved:
+            here = (cx, cy) in self.world.chunks
+            c = self.world.chunk(cx, cy)
+            for i in [i for i, blk in enumerate(c.block) if blk in ids]:
+                x, y, wall = cx * CHUNK + i % CHUNK, cy * CHUNK + i // CHUNK, ids[c.block[i]]
+                base = self.world.level(x, y)
+                self.world.set(x, y, block="none")
+                self.fires.pop((x, y), None)
+                stack(x, y, base, wall)
+                n["ground"] += 1
+            if not here:                                   # (read for this only: saved and let go, a big world is not held whole)
+                if c.dirty:
+                    store.save_chunk(c)
+                del self.world.chunks[(cx, cy)]
+        for (x, y), col in list(self.floors.at.items()):
+            for z, (kind, thing) in sorted(col.items()):
+                if thing in WALLS:
+                    self.floors.set(x, y, z, kind)
+                    stack(x, y, z, thing)
+                    n["floors"] += 1
+        def blocks(d: dict) -> bool:
+            old = [k for k in d if k in WALLS]
+            for k in old:
+                n["items"] += d[k]
+                d[WALLS[k]] = d.get(WALLS[k], 0) + 2 * d.pop(k)
+            return bool(old)
+        for a in self.agents.values():
+            blocks(a.inventory)
+        for pos, pile in self.items.items():
+            if blocks(pile):
+                self.dirty_items.add(pos)
+        for pos, m in self.world.meta.items():
+            if isinstance(m.get("items"), dict) and blocks(m["items"]):
+                self.world.dirty_meta.add(pos)
+        store.set_meta("walls", n)
+        if saved:
+            print(f"walls to blocks (#457): {n['ground']} walls on the ground and {n['floors']} on built floors are two blocks each now, "
+                  f"{n['cells_skipped']} cells were taken already and left as they were, {n['items']} walls in packs, piles and chests "
+                  f"are {2 * n['items']} blocks; the save as it was: {aside}", flush=True)
 
     def flush(self):
         db = self.store.db

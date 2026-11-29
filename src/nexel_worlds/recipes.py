@@ -21,6 +21,7 @@ RECIPES = {
         Recipe("roof", {"wood": 1}, {"roof": 2}, 3),
         Recipe("ladder", {"wood": 2}, {"ladder": 1}, 3),
         Recipe("stairs", {"wood": 1}, {"stairs": 2}, 3),   # a step each: a flight up a storey takes two (sim/climbing.py)       # shingles: a block laid a storey up, on walls or beside a block (sim/storeys.py)
+        Recipe("stone_block", {"stone": 2}, {"stone_block": 1}, 2),   # ...and back: stone to build with (a wall of stone is blocks of it, #457)
         Recipe("stone", {"stone_block": 1}, {"stone": 2}, 2),   # a block of the land broken up: the material (a block dug is the block: landblocks.py)
         Recipe("path", {"stone": 2}, {"path": 2}, 3),
         Recipe("fence", {"wood": 2}, {"fence": 1}, 3),
@@ -48,7 +49,6 @@ RECIPES = {
         Recipe("titanium_sword", {"titanium_ingot": 2, "wood": 1}, {"titanium_sword": 1}, 9, "workbench"),
         Recipe("hoe", {"wood": 2, "stone": 1}, {"hoe": 1}, 5, "workbench"),
         Recipe("spear", {"wood": 2, "stone": 1, "fiber": 1}, {"spear": 1}, 5, "workbench"),
-        Recipe("stone_wall", {"stone": 3}, {"stone_wall": 1}, 5, "workbench"),
         Recipe("chest", {"wood": 6}, {"chest": 1}, 6, "workbench"),
         Recipe("cooked_meat", {"meat": 1}, {"cooked_meat": 1}, 5, "campfire"),
         Recipe("bread", {"wheat": 3}, {"bread": 1}, 5, "campfire"),
@@ -66,7 +66,6 @@ RECIPES = {
         Recipe("rug", {"fiber": 4}, {"rug": 1}, 4),
         Recipe("plant", {"stone": 1, "flower": 1}, {"plant": 1}, 3),
         Recipe("gate", {"wood": 3}, {"gate": 1}, 4),
-        Recipe("wood_wall", {"wood": 3}, {"wood_wall": 2}, 5, "workbench"),
         Recipe("boat", {"wood": 8, "rope": 1}, {"boat": 1}, 10, "workbench"),
         Recipe("mailbox", {"wood": 3}, {"mailbox": 1}, 4, "workbench"),
         Recipe("well", {"stone": 8, "wood": 2, "rope": 1}, {"well": 1}, 10, "workbench"),

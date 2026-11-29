@@ -23,7 +23,7 @@ def test_a_second_floor_is_built_and_climbed_by_keys_alone(game):
     game.clear_area(10)
     x, y = game.pos()
     game.stamp(1, -5, ["WWWWW", "WnnnW", "WnnnW", "WW+WW"])   # a room (x+2..x+4, y-4..y-3), its door at (x+3, y-2)
-    game.give(plank=30, wood_wall=4, roof=12)
+    game.give(plank=30, fence=4, roof=12)
     kb = game.page.keyboard
     at = lambda i, j: game.js(f"Build.S.at = {{x: {x + i}, y: {y + j}}}")
     game.press(game.js(SLOT, "plank"))
@@ -79,15 +79,15 @@ def test_a_second_floor_is_built_and_climbed_by_keys_alone(game):
     game.press("e")
     assert game.js("[Build.level(), Build.S.deep, Build.S.plane]") == [3, None, None]
     game.press("b")
-    game.press(game.js(SLOT, "wood_wall"))                     # upstairs, by hand: a wall on the floor before you
+    game.press(game.js(SLOT, "fence"))                         # upstairs, by hand: a fence on the floor before you (a wall, when there were walls: #457)
     game.press("e", 700)
-    assert cells(game, x + 4, y - 4, 1, 1, 3) == "W/" and game.js(f"combAt({x + 4}, {y - 4})") == "n"      # (on the floor: the room under it is as it was)
+    assert cells(game, x + 4, y - 4, 1, 1, 3) == game.js("CHAR.fence") + "/" and game.js(f"combAt({x + 4}, {y - 4})") == "n"      # (on the floor: the room under it is as it was)
     game.hold(["ArrowRight"], 90)
     game.until(f"({QUIET})()"); game.tick()                   # (the step answered, and a tick after: you would be on the other side)
     assert game.server()["x"] == x + 3                          # it shuts the way
     game.press("x")                                            # and comes down again (by hand: two seconds)
     game.wait(f"({CELLS})([{x + 4}, {y - 4}, 1, 1, 3]) === 'p/'", 8000)
-    assert game.inv("wood_wall") == 4
+    assert game.inv("fence") == 4
     assert not game.errors
 
 
@@ -106,13 +106,13 @@ def house(game, x0, y0, W=5, H=5):
     stairwell by the west wall, two steps, walls upstairs, a bed, a roof over it all."""
     x, y = game.pos()
     game.stamp(x0 - x, y0 - y, ["".join("+" if (i, j) == (W // 2, H - 1) else "W" if i in (0, W - 1) or j in (0, H - 1) else "n" for i in range(W)) for j in range(H)])
-    game.rpc("dev_give", items={"plank": 60, "roof": 40, "wood_wall": 30, "bed": 1})
+    game.rpc("dev_give", items={"plank": 100, "roof": 40, "bed": 1})
     room = [(x0 + i, y0 + j, 0) for j in range(1, H - 1) for i in range(1, W - 1)]
     well = [(x0 + 1, y0 + 1), (x0 + 1, y0 + 2)]
     up = [(x0 + i, y0 + j, 3) for j in range(1, H - 1) for i in range(2, W - 1)] + [(x0 + 1, y0 + 3, 3), (x0 + 1, y0 + 1, 2)]
     for part, stand in (([(x0 + i, y0 + j, 3, "plank") for j in range(H) for i in range(W) if (x0 + i, y0 + j) not in well], room),
                         ([(x0 + 1, y0 + 2, 1, "plank"), (x0 + 1, y0 + 1, 1, "plank"), (x0 + 1, y0 + 1, 2, "plank")], room),
-                        ([(x0 + i, y0 + j, 3, "wood_wall") for j in range(H) for i in range(W) if i in (0, W - 1) or j in (0, H - 1)], up),
+                        *(([(x0 + i, y0 + j, z, "plank") for j in range(H) for i in range(W) if i in (0, W - 1) or j in (0, H - 1)], up) for z in (4, 5)),   # (the walls upstairs: blocks two high, #457)
                         ([(x0 + 3, y0 + 1, 3, "bed")], up),
                         ([(x0 + i, y0 + j, 6, "roof") for j in range(H - 1, -1, -1) for i in range(W)], up)):
         assert game.js(PUT, [part, stand]) == []
@@ -153,8 +153,9 @@ def test_you_see_the_floor_you_are_on_and_fall_off_its_edge(game):
     go(game, x0 + 2, y0 - 2, 0)                                               # behind the house: two tiles north of its north wall
     assert alpha((x0 + 2, y0, 6), (x0 + 2, y0 + 3, 6)) == [1, 1]                                    # not seen through as a room is
     go(game, x0 + 3, y0 + 3, 3)                                               # upstairs again; a gap is cut in the south wall, and off you walk
-    assert game.rpc("act", tool="dig", args={"x": x0 + 3, "y": y0 + 4, "z": 3, "with": "axe"})["ok"]
-    game.wait(f"(t => !t || t === 'none')(Floors.thingAt({x0 + 3}, {y0 + 4}, 3))", 8000)            # (the wall gone on the page, its plank left: the dig takes its time)
+    for z in (6, 5, 4):                                                                             # (the wall is two blocks and the roof's block on them, taken from the top: #457; it was one wall standing on the floor)
+        assert game.rpc("act", tool="dig", args={"x": x0 + 3, "y": y0 + 4, "z": z, "with": "axe"})["ok"], z
+        game.wait(f"!Floors.get({x0 + 3}, {y0 + 4}, {z}) && !!Floors.get({x0 + 3}, {y0 + 4}, 3)", 8000)   # (the block gone on the page, the floor's plank left: the dig takes its time)
     game.page.keyboard.down("ArrowDown")                                                            # (walked till you are down: half a second of walking
     game.wait(f"myAt && myAt.y >= {y0 + 5} && myAt.z === 0", 8000)                                  # was still upstairs on a runner)
     game.page.keyboard.up("ArrowDown")

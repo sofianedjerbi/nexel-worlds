@@ -39,8 +39,8 @@ def test_the_book_is_searched_by_name_and_by_what_things_are_made_of(game):
     page.keyboard.press("Enter")                               # made from the search
     game.until(f"({QUIET})()")                           # (made: the server has answered)
     assert game.inv("name_tag") == 1
-    page.fill("#craftfind", "wall")
-    game.until(f"$('craftfind').value === 'wall' && {ROWS}.length >= 2")
+    page.fill("#craftfind", "stone")                              # (several recipes by one word; it was "wall", when there were walls: #457)
+    game.until(f"$('craftfind').value === 'stone' && {ROWS}.length >= 2")
     two = game.js(ROWS)
     assert len(two) >= 2
     page.keyboard.press("ArrowDown")

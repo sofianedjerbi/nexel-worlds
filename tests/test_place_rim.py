@@ -19,10 +19,10 @@ def test_a_thing_placed_by_hand_goes_on_a_rim_and_a_footprint_does_not(world):
     assert sim.world.rim(a.x, a.y + 1)
     out = run(sim, a, "place", {"dir": "S", "item": "chest"})                              # on the rim: it stays
     assert "error" not in out and sim.world.block(a.x, a.y + 1) == "chest", out
-    x, y = a.x, a.y - 2                                      # a pit dug in flat land: a wall goes by it
+    x, y = a.x, a.y - 2                                      # a pit dug in flat land: a fence goes by it (a wall, when there were walls: #457)
     sim.world.set(x + 2, y, level=sim.world.level(x + 2, y) - 1)
     a.x, a.y = x, y
-    a.add("stone_wall", 1)
+    a.add("fence", 1)
     assert sim.world.rim(x + 1, y)
-    out = run(sim, a, "place", {"dir": "E", "item": "stone_wall"})
-    assert "error" not in out and sim.world.block(x + 1, y) == "stone_wall", out
+    out = run(sim, a, "place", {"dir": "E", "item": "fence"})
+    assert "error" not in out and sim.world.block(x + 1, y) == "fence", out
