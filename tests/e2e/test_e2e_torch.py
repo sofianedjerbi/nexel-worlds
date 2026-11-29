@@ -36,5 +36,8 @@ def test_a_torch_hangs_on_a_block_you_put_as_on_a_wall(game):
     game.hold_item("torch")
     assert "Hang torch" in game.actions(), seen()
     game.press("e", 0)
-    game.wait(f"combAt({x}, {y}) === '<' && !myAction", 8000)     # (on your own tile, hung on the block north of it)
+    try:
+        game.wait(f"combAt({x}, {y}) === '{{' && !myAction", 8000)     # (on your own tile, hung on the block north of it)
+    except Exception as e:
+        raise AssertionError(f"the torch is not hung: {seen()}, action {game.js('JSON.stringify(myAction || null)')}, chat {game.js('[...document.querySelectorAll(`#log div`)].slice(-3).map((d) => d.textContent)')}") from e
     assert game.inv("torch") == 0, seen()
