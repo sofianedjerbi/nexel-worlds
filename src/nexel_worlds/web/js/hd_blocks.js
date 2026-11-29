@@ -20,7 +20,10 @@ const HdBlocks = (S, T) => {
       if (!up) push(out, {x: 0, y: -7, z: rz - 2, w: 16, d: 7, h: 2, top: cut(P, 0, 16, 0, 7)});      // (its scalloped far edge: over the wall's back)
       return;
     }
-    const bits = [g(0, -1), g(-1, 0), g(1, 0), g(0, 1), g(0, 0, 1)].map((v) => (v ? 1 : 0)).join(""), stairs = kind === "stairs";
+    // a side is hidden only by a neighbour that covers it whole. STANDS: how much of a level each kind stands by itself, a roof none (7 px of shingles and its pitch, on a side of UP);
+    // a step half, and a whole box with a block on it. A ring of planks round a roof showed the trees behind through its inner sides (#492)
+    const STANDS = {plank: 1, stairs: .5}, full = (dx, dy) => (STANDS[g(dx, dy)] || 0) * (g(dx, dy, 1) ? 2 : 1) >= 1;
+    const bits = [full(0, -1), full(-1, 0), full(1, 0), full(0, 1), g(0, 0, 1)].map((v) => (v ? 1 : 0)).join(""), stairs = kind === "stairs";
     if (stairs && !g(0, 0, 1)) {      // a step: two treads, the low half of its tile half its height, on the side it is climbed from
       const P = shotOf("st" + [x, y, z, Floors.ver, landVer], 16, FH, () => Floors.cell(kind, x, y, z, () => 0, () => shOf(z), 16, 1)), tone = P.px[(16 + UP / 2) * 16 + 7] || P.px[8 * 16 + 7] || 0xff5d6290;
       const [ux, uy] = [[0, -1], [1, 0], [-1, 0], [0, 1]].find(([dx, dy]) => solidAt(x + dx, y + dy, z + 1) && !solidAt(x + dx, y + dy, z + 2)) || [0, -1];
@@ -30,13 +33,13 @@ const HdBlocks = (S, T) => {
     }
     cast(out, x, y, 0, [-1, -1, 17, 17], 0, (z - floorAt(x, y)) * UP, true);
     if (stairs) { const P = shotOf("st" + [x, y, z, Floors.ver, landVer], 16, FH, () => Floors.cell(kind, x, y, z, () => 0, () => shOf(z), 16, 1)), tone = P.px[(16 + UP / 2) * 16 + 7] || P.px[8 * 16 + 7] || 0xff5d6290;   // (a step under a block: its own picture)
-      push(out, {x: 0, y: 0, z: (z - 1) * UP, w: 16, d: 16, h: UP, top: null, front: g(0, 1) ? null : cut(P, 0, 16, 16, FH), west: g(-1, 0) ? null : flat(tone, 16, UP, tone), east: g(1, 0) ? null : flat(tone, 16, UP, tone)}); return; }
+      push(out, {x: 0, y: 0, z: (z - 1) * UP, w: 16, d: 16, h: UP, top: null, front: full(0, 1) ? null : cut(P, 0, 16, 16, FH), west: full(-1, 0) ? null : flat(tone, 16, UP, tone), east: full(1, 0) ? null : flat(tone, 16, UP, tone)}); return; }
     // planks: the pack's house floor on top, its line along the edges where no block goes on (north, west, east); its face a level of the pack's planks, 7 rows a course, a line over and under them
-    const T = pix(IMG.house_walls, 16, 16, 16, 16), F = pix(IMG.house_walls, 56, 9, 16, 7), ink = Structures.look("W").ink, [n, w, e] = [g(0, -1), g(-1, 0), g(1, 0)], ends = (i) => (!w && i === 0) || (!e && i === 15);
+    const T = pix(IMG.house_walls, 16, 16, 16, 16), F = pix(IMG.house_walls, 56, 9, 16, 7), ink = Structures.look("W").ink, [n, w, e] = [full(0, -1), full(-1, 0), full(1, 0)], ends = (i) => (!w && i === 0) || (!e && i === 15);
     const top = room("plankT" + bits, 16, 16, (put) => { for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) put(i, j, (!n && j === 0) || ends(i) ? ink : T.px[j * 16 + i]); });
     const front = room("plankF" + bits, 16, UP, (put) => { for (let j = 0; j < UP; j++) for (let i = 0; i < 16; i++) put(i, j, j === 0 || j === UP - 1 || ends(i) ? ink : F.px[(j % 7) * 16 + i]); });
     const tone = F.px[((UP / 2) % 7) * 16 + 7];
-    push(out, {x: 0, y: 0, z: (z - 1) * UP, w: 16, d: 16, h: UP, top: g(0, 0, 1) ? null : top, front: g(0, 1) ? null : front, west: w ? null : flat(tone, 16, UP, tone), east: e ? null : flat(tone, 16, UP, tone)});
+    push(out, {x: 0, y: 0, z: (z - 1) * UP, w: 16, d: 16, h: UP, top: g(0, 0, 1) ? null : top, front: full(0, 1) ? null : front, west: w ? null : flat(tone, 16, UP, tone), east: e ? null : flat(tone, 16, UP, tone)});
   }
   return {pitch, block};
 };
