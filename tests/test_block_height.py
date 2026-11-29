@@ -1,6 +1,7 @@
 """A tile's block stays at the height it stands at when a tunnel is dug under it (#450: "the tree is on the tunnel
 floor"; the next dig from below felled it, and it stopped whoever walked or jumped in the tunnel)."""
 
+import pytest
 from helpers import run
 
 from nexel_worlds.views import Views
@@ -94,3 +95,18 @@ def test_a_screen_is_told_the_height_with_the_tile_and_with_the_land_it_asks_for
         s.set_cell(x, y, z, True)                                # the tunnel filled again: nothing more to say than the tile
     last = [e for e in a.events if e["type"] == "tile" and (e["dx"], e["dy"]) == (1, 0)][-1]
     assert "at" not in last and "stood" not in Screen(s).region(a.x - 2, a.y - 2, 5, 5), str(last)
+
+
+@pytest.mark.parametrize("block, tool, args", [("chest", "take", {"item": "wood"}), ("sign", "read_sign", {}), ("mailbox", "open_mail", {}), ("campfire", "ignite", {})])
+def test_what_stands_over_a_tunnel_is_not_used_from_under_it(world, block, tool, args):
+    """#482: a chest up on the land was opened from the tunnel dug under it (the tunnel's floor is the ground nearest
+    you there, and reach was measured to it). From the land beside it, it still is."""
+    s, a = world
+    x, y = tunnel_under(s, a, block=block)
+    for z in (-1, 0):
+        s.world.set_cell(a.x, a.y, z, True)                      # (land over your own head: a tunnel)
+    r = run(s, a, tool, {"dir": "E", **args})
+    assert r.get("error") == "out_of_range", str(r)
+    a.x, a.y, a.z = x + 1, y, None                               # up on the land, east of it
+    r = run(s, a, tool, {"dir": "W", **args})
+    assert r.get("error") != "out_of_range", str(r)
