@@ -65,7 +65,7 @@ BLOCKS = [
     Block("thicket", "H", flammable=True, hardness=5, drops={"fiber": 2}, tool="axe", wall=True),
     Block("mushroom", "Q", solid=False, hardness=2, drops={"mushroom": 1}),
     Block("fence", "#", flammable=True, hardness=8, drops={"fence": 1}, tool="axe", wall=True),
-    Block("stone_wall", "%", hardness=30, drops={"stone_wall": 1}, tool="pickaxe", wall=True),
+    Block("stone_wall", "%", hardness=30, drops={"stone_block": 2}, tool="pickaxe", wall=True),   # retired: none is made, a saved one is two blocks of stone (sim/persistence.py walls_to_blocks, #457)
     Block("door", "+", solid=False, flammable=True, hardness=8, drops={"door": 1}, tool="axe", wall=True),
     Block("campfire", "^", hardness=4, drops={"stone": 1}),
     Block("workbench", "&", flammable=True, hardness=8, drops={"workbench": 1}, tool="axe", wall=True),
@@ -87,7 +87,7 @@ BLOCKS = [
     Block("clock", "K", flammable=True, hardness=4, drops={"clock": 1}, tool="axe", wall=True),
     Block("rug", "r", solid=False, flammable=True, hardness=3, drops={"rug": 1}),
     Block("gate", "g", solid=False, flammable=True, hardness=8, drops={"gate": 1}, tool="axe", wall=True),
-    Block("wood_wall", "W", flammable=True, hardness=10, drops={"wood_wall": 1}, tool="axe", wall=True),
+    Block("wood_wall", "W", flammable=True, hardness=10, drops={"plank": 2}, tool="axe", wall=True),   # retired, as the stone wall: two blocks of planks
     Block("boat", "V", solid=False, flammable=True, hardness=6, drops={"boat": 1}, tool="axe"),  # moored on water
     Block("mailbox", "X", flammable=True, hardness=6, drops={"mailbox": 1}, tool="axe"),
     # structures bigger than one tile: the block sits on the bottom-left tile, the rest of the footprint is "part"
@@ -162,7 +162,6 @@ def structure_at(block_at, x: int, y: int):
 # items that place as a block (item name -> block name)
 PLACEABLE = {
     "fence": "fence",
-    "stone_wall": "stone_wall",
     "door": "door",
     "campfire": "campfire",
     "workbench": "workbench",
@@ -172,7 +171,7 @@ PLACEABLE = {
     "chest": "chest",
     "flower": "flower",
     "well": "well", "coop": "coop", "picnic_blanket": "picnic_blanket", "basket": "basket", "trough": "trough", "hay": "hay_bale",
-    "wood_wall": "wood_wall", "boat": "boat", "mailbox": "mailbox", "bed": "bed", "chair": "chair", "table": "table", "plant": "plant", "clock": "clock", "rug": "rug", "gate": "gate", "ladder": "ladder", "torch": "torch",
+    "boat": "boat", "mailbox": "mailbox", "bed": "bed", "chair": "chair", "table": "table", "plant": "plant", "clock": "clock", "rug": "rug", "gate": "gate", "ladder": "ladder", "torch": "torch",
 }
 # Items laid into the ground: item -> {ground it can go on: resulting ground}. One item, one obvious result
 # per surface; raw materials (wood, stone, fiber, ore) are never placeable themselves.

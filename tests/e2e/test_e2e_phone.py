@@ -71,7 +71,7 @@ def test_build_mode_by_thumbs(browser, server):
     """A wall in hand: a button comes over A; in the mode the stick moves the cursor, A plans, and the button leaves."""
     ctx, g = touch_game(browser, server, 390, 844)
     try:
-        g.give(wood_wall=4); g.js("selectItem('wood_wall')")
+        g.give(stone_block=4); g.js("selectItem('stone_block')")     # (a wall is blocks: #457)
         g.wait("getComputedStyle($('tBuild')).display !== 'none'", 4000)
         g.page.touchscreen.tap(*g.js(MID, "#tBuild")); g.wait("Build.on", 3000)
         at, me = g.js("[Build.S.at.x, Build.S.at.y]"), g.pos()
@@ -82,11 +82,11 @@ def test_build_mode_by_thumbs(browser, server):
         g.touch("touchEnd")
         assert g.pos() == me                                                          # (the cursor went, not you)
         g.wait("$('tBuild').textContent === 'Done' && getComputedStyle($('tUp')).display !== 'none'", 3000)
-        c = g.js("[Build.S.at.x, Build.S.at.y]")
+        c = g.js("[Build.S.at.x, Build.S.at.y]"); lv = g.js(f"topAt({c[0]}, {c[1]})")
         a = g.js(MID, "#tA"); g.touch("touchStart", *a); g.sleep(80); g.touch("touchEnd")
         # (A planned it, and the plan was built: a wall where the cursor is. The plan itself is there a moment: a busy
         # runner had built it before a frame of the test's wait, "Break wooden wall" under the cursor, 3 walls of 4 left)
-        g.wait(f"combAt({c[0]}, {c[1]}) === CHAR.wood_wall", 10000)
+        g.wait(f"topAt({c[0]}, {c[1]}) === {lv + 1}", 10000)
         g.page.touchscreen.tap(*g.js(MID, "#tBuild")); g.wait("!Build.on", 3000)
         assert not g.errors, g.errors
     finally:

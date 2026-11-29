@@ -41,7 +41,7 @@ def test_a_second_floor_is_stood_on_and_built_on_by_steps_of_blocks(world):
     x, y = a.x, a.y
     hut(s, x + 2, y - 2, 5, 5)                                   # rooms x+3..x+5, y-1..y+1; the door at (x+4, y+2)
     a.add("plank", 40)
-    a.add("wood_wall", 3)
+    a.add("fence", 3)
     a.x, a.y = x + 4, y                                          # in the middle of the room
     for j in range(y - 2, y + 3):
         for i in range(x + 2, x + 7):
@@ -59,13 +59,13 @@ def test_a_second_floor_is_stood_on_and_built_on_by_steps_of_blocks(world):
     for d, z in (("W", 1), ("N", 2), ("N", 3), ("E", 3)):                         # up the steps (a jump each: blocks, not stairs) and onto the floor
         assert run(s, a, "jump" if z > s.height(a) else "step", {"dir": d})["ok"] and s.height(a) == z, (d, z)
     assert (a.x, a.y) == (x + 4, y - 1)
-    assert run(s, a, "place", {"dir": "E", "item": "wood_wall"})["ok"]            # a wall on the floor you stand on
-    assert s.floors.get(x + 5, y - 1, 3) == ["plank", "wood_wall"] and s.world.block(x + 5, y - 1) == "none"
+    assert run(s, a, "place", {"dir": "E", "item": "fence"})["ok"]            # a fence on the floor you stand on (a wall, when there were walls: #457)
+    assert s.floors.get(x + 5, y - 1, 3) == ["plank", "fence"] and s.world.block(x + 5, y - 1) == "none"
     assert run(s, a, "step", {"dir": "E"})["error"] == "blocked"
-    assert run(s, a, "place", {"dir": "E", "item": "wood_wall"})["error"] == "occupied"
+    assert run(s, a, "place", {"dir": "E", "item": "fence"})["error"] == "occupied"
     assert run(s, a, "place", {"dir": "S", "item": "chest"})["error"] in ("bad_target", "missing_item")
-    r = run(s, a, "dig", {"dir": "E", "with": "axe"})                               # taken back: the wall first
-    assert r["ok"] and s.floors.get(x + 5, y - 1, 3) == ["plank", "none"] and a.count("wood_wall") == 3
+    r = run(s, a, "dig", {"dir": "E", "with": "axe"})                               # taken back: the fence first
+    assert r["ok"] and s.floors.get(x + 5, y - 1, 3) == ["plank", "none"] and a.count("fence") == 3
     assert run(s, a, "step", {"dir": "E"})["ok"] and s.height(a) == 3
     a.z = 0                                                                         # someone in the room under you, by the door
     a.x, a.y = x + 4, y + 1
@@ -184,14 +184,14 @@ def two_storeys(s, a, x0, y0, W=5, H=5):
     by the west wall, two steps, walls upstairs, a bed, a roof over it all."""
     from nexel_worlds.devtools import dev_op
     dev_op(s, a, "dev_stamp", {"x": x0, "y": y0, "rows": ["".join("+" if (i, j) == (W // 2, H - 1) else "W" if i in (0, W - 1) or j in (0, H - 1) else "n" for i in range(W)) for j in range(H)]})
-    for k, n in {"plank": 60, "roof": 40, "wood_wall": 30, "bed": 1}.items():
+    for k, n in {"plank": 100, "roof": 40, "bed": 1}.items():
         a.add(k, n)
     room = [(x0 + i, y0 + j, 0) for j in range(1, H - 1) for i in range(1, W - 1)]
     well = [(x0 + 1, y0 + 1), (x0 + 1, y0 + 2)]
     up = [(x0 + i, y0 + j, 3) for j in range(1, H - 1) for i in range(2, W - 1)] + [(x0 + 1, y0 + 3, 3), (x0 + 1, y0 + 1, 2)]
     for part, stand in (([(x0 + i, y0 + j, 3, "plank") for j in range(H) for i in range(W) if (x0 + i, y0 + j) not in well], room),
                         ([(x0 + 1, y0 + 2, 1, "plank"), (x0 + 1, y0 + 1, 1, "plank"), (x0 + 1, y0 + 1, 2, "plank")], room),
-                        ([(x0 + i, y0 + j, 3, "wood_wall") for j in range(H) for i in range(W) if i in (0, W - 1) or j in (0, H - 1)], up),
+                        *(([(x0 + i, y0 + j, z, "plank") for j in range(H) for i in range(W) if i in (0, W - 1) or j in (0, H - 1)], up) for z in (4, 5)),   # (the walls upstairs: blocks two high, #457)
                         ([(x0 + 3, y0 + 1, 3, "bed")], up),
                         ([(x0 + i, y0 + j, 6, "roof") for j in range(H - 1, -1, -1) for i in range(W)], up)):
         for x, y, z, item in part:
@@ -216,7 +216,8 @@ def test_a_bed_upstairs_wakes_you_upstairs_and_off_a_floors_edge_you_come_down_u
     assert a.spawn == [x0 + 3, y0 + 1, 3]                                         # slept in: you wake upstairs
     dev_op(s, a, "dev_teleport", {"x": x0 + 3, "y": y0 + 3, "z": 3})              # upstairs again; a gap is cut in the south wall, and off you walk
     a.add("axe", 1)
-    assert run(s, a, "dig", {"x": x0 + 3, "y": y0 + 4, "z": 3, "with": "axe"})["ok"]
+    for z in (6, 5, 4):                                                           # (the wall is two blocks and the roof's block on them, taken from the top: #457; it was one wall standing on the floor)
+        assert run(s, a, "dig", {"x": x0 + 3, "y": y0 + 4, "z": z, "with": "axe"})["ok"], z
     for _ in range(4):
         if a.y >= y0 + 5 and s.height(a) == 0:
             break
@@ -228,14 +229,14 @@ def test_earth_or_stone_goes_on_a_floor_whatever_stands_on_the_land_under_it(wor
     """A block of earth on a floor laid over a wall rests on the floor: the wall far under it is not in its way (a sod
     roof on its deck of planks; nexel-agent's builder, nexel-worlds#308)."""
     s, a = world
-    a.add("stone_wall", 1)
+    a.add("door", 1)                                                                 # (what holds a floor up from under: a door; it was a wall, when there were walls: #457)
     a.add("plank", 1)
     a.add("dirt", 1)
     a.add("stone_block", 1)
     x, y = a.x + 1, a.y
-    assert run(s, a, "place", {"x": x, "y": y, "item": "stone_wall"})["ok"]
+    assert run(s, a, "place", {"x": x, "y": y, "item": "door"})["ok"]
     lv = s.world.level(x, y)
     assert run(s, a, "place", {"x": x, "y": y, "item": "plank", "z": lv + 3})["ok"]
     assert run(s, a, "place", {"x": x, "y": y, "item": "dirt", "z": lv + 4})["ok"] and s.world.solid(x, y, lv + 4)
     assert run(s, a, "place", {"x": x, "y": y, "item": "stone_block", "z": lv + 5})["ok"]
-    assert s.world.block(x, y) == "stone_wall"                                        # (the wall stands under it all)
+    assert s.world.block(x, y) == "door"                                              # (the door stands under it all)
