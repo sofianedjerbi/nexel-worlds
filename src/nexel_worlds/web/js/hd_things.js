@@ -13,7 +13,7 @@ const HdThings = (() => {
   const S = HdSheet(), {sheet, room, pix, painted} = S, UP = RELIEF_STEP, LEAN = 0, PITCH = 4, plans = new Set(), FH = 16 + UP;   // (FH: a built block's picture: its 16 rows of top, a level of face under them) (KF: a front's px on the screen a px of its height, hd.js cam.pitch; LEAN: px a top's row leans, a px off the middle: none, it read as broken; PITCH: px a roof rises a tile; plans: walls only planned, "x,y,z")
   let ghosting = false;
   const KF = () => Math.cos((HdLook.cam.base || HdLook.cam.pitch) * Math.PI / 180);   // (a front's px on the screen a px of its height: the eye's pitch, 36 degrees, up to 52 on a screen held upright: at 36 always, a wall's 12 rows of planks would squeeze into 9 px on a phone)
-  const cast = (out, x, y, zl, r, h0, h1, built) => { if (!ghosting && (built || zl === floorAt(x, y))) HdSun.box(out, x, y, built ? floorAt(x, y) : zl, r, h0, h1, built); };   // (what is built throws the shadow of the box it is, a px wider so that a run's are one)
+  const cast = (out, x, y, zl, r, h0, h1, built) => { if (!ghosting && (built || zl === thingZ(x, y))) HdSun.box(out, x, y, built ? floorAt(x, y) : zl, r, h0, h1, built); };   // (what is built throws the shadow of the box it is, a px wider so that a run's are one)
   const {CARD, card, foot, shade, shadow, decal} = HdCards(S, LEAN), {hid, south} = HdRoom();
   const {wall, doorsAt, doorOpen} = HdWalls(S, {UP, KF, cast, plans, ghosting: () => ghosting}), {fence, sideGate} = HdFences(S, {UP, cast, doorOpen});
   const {pitch, block} = HdBlocks(S, {UP, PITCH, FH, cast, hid}), {thicket} = HdThickets(S, {UP, cast});
@@ -33,7 +33,7 @@ const HdThings = (() => {
   const at = (x, y) => { const id = sheet.id, out = pieces(x, y); return sheet.id === id ? out : pieces(x, y); };
   function pieces(x, y) {
     const out = [], c = combAt(x, y), cells = Floors.cells(x, y);
-    if (c && is(c, x, y)) stand(out, c, x, y, floorAt(x, y)); else if (c && shaded(c)) shade(out, c, x, y, floorAt(x, y) * UP, floorAt(x, y));      // (on the tile's lowest ground: in a cave, on its floor)
+    if (c && is(c, x, y)) stand(out, c, x, y, thingZ(x, y)); else if (c && shaded(c)) shade(out, c, x, y, thingZ(x, y) * UP, thingZ(x, y));      // (on the tile's lowest ground: in a cave, on its floor)
     if (cells) for (const [z, [kind, ch]] of cells) { if (hid(x, y, z)) continue; block(out, kind, x, y, z); if (ch && is(ch)) stand(out, ch, x, y, z); else if (ch && shaded(ch)) shade(out, ch, x, y, z * UP, z); }
     if (!ghosting) HdSun.land(out, x, y);      // (the land's own shadow on this tile: a cliff's, a terrace's)
     return out.length ? out : null;

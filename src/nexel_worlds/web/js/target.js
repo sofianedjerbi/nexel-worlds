@@ -47,7 +47,7 @@ const Target = (() => {
     }
     if (!(way && way.key === "alt") && alt && alt.it.cell !== undefined) add("alt", "break", alt.p.x, alt.p.y, alt.it.cell);   // X: the block you face, its box (keyboard.js digAhead)
     else if (!(way && way.key === "alt") && alt && !alt.it.ent && !alt.it.self) {      // X: the thing it takes apart (a rock, a tree, a chest, a wall), the block it stands in; a path: its own block
-      const z = alt.it.z !== undefined ? alt.it.z : alt.it.at !== undefined ? alt.it.at : floorAt(alt.p.x, alt.p.y);
+      const z = alt.it.z !== undefined ? alt.it.z : alt.it.at !== undefined ? alt.it.at : thingZ(alt.p.x, alt.p.y);
       add("alt", "break", alt.p.x, alt.p.y, alt.it.ground ? z : z + 1, alt.it.ground ? {} : {thing: true});
     }
     return out;

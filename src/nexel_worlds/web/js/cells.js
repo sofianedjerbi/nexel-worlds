@@ -70,6 +70,8 @@ const standAt = (x, y) => topAt(x, y);   // ...and what's on the tile (the HD lo
 // ...as the world has it, however it is drawn (what you can build on, take, climb): its lowest ground, where what is
 // on a tile lies (under a roof: in the hollow, seen through or not)
 const groundAt = floorAt;
+// ...but for a block with a tunnel dug under it: it stays up where it stood (standing.py; tiles.js putStood)
+const thingZ = (x, y) => { const b = blockOf(x, y), s = b && b.stood ? b.stood.get((y - b.by * B) * B + (x - b.bx * B)) : undefined; return s === undefined ? floorAt(x, y) : s; };
 // the block somebody put on the tile's top (landblocks.py): "s" stone, "d" earth; "": none, the land is what its height says
 // the highest cell of the tile's column that is stone, the world generator's (views.py stones, tiles.js putMat): earth over it, stone from it down
 // (RULES.high: stone at every height). chunks.py, world.py made_of: the one rule, what a dig gives and what is painted. The first screen's island says
@@ -94,5 +96,5 @@ function rimAt(x, y) {                      // as World.rim: lower ground around
 const standOn = (t, swims = true) => !!t && (wet(t[1]) ? swims && (t[0] === "V" || !SOLID.has(t[0])) : WALKABLE_GROUND.has(t[1]) && !SOLID.has(t[0]));
 function stand(x, y, z, swims) {
   const c = z === undefined || !FLOORS ? null : Floors.get(x, y, z);
-  return c ? !SOLID.has(c[1]) : (z !== undefined && z !== floorAt(x, y)) || standOn(tile(x, y), swims);
+  return c ? !SOLID.has(c[1]) : (z !== undefined && z !== thingZ(x, y)) || standOn(tile(x, y), swims);
 }
