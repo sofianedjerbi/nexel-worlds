@@ -40,12 +40,12 @@ const HdThings = (() => {
   }
   // What is only planned, or would be put where you aim (build.js, intent.js): the same boxes, see-through (`ghost`: the engine draws one px in two of it).
   // item: what is put; z: the built block it is or stands on (none: on the ground); steps: a flight of stairs [[x, y, ground, top]...]. -> [[x, y, box]...], or null: no piece (a billboard, a ladder)
-  const pieced = (item, steps, z) => !!steps || ((item === "roof" || item === "plank") && z !== undefined) || is(PLACEABLE_BLOCK[item] || "-");
+  const pieced = (item, steps, z) => !!steps || ((item === "roof" || item === "plank" || item === "glass") && z !== undefined) || is(PLACEABLE_BLOCK[item] || "-");
   function ghost(item, x, y, z, steps) {
     if (!pieced(item, steps, z)) return null;
     const out = [], run = (tx, ty, fn) => { const l = []; ghosting = true; try { fn(l); } finally { ghosting = false; } for (const b of l) out.push([tx, ty, Object.assign(b, {ghost: true})]); };
     if (steps) for (const [tx, ty, g, t] of steps) for (let zz = g + 1; zz <= t; zz++) run(tx, ty, (l) => block(l, "stairs", tx, ty, zz));
-    else if (item === "roof" || item === "plank") run(x, y, (l) => block(l, item, x, y, z));
+    else if (item === "roof" || item === "plank" || item === "glass") run(x, y, (l) => block(l, item, x, y, z));
     else run(x, y, (l) => stand(l, PLACEABLE_BLOCK[item], x, y, z === undefined ? floorAt(x, y) : z));
     return out;
   }
