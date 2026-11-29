@@ -28,6 +28,8 @@ function entityAt(p) {                        // (who stands there, near your ow
 const TALL = "TFU";
 // A block somebody put is the cell: a built one, or land whose top is a block of a pack (as the server's put_at, sim/building.py)
 const putAt = (x, y, z) => solidAt(x, y, z) && (!!Floors.get(x, y, z) || "sd".includes(matAt(x, y)[0] || "-"));
+// How far over the height L of the tile a roof goes: a storey; on a wall (two put blocks or more, one on the other, #462) right on its top (sim/building.py wall_top: the same)
+const roofRise = (x, y, L) => (putAt(x, y, L) && putAt(x, y, L - 1) ? 1 : RULES.block_top.roof);
 // Where a torch hangs on the wall at w: the open tile beside it nearest you (s), and the side of that tile the wall is on.
 // (wall: a wall stands at w; else blocks put there, #457: they hold a torch where one of them stands beside the open tile)
 function torchSpot(w, s, wall) {
