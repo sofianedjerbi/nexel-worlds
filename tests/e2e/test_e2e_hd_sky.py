@@ -174,3 +174,54 @@ def test_sprinting_down_a_stepped_hill_the_eye_does_not_nod(game, way):
     assert not jolts, (open_sky, jolts[:4])
     assert max(abs(r[0] - open_sky) for r in rec) < 2, (open_sky, max(rec), [r for r in rec if abs(r[0] - open_sky) >= 2][:6])
     assert not game.errors, game.errors
+
+
+# the land's events of the page's own socket lost, as the server loses them for a page that is behind (views.py: its
+# queue full, the land's events dropped, then "resync"); the ticks that come meanwhile counted
+MUTE = """() => { const h = spec.onmessage; window.__mute = {h, ticks: 0, lost: 0};
+  spec.onmessage = (m) => { const d = JSON.parse(m.data); if (d.type === "event") { __mute.lost++; return; } if (d.type === "tick") __mute.ticks++; h(m); }; return 1; }"""
+# what the page holds of a tile: the HD look's column and water (Voxels.host: waterbed.js keeps them), the land's own, its block
+HELD = """([x, y]) => { const H0 = Voxels.host, c = H0.column(x, y), b = blocks.get(bkey(Math.floor(x / B), Math.floor(y / B)));
+  return JSON.stringify({top: c && c.length ? c[c.length - 1] : null, water: !!H0.water(x, y), land: colAt(x, y), char: combAt(x, y), block: b ? {drawn: b.drawn, age: Math.round(performance.now() - b.at)} : null, lost: window.__mute ? [__mute.lost, __mute.ticks] : null}); }"""
+
+
+def test_far_land_changed_while_its_events_were_lost_is_the_new_land_after_a_resync(game):
+    """#530: a pond far north of you, then a meadow laid over it while the page's land events are lost (a page behind:
+    the server drops them and says "resync"). The page asks for its blocks again; the far block, held and never drawn by
+    the classic picture, is put in whole (tiles.js onRegion). The HD look's column of the pond's tile is the meadow's
+    then, as the land's own is, and so is the sky's line, read from it (hd_eye.js lowAhead)."""
+    import json
+    x, y = game.pos()
+    z0 = game.js(f"topAt({x}, {y})")
+    # (a tile in the middle of the nearest block the page holds that the classic picture never drew: far land)
+    far = game.js("""() => { const p = myPos(); let best = null; for (const b of blocks.values()) { if (b.drawn) continue;
+      const X = b.bx * B + B / 2, Y = b.by * B + B / 2, d = Math.abs(X - p.x) + Math.abs(Y - p.y); if (!best || d < best[2]) best = [X, Y, d]; }
+      return best || "none of " + blocks.size + " blocks"; }""")
+    assert isinstance(far, list), f"the page holds no far block: {far}"
+    X, Y = far[:2]
+    held = lambda: game.js(HELD, [X, Y])
+    game.rpc("dev_stamp", x=X - 3, y=Y - 3, rows=["~" * 7] * 7)
+    try:
+        game.until(f"Voxels.host.water({X}, {Y}) && !!Voxels.host.column({X}, {Y}) && Voxels.host.column({X}, {Y}).slice(-1)[0] < {z0}")   # (its bed, under the land: kept by the HD look)
+    except AssertionError as e:
+        raise AssertionError(f"{e}; the page holds {held()}")
+    pond = json.loads(held())
+    assert pond["block"] and not pond["block"]["drawn"], f"the pond's block is not a far one: {pond}"
+    game.js(MUTE)
+    game.rpc("dev_stamp", x=X - 3, y=Y - 3, rows=["." * 7] * 7)
+    game.rpc("dev_col", tiles=[[X + i, Y + j] for j in range(-3, 4) for i in range(-3, 4)], col=[z0])
+    t0 = game.js("__mute.ticks")
+    try:                                                         # (two of the world's ticks on: the meadow's events are sent, and lost)
+        game.until(f"__mute.ticks >= {t0 + 2} && __mute.lost > 0")
+    except AssertionError as e:
+        raise AssertionError(f"{e}; the page holds {held()}")
+    lost = json.loads(held())
+    assert lost["water"] and lost["top"] < z0, f"the meadow's events reached the page: {lost}, the pond {pond}"
+    game.js("(() => { spec.onmessage = __mute.h; spec.onmessage({data: JSON.stringify({type: 'resync'})}); return 1; })()")
+    try:
+        game.until(f"colAt({X}, {Y}) && combAt({X}, {Y}) === '.' && !Voxels.host.water({X}, {Y})")      # (its block asked again, and come)
+        game.rest()
+    except AssertionError as e:
+        raise AssertionError(f"{e}; the page holds {held()}")
+    now = json.loads(held())
+    assert now["top"] == z0 and not now["water"], f"the HD look holds the pond's column under the meadow ({z0}): {now}, the pond {pond}"
