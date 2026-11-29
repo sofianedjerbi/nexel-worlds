@@ -160,6 +160,53 @@ def test_chest_store_and_take(game):
     assert game.inv("stone") == 5, chest_state(game)
 
 
+def works_state(game):
+    """All a furnace's window read, as words (a red says it whole)."""
+    return game.js("""JSON.stringify({open: isOpen('chest'), tile: worksTile, works, at: worksAt, busy: worksBusy, block: worksTile && combAt(worksTile.x, worksTile.y),
+      inv: meObs.self.inventory, says: $('chestsays').textContent, title: $('chesttitle').textContent, toast: $('toastt').textContent, chestin: $('chestin').style.display})""")
+
+
+def test_a_furnaces_window_smelts_over_time_and_says_what_a_click_does(game):
+    """#506: a furnace's window: ore in, coal under it, the ingot out a few seconds of the world later, and the line
+    under the cells says what a click does. Every step waits for the window's own state (the server's word of the
+    furnace, at each change), never for time: the smelting is the world's, whatever a frame lasts."""
+    game.stamp(1, 0, ["8"])
+    game.face(1, 0)
+    game.press("0", 200)
+    game.give(copper_ore=2, coal=1, egg=1)
+    game.until("!busy && meObs.self.inventory.copper_ore === 2 && meObs.self.inventory.egg === 1")
+    assert "Smelt" in game.actions(), game.actions()
+    game.press("e", 200)
+    game.until("isOpen('chest') && !!works && works.kind === 'furnace'")
+    said = works_state(game)
+    assert '"title":"Furnace"' in said and '"chestin":"none"' in said, said
+    at = "worksAt = {{zone: 'pack', i: chestPack().indexOf('{}')}}, chestDraw()"
+    game.js(at.format("egg"))
+    assert "A furnace does not take it." in works_state(game), works_state(game)
+    game.js(at.format("copper_ore"))
+    assert "Copper ore, 2. " in works_state(game) and "put them in to smelt." in works_state(game), works_state(game)
+    game.press("x", 200)                                 # half of the ore: one of two
+    game.until("!worksBusy && works.in.copper_ore === 1 && meObs.self.inventory.copper_ore === 1")
+    game.js(at.format("coal"))
+    assert "put it under to burn. A piece smelts 4." in works_state(game), works_state(game)
+    game.press("e", 200)                                 # the coal: lit at once, the ore being there
+    game.until("!worksBusy && !(meObs.self.inventory.coal > 0)")
+    game.until("works.out.copper_ingot === 1 && works.left === null", 3000)      # (the world's seconds: its word when it is made)
+    said = works_state(game)
+    assert '"burn":3' in said and '"in":{}' in said and '"block":"8"' in said, said     # one of the coal's four used; cold again
+    game.js("worksAt = {zone: 'pack', i: 0}, chestDraw()")
+    for key, i in (("ArrowUp", 1), ("ArrowUp", 0), ("ArrowRight", 2)):     # off your first row: what burns, what goes in, what is made
+        game.press(key, 200)
+        game.until(f"worksAt.zone === 'works' && worksAt.i === {i}")
+    assert "Copper ingot. " in works_state(game) and "take it out." in works_state(game), works_state(game)
+    game.press("e", 200)
+    game.until("!worksBusy && meObs.self.inventory.copper_ingot === 1 && !works.out.copper_ingot")
+    game.press("Escape", 200)
+    game.until("!isOpen('chest')")
+    said = works_state(game)
+    assert '"tile":null' in said and '"chestin":""' in said, said      # (the chest's window is a chest's again)
+
+
 def test_a_chests_window_moves_stacks_both_ways_and_says_what_changed(game):
     """#503: the chest's things over yours; a click (E) moves the stack across, a right-click (X) half of it, "take
     all" and "put alike" do as they say, the line under the cells says what a click does, and closing says what

@@ -25,7 +25,7 @@ const HdSun = (() => {
     let best = null, bd = SunLand.SHADE.fire;
     const see = (fx, fy) => { const d = Math.hypot(x - fx, y - fy); if (d < bd && d > .2) { bd = d; best = [fx, fy]; } };
     for (const f of fireAt) see(f.x + .5, f.y + .5);
-    for (let j = -6; j <= 6; j++) for (let i = -6; i <= 6; i++) { const c = combAt(Math.floor(x) + i, Math.floor(y) + j); if (c === "^" || c === "x") see(Math.floor(x) + i + .5, Math.floor(y) + j + .5); }
+    for (let j = -6; j <= 6; j++) for (let i = -6; i <= 6; i++) { const c = combAt(Math.floor(x) + i, Math.floor(y) + j); if (c === "^" || c === "x" || c === "9") see(Math.floor(x) + i + .5, Math.floor(y) + j + .5); }
     if (!best) return null; const k = Math.min(1.5, .5 + bd * .2) / bd;
     return [Math.round((x - best[0]) * k * 4) / 4, Math.round((y - best[1]) * k * 4) / 4];
   }

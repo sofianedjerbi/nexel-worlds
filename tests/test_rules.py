@@ -140,6 +140,7 @@ def _client_tables():
     names = ({v["name"] for v in t["tiles"].values()} | set(t["place"]) | set(t["food"]) | set(t["tools"]) | set(t["weapons"])
              | set(t["wear"]) | set(t["crops"]) | set(t["sown"]) | set(t["feed"]) | set(t["recipes"]) | {i for r in t["recipes"].values() for i in r["inputs"]})
     names |= {d[0] for c in CREATURES.values() for d in c.get("drops", ())}         # (what a creature leaves)
+    names |= {n for table in t["works"].values() for k, w in table.items() for n in (k, w["out"])} | set(t["fuel"])   # (what is smelted, cooked, burnt)
     kinds = set(CREATURES)
     found = {}
     for file, src in SOURCES.items():

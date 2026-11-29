@@ -97,7 +97,7 @@ const ERROR_TEXT = {
   blocked: () => "Something is in the way", cliff_edge: () => "Not on the edge of a hill: build further in", not_food: () => "You can't eat that",
   no_bed: () => "That's not a bed", bed_taken: (r) => `${r.name} is in this bed`, no_mailbox: () => "That's not a mailbox", no_chest: () => "That's not a chest", no_sign: () => "No sign to read there",
   not_placeable: () => "That can't be placed", unknown_recipe: () => "No such thing to make", no_target: () => "Nothing there", nothing_here: () => "Nothing to pick up here",
-  already: () => "Already watered", missed: () => "It moved away", failed: () => "Something changed there first", bad_item: () => "A trough takes hay or food",
+  already: () => "Already watered", missed: () => "It moved away", failed: () => "Something changed there first", bad_item: (d) => d.kind ? `A ${d.kind} does not take that` : "A trough takes hay or food", place_taken: (d) => `Take the ${label(d.item)} out first`,
   need_fire: () => "Needs a torch in hand, or a campfire near", name_needed: () => "Pick a name", bad_name: () => "A name is 1 to 24 letters, digits, - or _",
   bad_token: () => "That name is someone else's", login_needed: () => "Log in with your email first", bad_ticket: () => "Log in again",
   accounts_down: () => "The accounts don't answer: try again soon",

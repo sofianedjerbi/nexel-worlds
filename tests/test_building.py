@@ -2,6 +2,8 @@
 
 from helpers import run
 
+from nexel_worlds.sim import sec
+
 
 def test_dig_tree_and_ground(world):
     sim, a = world
@@ -45,8 +47,8 @@ def test_craft_and_place(world):
 
 def test_station_required(world):
     sim, a = world
-    a.add("meat", 1)
-    assert run(sim, a, "craft", {"recipe": "cooked_meat"})["error"] == "need_station"
+    a.add("stone", 8)
+    assert run(sim, a, "craft", {"recipe": "furnace"})["error"] == "need_station"
 
 def test_fill_breach_and_flood(world):
     sim, a = world
@@ -211,9 +213,12 @@ def test_what_is_stored_in_a_chest_is_taken_back_out(world):
 
 def test_meat_is_cooked_at_a_campfire(world):
     """The world's half of tests/e2e/test_e2e_world.py::test_cooking_at_a_campfire: a campfire set down beside you,
-    and the meat is cooked there."""
+    and the meat is cooked there (over its fire, with wood to burn: sim/working.py, #506)."""
     sim, a = world
-    a.add("campfire", 1); a.add("meat", 1)
+    a.add("campfire", 1); a.add("meat", 1); a.add("wood", 1)
     assert run(sim, a, "place", {"dir": "E", "item": "campfire"})["ok"]
-    r = run(sim, a, "craft", {"recipe": "cooked_meat"})
+    assert run(sim, a, "store", {"dir": "E", "item": "meat"})["ok"] and run(sim, a, "store", {"dir": "E", "item": "wood"})["ok"]
+    for _ in range(sec(4)):
+        sim.step()
+    r = run(sim, a, "take", {"dir": "E"})
     assert r["ok"] and a.count("cooked_meat") == 1
