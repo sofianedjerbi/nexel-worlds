@@ -35,11 +35,11 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests" / "e2e")]
 from perf_serve import LINES  # noqa: E402
 from phone_sim_js import BENCH, PLOT, RECORD, START, STOP, profiles, top, woke  # noqa: E402
 
-# The reference phones, in BENCH ms (median round). Set from this Mac (Apple M5, idle: BENCH 21.9 ms, 3 runs)
+# The reference phones, in BENCH ms (median round). Set from this Mac (Apple M5 unslowed: BENCH 12 ms, PHONE.md)
 # times the ratio of Geekbench 6 single-core scores (JS on one big core follows it): M5 ~4200; mid: a 2021 mid
 # Android, Galaxy A52 (Snapdragon 720G) ~560: x7.5; low: a 2021 budget one, Moto G Power (Snapdragon 662) ~330: x12.7.
 # A real phone's number (`--device android --bench`) replaces these.
-REF = {"mid": 164.0, "low": 278.0}
+REF = {"mid": 90.0, "low": 152.4}                            # (12 ms x7.5, x12.7)
 OUT = Path("/tmp/nexel-mockups")
 SCENES = ["stand", "walk", "sprint", "stair", "swim", "title"]
 
