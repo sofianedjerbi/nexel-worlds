@@ -171,14 +171,14 @@ async function act(tool, args, quiet) {
     const p = ents.get("agent" + myId);
     if (Object.keys(gained).length) sfx("collect");
     if (Object.keys(gained).length && p) floats.push({x: p.tx, y: p.ty, text: "+" + fmt(gained), color: "#fff1a8", t: performance.now() / 1000});
-    if (tool === "place") markGoal({workbench: "placedBench", seed: "planted", campfire: "placedFire", mailbox: "placedMail"}[args.item] || "placed");
+    if (tool === "place") markGoal(RULES.sown[args.item] ? "planted" : {workbench: "placedBench", campfire: "placedFire", mailbox: "placedMail"}[args.item] || "placed");
     if (tool === "water") markGoal("watered");
     if (tool === "dig_down") sfx("crumble");
     if (tool === "milk") markGoal("milked");
     if (r.result.text !== undefined) toast(`The sign reads\n**“${r.result.text}”**`);
     if (r.result.named) toast(`Its name is **${r.result.named}**.`);
     if (r.result.took) { if (!Object.keys(r.result.took).length) toast("It's empty."); }   // took it all (the +items float shows)
-    else if (r.result.chest) toast(`Chest: ${fmt(r.result.chest) || "empty"}`);
+    else if (r.result.chest && !quiet) toast(`Chest: ${fmt(r.result.chest) || "empty"}`);
     if (r.result.rows_near_to_far) toast(`You look into the distance: ${r.result.agents.length ? "someone is out there." : "nobody."}`);
   }
   if (tool !== "step" || (r.ok && r.result.changed && r.result.changed.inventory)) refresh();

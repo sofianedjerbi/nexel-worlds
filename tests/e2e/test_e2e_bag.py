@@ -13,7 +13,7 @@ def test_the_inventory_is_a_window_of_cells_where_everything_keeps_its_place(gam
     their keys). A label hangs on the cell the cursor is on: the thing's name, how many, and its funny line, nothing
     about what it is for; under the cells, one line of keys. A thing stays in its cell; an empty cell stays empty; a
     new thing takes the first empty cell."""
-    kinds = ["wood", "stone", "fiber", "seed", "flower", "rope", "torch", "plank", "path", "dirt", "egg", "bread"]
+    kinds = ["wood", "stone", "fiber", "pumpkin_seed", "flower", "rope", "torch", "plank", "path", "dirt", "egg", "bread"]   # (things whose name on the label is their own: a "seed" is called "Wheat seed", #507)
     game.give(**{k: 2 for k in kinds})
     game.press("i", 400)
     box = game.js(BOX)

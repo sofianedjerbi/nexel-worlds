@@ -62,20 +62,40 @@ def test_crop_species_watering_and_harvest(world):
     sim, a = world
     from nexel_worlds.sim import sec
     from nexel_worlds.tiles import crop_species
-    a.add("seed", 1)
+    a.add("pumpkin_seed", 1)
     a.add("watering_can", 1)
     a.add("hoe", 1)
     run(sim, a, "dig", {"dir": "N", "with": "hoe"})
-    run(sim, a, "place", {"dir": "N", "item": "seed"})
-    assert sim.world.block(a.x, a.y - 1) == "sprout"
+    run(sim, a, "place", {"dir": "N", "item": "pumpkin_seed"})
+    assert sim.world.block(a.x, a.y - 1) == "sprout" and sim.world.crop(a.x, a.y - 1) == "pumpkin"     # (what is planted is what grows: #507)
     assert run(sim, a, "water", {"dir": "N", "with": "watering_can"})["ok"] and sim.world.ground(a.x, a.y - 1) == "wet_tilled"
     for _ in range(sec(75) + sec(3)):            # watered: half of 150 s
         sim.step()
     assert sim.world.block(a.x, a.y - 1) == "crop" and sim.world.ground(a.x, a.y - 1) == "tilled"
     for _ in range(sec(150) + sec(3)):
         sim.step()
+    assert sim.world.block(a.x, a.y - 1) == "ripe_crop" and sim.world.crop(a.x, a.y - 1) == "pumpkin", sim.world.meta.get((a.x, a.y - 1))
     r = run(sim, a, "dig", {"dir": "N"})
-    assert r["changed"]["inventory"][crop_species(a.x, a.y - 1)] == 3
+    assert r["changed"]["inventory"] == {"pumpkin": 3, "pumpkin_seed": 2}, str(r["changed"]["inventory"])
+    sim.set_tile(a.x, a.y - 1, block="ripe_crop")              # a crop from before seeds had a kind: its tile's, as it was
+    kind = crop_species(a.x, a.y - 1)
+    assert run(sim, a, "dig", {"dir": "N"})["changed"]["inventory"][kind] == 3
+
+
+def test_tilling_grass_turns_up_a_seed_one_time_in_four(world):
+    """A field can be started anywhere: the hoe in grass finds a seed at times (tiles.py TILL_SEED), never in dirt."""
+    sim, a = world
+    from nexel_worlds import tiles as T
+    a.add("hoe", 1)
+    for roll, got in ((T.TILL_SEED - .01, 1), (T.TILL_SEED, 0)):
+        sim.set_tile(a.x, a.y - 1, ground="grass", block="none")
+        sim.rng.random = lambda roll=roll: roll
+        before = sum(a.count(s) for s in T.SEEDS)
+        assert run(sim, a, "dig", {"dir": "N", "with": "hoe"})["ok"] and sim.world.ground(a.x, a.y - 1) == "tilled"
+        assert sum(a.count(s) for s in T.SEEDS) - before == got, f"roll {roll}: {a.inventory}"
+    sim.set_tile(a.x, a.y - 1, ground="dirt", block="none")
+    sim.rng.random = lambda: 0
+    assert run(sim, a, "dig", {"dir": "N", "with": "hoe"})["ok"] and sum(a.count(s) for s in T.SEEDS) == 1, str(a.inventory)
 
 def test_ash_grows_back_into_grass(world):
     sim, a = world

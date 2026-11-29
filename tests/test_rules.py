@@ -52,7 +52,7 @@ def test_the_table_is_the_servers_own_constants():
     assert by_name["cave_wall"]["tool"] == "pickaxe" and all(by_name[n]["burns"] for n in ("clock", "ladder", "flower"))    # (three that had drifted)
     assert t["fills"]["stone_block"] == t["fills"]["dirt"] and t["fills"]["plank"]["~"] == ":"                               # (and the fourth)
     assert by_name["flower"]["quick"] and by_name["berry_bush"]["quick"] and "quick" not in by_name["tree"]
-    assert "seed" not in t["place"] and t["sown"] == {"seed": "ou"} and t["place"]["roof"] == "roof"
+    assert "seed" not in t["place"] and t["sown"] == {s: "ou" for s in T.SEEDS} and t["place"]["roof"] == "roof"
 
 
 def test_everything_the_client_reads_is_in_the_table_and_everything_in_it_is_read():
@@ -138,7 +138,7 @@ def _client_tables():
     t = rules_table()
     chars = set(t["tiles"])
     names = ({v["name"] for v in t["tiles"].values()} | set(t["place"]) | set(t["food"]) | set(t["tools"]) | set(t["weapons"])
-             | set(t["wear"]) | set(t["crops"]) | set(t["feed"]) | set(t["recipes"]) | {i for r in t["recipes"].values() for i in r["inputs"]})
+             | set(t["wear"]) | set(t["crops"]) | set(t["sown"]) | set(t["feed"]) | set(t["recipes"]) | {i for r in t["recipes"].values() for i in r["inputs"]})
     names |= {d[0] for c in CREATURES.values() for d in c.get("drops", ())}         # (what a creature leaves)
     kinds = set(CREATURES)
     found = {}

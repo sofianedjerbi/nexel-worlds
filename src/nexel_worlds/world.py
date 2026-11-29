@@ -11,7 +11,7 @@ from .chunks import Chunk
 from .standing import Standing
 from .stone import Stone
 from .gen import CHUNK, HIGH, LOW, col_cave, col_floor, col_surfaces, col_top, gen_chunk, gen_chunk_steps, gen_level, gen_tile
-from .tiles import BLOCKS, GROUNDS, B, G
+from .tiles import BLOCKS, GROUNDS, B, G, crop_species
 
 THREADS = sys.platform != "emscripten"   # the in-browser demo has no threads: it generates land inline
 GEN_TICKS = 3                            # land generated in the background arrives this many ticks after it's asked for
@@ -280,6 +280,10 @@ class World(Stone, Standing):
                 self.dirty_meta.add((x, y))
         c.dirty = True
         self.water and self.water.tile_changed(x, y)
+
+    def crop(self, x, y) -> str:
+        """The crop growing on a tile: the one its seed was (tiles.py SEEDS), else its tile's."""
+        return (self.meta.get((x, y)) or {}).get("crop") or crop_species(x, y)
 
     def set_meta(self, x, y, data: dict | None):
         if data:
