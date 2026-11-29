@@ -49,8 +49,10 @@ async function chestPutAlike() { for (const name of chestPack().filter((n) => ch
 // Someone else's hand in the open chest (the world's event: state.js)
 function chestSeen(e) {
   if (!chestTile || e.x !== chestTile.x || e.y !== chestTile.y || e.name === me) return;
-  for (const [k, n] of Object.entries(e.stored || {})) chestItems[k] = (chestItems[k] || 0) + n;
-  for (const [k, n] of Object.entries(e.took || {})) { chestItems[k] = (chestItems[k] || 0) - n; if (chestItems[k] <= 0) delete chestItems[k]; }
+  const m = new Map(Object.entries(chestItems));      // (a Map: the names are the server's words, never written as an object's keys)
+  for (const [k, n] of Object.entries(e.stored || {})) m.set(k, (m.get(k) || 0) + n);
+  for (const [k, n] of Object.entries(e.took || {})) m.set(k, (m.get(k) || 0) - n);
+  chestItems = Object.fromEntries([...m].filter(([, n]) => n > 0));
   chestDraw();
 }
 function chestCell(zone, name, i) {
