@@ -286,3 +286,27 @@ def test_a_block_beside_a_roof_shows_its_side(browser, server):
         assert not green(face) and face[0] > face[2] + 20, said               # wood (the planks' face), not the meadow behind the block
     finally:
         g.page.close()
+
+
+GREENS = """([a, b]) => { const p = HdLook.screenOf(...a), q = HdLook.screenOf(...b), k = cv.width / innerWidth, x0 = Math.round(p[0] * k), y0 = Math.round(p[1] * k), w = Math.round((q[0] - p[0]) * k), h = Math.round((q[1] - p[1]) * k);
+  const d = HdLook.read(x0, y0, w, h).data, rows = []; for (let j = 0; j < h; j++) { let n = 0, first = -1; for (let i = 0; i < w; i++) { const o = (j * w + i) * 4; if (d[o + 1] > d[o] + 12 && d[o + 1] > d[o + 2] + 20) { n++; if (first < 0) first = i; } } if (n) rows.push([j, n, first]); }
+  return {w, h, px: k * 0 + (q[0] - p[0]) * k / ((b[0] - a[0]) * 16), rows}; }"""
+
+
+def test_a_roof_inside_a_closed_house_shows_nothing_behind_it(browser, server):
+    g = hd(browser, server)
+    try:
+        x, y = g.pos()
+        x0, y0 = x - 1, y - 5
+        g.stamp(-1, -5, ["WWWW", "WnnW", "W+WW"])
+        g.rpc("dev_give", items={"roof": 12})
+        room = [[x0 + 1, y0 + 1, 0], [x0 + 2, y0 + 1, 0]]
+        assert g.js(PUT, [[[x0 + i, y0 + j, 3, "roof"] for j in (2, 1, 0) for i in range(4)], room]) == []
+        g.rpc("dev_teleport", x=x0 + 1, y=y0 + 1, z=0); g.arrive()
+        made = g.js(MADE, 900)
+        g.rest()
+        got = g.js(GREENS, [[x0, y0 - .5, 3], [x0 + 4, y0 + 1.5, 3]])
+        boxes = g.js("([x, y]) => [0, 1, 2, 3].map((i) => (HdThings.at(x + i, y) || []).map((b) => [b.z, b.h, !!b.top, !!b.front, !!b.west, !!b.east, b.y, b.d, JSON.stringify(b.tilt || 0)].join('/')).join(' '))", [x0, y0])
+        assert not got["rows"], str((made, got, boxes))
+    finally:
+        g.page.close()
