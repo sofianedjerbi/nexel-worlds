@@ -67,7 +67,7 @@ COOP_R = 6           # chickens this close to a coop lay there, twice as often
 
 PICNIC = 1.5         # food is worth more eaten on a picnic blanket
 
-FARM = ("chicken", "cow", "sheep", "chick", "calf")
+FARM = ("chicken", "cow", "chick", "calf")
 
 CROWD_R = 6                # this many farm animals (CROWD_N) this close: hens stop laying,
 
@@ -79,8 +79,6 @@ FLEE_STRIDE = 0.3
 TROUGH_R = 5               # animals this close to a filled trough feed themselves...
 
 TROUGH_EVERY = 30          # ...about this often (seconds)
-SHEAR_EVERY = 300          # a shorn sheep's fleece is back after this long (seconds)
-SHEAR_WOOL = 2             # the wool of one fleece
 
 NAME_MAX = 16              # a creature's name (/name), in characters
 

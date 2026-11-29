@@ -124,7 +124,7 @@
 "tests/e2e/test_e2e_sound.py": 179,
 "tests/e2e/test_e2e_stacked.py": 10,
 "tests/e2e/test_e2e_subpx.py": 156,
-"tests/e2e/test_e2e_swim.py": 39,
+"tests/e2e/test_e2e_swim.py": 40,
 "tests/e2e/test_e2e_tall.py": 24,
 "tests/e2e/test_e2e_tap_slow.py": 67,
 "tests/e2e/test_e2e_target.py": 231,
