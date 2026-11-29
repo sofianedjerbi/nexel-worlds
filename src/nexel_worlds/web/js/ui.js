@@ -124,6 +124,7 @@ new ResizeObserver(() => document.documentElement.style.setProperty("--hudh", $(
   const ro = new ResizeObserver(clear); ro.observe($("actions")); ro.observe($("hud")); addEventListener("resize", clear); }
 let slots = JSON.parse(localStorage.getItem("nexel-slots") || "[]");
 function slotOrder(inv) {               // items keep their slot; new items take the first free one, the empty hand's last
+  slots = slots.map((n, i, all) => { const now = RULES.renamed[n]; return !now ? n : all.includes(now) ? null : now; });   // (a slot saved as a wall of before holds the blocks it became, #460: the hand that held walls holds blocks, not whatever lands in the emptied slot)
   slots = slots.map((n) => (n && inv[n] ? n : null));         // (a flower picked with empty hands stays out of them: E picks the next one, not plants it)
   while (slots.length < BAR) slots.push(null);
   const free = () => { const i = slots.findIndex((n, j) => !n && j !== handSlot); return i >= 0 ? i : slots.indexOf(null); };

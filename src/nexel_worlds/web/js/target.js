@@ -25,7 +25,7 @@ const Target = (() => {
     if (Build.on) {
       const p = Build.S.at, it = Build.hint(p), hit = Build.taking(p), L = Build.level();
       if (hit && !hit.plan) add("alt", "break", p.x, p.y, hit.dig || hit.up ? hit.z : hit.z + 1, hit.shut ? {far: true} : hit.dig || hit.up ? {} : {h: 1, thing: true});   // (a thing that stands: a block high, hd_things.js. far: out of reach yet, no air beside it nor a dig planned beside it (build.js `open`, the rule the work goes by): its box dotted)
-      const q = it.at || p, far = it.far ? {far: true, ok: true} : {ok: it.ok !== false};      // (q: the cell beside the face the mouse is on, build.js; far: nothing holds it yet: dotted, no ghost in it)
+      const q = it.at || p, far = it.far || (it.none && !solidAt(p.x, p.y, L)) ? {far: true, ok: true} : {ok: it.ok !== false};      // (q: the cell beside the face the mouse is on, build.js; far: nothing holds it yet: dotted, no ghost in it. none: nothing to place in hand and the cursor in the air: dotted too, nothing can go there, #460)
       if (it.ghost && it.z !== undefined && !it.steps && it.ghost !== "ladder") add("use", solidAt(q.x, q.y, it.z) ? "use" : "place", q.x, q.y, it.z, {item: LAND_BLOCKS.has(it.ghost) && !it.far ? it.ghost : null, drawn: LAND_BLOCKS.has(it.ghost), ...far});
       else add("use", solidAt(p.x, p.y, L) ? "use" : "place", p.x, p.y, L, {flat: !!it.ghost && solidAt(p.x, p.y, L), ...far});
       return out;
