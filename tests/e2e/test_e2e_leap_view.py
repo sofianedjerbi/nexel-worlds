@@ -150,9 +150,18 @@ def test_sprint_jumping_down_off_a_high_step_you_go_on_south_never_put_back(game
     #  keys are up a frame or two after the third tile, and the arc lands where it does at any frame (leap.js: steps of
     #  1/60 s): the run ends some 10 + 3 + 2 tiles south of the edge, on the run-out laid for it)
     land = game.js("ents.get('agent' + myId).y")
-    game.wait(f"ents.get('agent' + myId).y >= {land + 3}", 4000)
+    # (both waits: on where you are, a frame at a time, capped in frames (waits.until); they were capped at 4000 ms of the wall's clock, and a
+    #  red says what it read: your place, the tile you go to, the walk, the leap, #470)
+    READ = "(() => { const p = ents.get('agent' + myId); return JSON.stringify({at: [p.x, p.y], to: [p.tx, p.ty], e: p.e && [p.e.x, p.e.y], me: myAt, walking, leap: Leap.on(), frames: __fc.length}); })()"
+
+    def until(expr, what):
+        try:
+            game.until(expr)
+        except AssertionError as e:
+            raise AssertionError(f"{what}: landed at y {land}, read {game.js(READ)}") from e
+    until(f"ents.get('agent' + myId).y >= {land + 3}", "three tiles on south of the landing")
     game.page.keyboard.up("s"); game.page.keyboard.up("Shift")
-    game.wait("(() => { const p = ents.get('agent' + myId); return walking === null && !Leap.on() && p.x === p.tx && p.y === p.ty && !!p.e && p.e.x === p.tx && p.e.y === p.ty; })()", 4000)
+    until("(() => { const p = ents.get('agent' + myId); return walking === null && !Leap.on() && p.x === p.tx && p.y === p.ty && !!p.e && p.e.x === p.tx && p.e.y === p.ty; })()", "at rest on your tile")
     r = game.js("(() => { __fcOn = false; return __fc; })()")
     game.js("__slow = false")
     print("frames", r, "told", game.js("__told"), "world", game.server())         # (shown when it fails)
