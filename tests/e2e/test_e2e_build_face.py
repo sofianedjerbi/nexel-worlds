@@ -98,9 +98,9 @@ def test_the_pointer_on_a_wall_s_top_is_on_the_wall_and_its_box_is_drawn(browser
     g.rest()
     g.press("z")
     g.wait("Build.on", 3000)
-    r = g.js(POINT, [x + .5, y - 3 + .3, 1])                             # on the wall's top, near its back (the ray went on to the ground behind it)
-    assert [r["x"], r["y"]] == [x, y - 3], r
-    assert [x, y - 3, 1, "break", True, False] in r["drew"], r["drew"]
+    r = g.js(POINT, [x + .5, y - 3 + .3, 2])                             # on the wall's top (two blocks up, #457), near its back (the ray went on to the ground behind it)
+    assert [r["x"], r["y"]] == [x, y - 3], f"{r} (you at {[x, y]})"
+    assert [x, y - 3, 2, "break", True, False] in r["drew"], f"{r} (you at {[x, y]})"
     assert "Nothing holds" not in g.actions() and not g.errors
 
 
