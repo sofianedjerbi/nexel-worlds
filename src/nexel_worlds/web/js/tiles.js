@@ -25,7 +25,7 @@ function tile(x, y) {
 const combAt = (x, y) => { const b = blockOf(x, y); return b ? b.comb[(y - b.by * B) * B + (x - b.bx * B)] : null; };   // (no pair made: asked thousands of times a frame)
 const gndAt = (x, y) => { const b = blockOf(x, y); return b ? b.gnd[(y - b.by * B) * B + (x - b.bx * B)] : null; };
 const dirtyTiles = [];                 // tiles to redraw (x, y), processed within a per-frame budget
-function touch(x, y) { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) dirtyTiles.push(x + dx, y + dy); }
+function touch(x, y) { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) dirtyTiles.push(x + dx, y + dy); HdLook.touch(x, y); }   // (the classic picture draws the tile and the eight round it again; the HD look is told the tile alone: it puts the chunks within six tiles of it out of date itself, and told the eight too, with the two each side a changed height adds, a tile on a chunk's border made 12 chunks again, not 9, #472)
 // picked plants: full -> bare (fruit flies to the picker, RULES.picked); bare -> full when it grows back
 // What a tile is made of, as the world says it (views.py mats and stones, a tile event's `mat`, landblocks.py): "s", "d": the block put on its top (matAt);
 // "": none; then "~" and its highest stone cell, the generator's (stoneAt: for good, whatever is dug: chunks.py)

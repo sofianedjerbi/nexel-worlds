@@ -124,10 +124,15 @@ def test_a_frame_costs_a_phone_little_one_small_picture_nothing_the_screens_size
         # work: there, the same frame asked for twice, README.md rule 2: the second is not drawn)
         twice = "(() => { const raf = window.requestAnimationFrame, T = performance.now(); window.requestAnimationFrame = () => 0; try { frame(T); frame(T); } finally { window.requestAnimationFrame = raf; } return !HdLook.drew; })()"
         assert c["same"] >= 3 or any(g.js(twice) for _ in range(3)), c     # (three times: what the look looks for four times a second may fall between the two)
-        b0 = g.js("HdLook.builds"); g.stamp(1, 0, ["%"]); g.wait(f"HdLook.builds > {b0} && !HdLook.busy")
-        assert 1 <= g.js("HdLook.made") <= 9, g.js("HdLook.made")       # a tile changed: its chunk and the ones round it, not the land (some 40 chunks)
+        READ = "JSON.stringify({builds: HdLook.builds, made: HdLook.made, busy: HdLook.busy, box: HdLook.box, far: HdLook.far, me: [myAt.x, myAt.y], hour: Light.now().dark, things: HdThings.key()})"   # (what a red of the chunks' counts says: the lands made since, the tiles of the land round the eye before and after, #472)
+        was = g.js(READ); b0 = g.js("HdLook.builds"); g.stamp(1, 0, ["%"]); g.wait(f"HdLook.builds > {b0} && !HdLook.busy")
+        assert 1 <= g.js("HdLook.made") <= 9, f"before the tile: {was}, after: {g.js(READ)}"       # a tile changed: its chunk and the ones round it, not the land (some 40 chunks)
+        # and on a chunk's border as anywhere (chunks of 8 tiles: the tile whose x is a multiple of 8): the look is told the changed tile
+        # alone, not the tiles the classic picture draws again round it, which reached a fourth column of chunks from there (12, #472)
+        bx = 8 - g.pos()[0] % 8; was = g.js(READ); b0 = g.js("HdLook.builds"); g.stamp(bx, 0, ["%"]); g.wait(f"HdLook.builds > {b0} && !HdLook.busy")
+        assert 1 <= g.js("HdLook.made") <= 9, f"a tile {bx} east, on a chunk's border: before it: {was}, after: {g.js(READ)}"
         x, y = g.pos(); b0 = g.js("HdLook.builds"); g.page.keyboard.down("a"); g.wait(f"myAt.x <= {x - 1}"); g.page.keyboard.up("a"); g.wait(f"HdLook.builds > {b0} && !HdLook.busy")
-        assert g.js("HdLook.made") <= 16 and g.js("HdLook.catSeen()") > .8, g.js("HdLook.made")   # a tile walked: only the chunks coming into view (a column or a row of them at the most, and where a tile just changed)
+        assert g.js("HdLook.made") <= 16 and g.js("HdLook.catSeen()") > .8, f"from {(x, y)}, seen {g.js('HdLook.catSeen()')}: {g.js(READ)}"   # a tile walked: only the chunks coming into view (a column or a row of them at the most, and where a tile just changed)
         # and by night no more draws than that: the hour's wash is in the shaders, on each px as it is drawn, and the light's picture
         # (a lamp on you) is the one draw the night adds (they were two, 11 draws a frame, #399)
         for phase in (.75, 0):                               # (nightfall, and the night's end: the hours the wash and the lamps are both on)
