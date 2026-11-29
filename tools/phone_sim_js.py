@@ -6,6 +6,8 @@ objects in a Map as tiles and bodies are, a sort, strings as the debug screen wr
 rounds, is a machine's score. The same text runs on this Mac and on a phone (`--device android --bench`).
 """
 
+import json
+
 BENCH = """() => { const round = () => { const t0 = performance.now();
     const n = 120000, v = new Float32Array(n * 3), ix = new Uint32Array(n);
     for (let k = 0; k < 6; k++) for (let i = 0; i < n; i++) { const x = (i * 7 + k) % 251, y = (i * 13) % 97; v[i * 3] = x * .5 + Math.sin(y * .01); v[i * 3 + 1] = y; v[i * 3 + 2] = (x ^ y) & 15; ix[i] = (i * 2654435761) >>> 8; }
@@ -22,7 +24,7 @@ BENCH = """() => { const round = () => { const t0 = performance.now();
 RECORD = """(() => { const S = window.__sim = {on: false, f: [], hd: [], gpu: [], long: [], last: 0, wrapped: false};
   try { new PerformanceObserver((l) => { if (S.on) for (const e of l.getEntries()) S.long.push([e.startTime, e.duration]); }).observe({entryTypes: ["longtask"]}); } catch (e) {}
   const wrap = () => { if (S.wrapped || typeof HdView === "undefined" || typeof GpuTime === "undefined") return; S.wrapped = true; const p0 = HdView.perf;
-    HdView.perf = (now, js, drew, calls, slice, wrote) => { if (S.on) { S.hd.push([now, js, calls, HdLook.faces || 0, slice, HdLook.ms || 0]); GpuTime.frame(now); } return p0(now, js, drew, calls, slice, wrote); }; };
+    HdView.perf = (now, js, drew, calls, slice, wrote) => { if (S.on) { S.hd.push([now, js, calls, HdLook.faces || 0, slice, HdLook.ms || 0, HdLook.back || 0]); GpuTime.frame(now); } return p0(now, js, drew, calls, slice, wrote); }; };
   const f = (t) => { wrap(); if (S.on) { const m = performance.memory; S.f.push([t, S.last ? t - S.last : 0, m ? m.usedJSHeapSize / 1048576 : 0]); } S.last = t; requestAnimationFrame(f); };
   requestAnimationFrame(f); })()"""
 START = "(() => { const S = __sim; S.f = []; S.hd = []; S.long = []; S.last = 0; if (typeof GpuTime !== 'undefined') GpuTime.take(); S.on = true; return S.wrapped; })()"
@@ -97,3 +99,10 @@ def woke(r):
         out["title"], out["land_s"] = part(wn[3], w), round((wn[2] - w) / 1000, 2)
         out["long200"] = [[round((t - wn[3]) / 1000, 2), round(d)] for t, d in r["long"] if d > 200]   # (s from the island shown: under 0 is the load)
     return out
+
+
+def profiles(out, runs):
+    """--profile: each scenario's whole profile beside OUT.json, OUT_<scenario>.cpuprofile (DevTools: Performance > Load profile)"""
+    for k, (r, _) in runs.items():
+        if r.get("profile"):
+            (out.parent / f"{out.name}_{k}.cpuprofile").write_text(json.dumps(r["profile"]))

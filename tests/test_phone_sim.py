@@ -32,9 +32,10 @@ def test_top_names_a_canvas_call_by_its_caller_and_leaves_idle_out():
 
 def test_a_scenarios_row():
     import phone_sim
-    r = {"f": [[0, 16.7, 50], [16.7, 40, 52], [56, 16.6, 60]], "hd": [[0, 5, 8, 2000, 1, 3]] * 3, "gpu": [], "long": [[1, 60]], "went": None}
+    r = {"f": [[0, 16.7, 50], [16.7, 40, 52], [56, 16.6, 60]], "hd": [[0, 5, 8, 2000, 1, 3, 2], [0, 5, 8, 2000, 1, 3, 6], [0, 5, 8, 2000, 1, 3, 4]], "gpu": [], "long": [[1, 60]], "went": None}
     s = phone_sim.stats(r)
     assert s["over16"] == 1 and s["over33"] == 1 and s["gpu"] == "n/a" and s["long"] == [1, 60, 60] and s["heap_mb"] == [50, 60]
+    assert s["back"] == 6, s                                   # (the most tiles the land made trailed you, HdLook.back)
     assert "n/a" in phone_sim.table({"stand": s})
 
 
