@@ -17,13 +17,13 @@ def test_a_block_rests_on_a_wall_or_holds_to_the_block_beside_it(world):
     s, a = world
     a.add("roof", 9)
     s.wall_of_blocks(a.x + 1, a.y, 0, "plank")
-    r = run(s, a, "place", {"x": a.x, "y": a.y - 2, "item": "roof"})              # in the air: nothing under it, nothing beside it
+    r = run(s, a, "place", {"x": a.x, "y": a.y - 2, "item": "roof", "z": 3})      # in the air: nothing under it, nothing beside it
     assert r["error"] == "bad_target" and "rests on the block or the wall under it" in r["detail"]
-    assert run(s, a, "place", {"x": a.x + 1, "y": a.y, "item": "roof"})["ok"]     # on the wall: a storey up, on its top block
+    assert run(s, a, "place", {"x": a.x + 1, "y": a.y, "item": "roof"})["ok"]     # on the wall: one up, on its top block, as any block (#525)
     assert s.floors.get(a.x + 1, a.y, 3) == ["roof", "none"] and s.world.solid(a.x + 1, a.y, 3) and s.floors.get(a.x + 1, a.y, 2) == ["plank", "none"]
-    assert run(s, a, "place", {"dir": "N", "item": "roof"})["error"] == "bad_target"    # (north of you: no block beside it yet)
-    assert run(s, a, "place", {"x": a.x + 1, "y": a.y - 1, "item": "roof"})["ok"]  # beside that block
-    assert run(s, a, "place", {"dir": "N", "item": "roof"})["ok"]                 # ...and now there is one
+    assert run(s, a, "place", {"dir": "N", "item": "roof", "z": 3})["error"] == "bad_target"    # (north of you, at the wall's top: no block beside it yet)
+    assert run(s, a, "place", {"x": a.x + 1, "y": a.y - 1, "item": "roof", "z": 3})["ok"]  # beside that block
+    assert run(s, a, "place", {"dir": "N", "item": "roof", "z": 3})["ok"]         # ...and now there is one
     assert set(s.floors.at) == {(a.x + 1, a.y), (a.x + 1, a.y - 1), (a.x, a.y - 1)} and a.count("roof") == 6
     assert run(s, a, "place", {"x": a.x + 1, "y": a.y, "item": "roof", "z": 3})["error"] == "bad_target"   # a block is there
     assert run(s, a, "place", {"x": a.x, "y": a.y - 1, "item": "roof", "z": 2})["error"] == "bad_target"   # no room left to stand under it
@@ -85,7 +85,7 @@ def test_a_block_is_taken_back_top_first_and_kept_in_the_save(tmp_path):
     a.add("roof", 2)
     a.add("plank", 3)
     a.add("chair", 1)
-    assert run(s, a, "place", {"dir": "E", "item": "roof"})["ok"] and run(s, a, "place", {"x": a.x, "y": a.y, "item": "roof"})["ok"]
+    assert run(s, a, "place", {"dir": "E", "item": "roof"})["ok"] and run(s, a, "place", {"x": a.x, "y": a.y, "item": "roof", "z": 3})["ok"]      # (over you, beside the one on the wall: its height named, as any block's, #525)
     r = run(s, a, "unroof", {"x": a.x, "y": a.y})
     assert r["ok"] and r["changed"]["inventory"] == {"roof": 1} and a.count("roof") == 1
     assert run(s, a, "unroof", {"x": a.x, "y": a.y})["error"] == "bad_target"
@@ -175,7 +175,7 @@ def test_an_agent_sees_the_roof_it_laid(world):
     a.add("roof", 30)
     for dx in range(-1, 4):
         for dy in range(-1, 4):
-            assert run(sim, a, "place", {"item": "roof", "x": x + dx, "y": y + dy})["ok"]
+            assert run(sim, a, "place", {"item": "roof", "x": x + dx, "y": y + dy, "z": 3})["ok"]      # (at the walls' top: a block's height is named, a roof's too, #525)
     roofs = sim.observe(a)["roofs"]
     assert roofs[VIEW_R][VIEW_R] == "1" and roofs[VIEW_R - 4][VIEW_R] == "0"
 
