@@ -21,6 +21,14 @@ Two ways: a phone simulated on this Mac (`tools/phone_sim.py`), and the real pho
 - **The demo itself**: `--url http://127.0.0.1:PORT` plays a page served already (the demo's build:
   `python tools/build_pages.py DIR`, then `python -m http.server PORT` in DIR): its Python server in the page's worker,
   no dev tools, so `title,stand,walk,sprint` only, wherever the new player wakes.
+- **The wait's budget** (#10): `python tools/perf_load.py demo --budget --dist DIR --pyodide PY` plays a first visit
+  (nothing kept) and a returning one (every file kept) into the world, on 4G at CPU x7.5 (the mid phone), and exits 1
+  when one is over `BUDGET` (`perf_load.py`): a returning player in the world in 6 s, a first visit in 12 s, the first
+  screen's bar never still for a second. DIR is a build with Pyodide's files on the measured line
+  (`DEMO_PYODIDE=/pyodide/ python tools/build_pages.py DIR`), PY a folder holding them as the CDN sends them
+  (`pyodide.mjs`, `pyodide.asm.mjs`, `pyodide.asm.wasm`, `pyodide-lock.json`, `python_stdlib.zip`, each with its
+  brotli form beside it as `<file>.br`, asked for with `Accept-Encoding: br`). Without them a first visit reads 4 s
+  too short: Pyodide's 3.6 MB comes from the CDN at the Mac's speed. Run on the Mac, not on CI: a runner is not a phone.
 - **The rate drifts**: on 2026-11-21 this Mac's BENCH was 11 ms (21.9 when `REF` was set), so `low` slowed it x27, twice
   the Geekbench ratio (x12.7), and Chrome's throttle is worse than linear past x10 (a land of 6 chunks: 7 ms at x1,
   61 at x8, 407 at x27). For numbers comparable with older ones, a fixed `--cpu 13`.
