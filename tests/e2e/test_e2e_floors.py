@@ -91,6 +91,8 @@ def test_a_second_floor_is_built_and_climbed_by_keys_alone(game):
     assert not game.errors
 
 
+# the cursor on the block (x, y, z): its tile, and the level it rides moved to z (as E and Q move it)
+AIM = """([x, y, z]) => { const S = Build.S; S.at = {x, y}; S.plane = null; S.deep = null; const r = Build.level(); if (z > r) S.plane = z; else if (z < r) S.deep = z; return Build.level(); }"""
 PUT = """async ([list, stand]) => { const bad = [];
   for (const [x, y, z, item] of list) {
     const s = stand.find((q) => (q[0] - x) ** 2 + (q[1] - y) ** 2 + ((z - q[2]) * .5) ** 2 <= 6 && !(q[0] === x && q[1] === y));
@@ -208,3 +210,46 @@ def test_earth_raises_the_ground_and_planks_go_on_from_a_floor(game):
     game.press("e", 700)
     assert game.js(f"!!Floors.get({x + 4}, {y + 2}, 3)") and game.inv("plank") == 0
     assert step(game, "ArrowUp")[1:] == (y + 2, 3) and not game.errors                   # and you walk out on it (a tap: one tile, off the floor's end was two on a slow runner)
+
+
+def test_build_mode_cuts_nothing_in_the_open_and_opens_the_room_its_cursor_is_in(game):
+    """#465. Build mode hid all that is built over the cursor's level, everywhere: blocks and walls went as E and Q
+    moved it. The window is the cursor's as it is yours: in the open (nothing over its cell) all is drawn at every
+    level; in a room, upstairs, exactly what is seen through when you stand there yourself."""
+    game.clear_area(10)
+    x, y = game.pos()
+    x0, y0 = x + 2, y - 7
+    house(game, x0, y0)
+    cells = game.js("([x0, y0]) => { const out = []; for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) for (const z of (Floors.cells(x0 + i, y0 + j) || new Map()).keys()) out.push([x0 + i, y0 + j, z]); return out; }", [x0, y0])
+    hidden = lambda: sorted(game.js("(cs) => cs.filter(([x, y, z]) => Floors.alpha(x, y, z) < 1)", cells))
+    seen = lambda: game.js("JSON.stringify({on: Build.on, at: Build.S.at, level: Build.level(), plane: Build.S.plane, deep: Build.S.deep, eye: Floors.eye(), me: myPos(), hand: selected})")
+    room, upstairs = (x0 + 3, y0 + 2, 0), (x0 + 3, y0 + 2, 3)
+    yours = {}
+    for at in (room, upstairs):                                               # what you see through, standing there yourself
+        go(game, *at)
+        yours[at] = hidden()
+    assert yours[room] == sorted(c for c in cells if c[2] >= 3) and yours[upstairs] == sorted(c for c in cells if c[2] >= 4), f"yours: {yours}"      # (upstairs, beside its wall: from the wall's blocks up)
+    go(game, x, y, 0)                                                         # outside, and there you stay
+    assert hidden() == []
+    game.hold_item("plank")
+    game.press("b")
+    game.wait("Build.on", 3000)
+    for beside in ([x0 - 1, y0 + 2], [x0 + 2, y0 + 5]):                       # in the open, beside the house: west of it, south of it
+        game.js("(p) => { const S = Build.S; S.at = {x: p[0], y: p[1]}; S.plane = null; S.deep = null; }", beside)
+        levels = [game.js("Build.level()")]
+        assert hidden() == [], f"in the open at {beside}: hidden {hidden()}, {seen()}"
+        for key, way in (("e", "up"), ("q", "down")):
+            for _ in range(40):
+                if not game.js(f"Build.ways().{way}"):
+                    break
+                game.press(key)
+                levels.append(game.js("Build.level()"))
+                assert hidden() == [], f"in the open at {beside}, {key} to level {levels[-1]}: hidden {hidden()}, {seen()}"
+        assert max(levels) >= 6 and len(set(levels)) >= 4, f"E and Q went through {levels}: {seen()}"      # (over the roof's height and back)
+    for at in (room, upstairs):                                               # under the roof: the cursor's room, as yours
+        assert game.js(AIM, list(at)) == at[2], seen()
+        assert hidden() == yours[at], f"the cursor at {at}: hidden {hidden()}, yours there {yours[at]}, {seen()}"
+    assert game.js(AIM, [x0 - 1, y0 + 2, 0]) == 0 and hidden() == [], f"the cursor out again: hidden {hidden()}, {seen()}"
+    game.press("b")
+    game.wait("!Build.on", 3000)
+    assert hidden() == [] and not game.errors, seen()
