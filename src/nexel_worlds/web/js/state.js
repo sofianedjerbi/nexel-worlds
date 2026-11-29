@@ -292,7 +292,7 @@ function onEvent(e) {
     case "join": text = `**${e.name}** ${e.new ? "washed ashore" : "woke up"}`; break;
     case "leave": text = `**${e.name}** fell asleep`; break;
     case "named": text = `**${e.by}** named a ${e.kind} **${e.name}**`; break;
-
+    case "sleep": sleepSaid(e); return;                // (its line over the hearts: sleeping.js)
     default: return;
   }
   chatLine(text, e.type === "say" ? "" : e.type === "shout" ? "shout" : e.type === "death" ? "bad" : "sys",

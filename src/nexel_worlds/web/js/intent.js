@@ -174,7 +174,7 @@ function intent0(p, brk, t, c, g, flower, ent, s) {
     if (c === "m" && !brk) return {text: "Picnic blanket: food fills you more", info: true};
     if ((c === "?" || c === "!") && !brk) return {text: "Read", run: (d) => act("read_sign", {dir: d})};
     if (c === "X" && !brk) return {text: mailAt.has(p.x + "," + p.y) ? "Read mail" : "Mailbox", run: () => openMailPanel(actTarget)};
-    if (BED_FACE[c] && !brk) return {text: "Sleep", run: (d) => act("sleep", {dir: d})};
+    if (BED_FACE[c] && !brk) return {text: "Sleep", run: sleepIn};
     if ((c === "&" || c === "^") && !brk) return {text: c === "&" ? "Craft" : "Cook", run: () => openCraft()};
     const crop = cropSpecies(p.x, p.y);
     const text = c === "w" ? `Harvest ${crop}` : c === '"' ? `Uproot ${crop}` : c === ";" ? `Uproot ${crop} sprout` : HARVEST[c] || (TORCH_AT[c] ? "Take down torch" : label(CH[c]));
