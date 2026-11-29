@@ -52,6 +52,7 @@ class Agent:
     xp: int = 0                # experience (sim/progress.py)
     can: int = 12              # waterings left in the watering can; refill at a well or any water
     worn: dict = field(default_factory=dict)   # what you wear: slot -> item (sim/wear.py)
+    used: dict = field(default_factory=dict)   # item -> how much of the life of the one in use is gone (sim/durability.py)
     race: str = "cat"          # cat, bunny, bear, frog or duck (tiles.RACES): looks only
     sat: float = 5.0           # saturation: food in reserve, unseen (needs.py)
     tired: float = 0.0         # tiredness, 0 to 4 (needs.py)
@@ -78,7 +79,7 @@ class Agent:
 
     def to_json(self) -> dict:
         return {k: getattr(self, k) for k in
-                ("id", "name", "x", "y", "z", "persona", "hp", "hunger", "inventory", "deaths", "stats", "spawn", "sailing", "can", "xp", "worn", "race", "sat", "tired")}
+                ("id", "name", "x", "y", "z", "persona", "hp", "hunger", "inventory", "deaths", "stats", "spawn", "sailing", "can", "xp", "worn", "used", "race", "sat", "tired")}
 
     def count(self, item) -> int:
         return self.inventory.get(item, 0)

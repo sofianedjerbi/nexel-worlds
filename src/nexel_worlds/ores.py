@@ -6,8 +6,8 @@ from dataclasses import dataclass
 
 # TOOL TIERS: an axe or a pickaxe is of a kind (what Block.tool and needs_tool name) and a tier: wood, stone (the plain
 # `axe` and `pickaxe`), copper, iron, titanium (#393: one ladder, armour's too: wearables.py). The tier says how long a dig takes with it (TIER_TIME: times the stone tool's
-# time) and which ores it can break (ORES: the tier each needs). A pack holds counts, not things with a state: tools
-# do not wear out.
+# time) and which ores it can break (ORES: the tier each needs). A pack holds counts, not things with a state: what a tool
+# has worn is its holder's (sim/durability.py).
 TIERS = ("wood", "stone", "copper", "iron", "titanium")
 TIER_TIME = (1.6, 1.0, 0.8, 0.6, 0.4)
 TOOLS = {f"{t}_{k}" if t != "stone" else k: (k, i) for k in ("axe", "pickaxe") for i, t in enumerate(TIERS)}
