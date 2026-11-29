@@ -14,7 +14,7 @@ const HdThings = (() => {
   let ghosting = false;
   const KF = () => Math.cos((HdLook.cam.base || HdLook.cam.pitch) * Math.PI / 180);   // (a front's px on the screen a px of its height: the eye's pitch, 36 degrees, up to 52 on a screen held upright: at 36 always, a wall's 12 rows of planks would squeeze into 9 px on a phone)
   const cast = (out, x, y, zl, r, h0, h1, built) => { if (!ghosting && (built || zl === thingZ(x, y))) HdSun.box(out, x, y, built ? floorAt(x, y) : zl, r, h0, h1, built); };   // (what is built throws the shadow of the box it is, a px wider so that a run's are one)
-  const {CARD, card, foot, shade, shadow, decal} = HdCards(S, LEAN), {hid, south} = HdRoom();
+  const {CARD, card, foot, shade, shadow, decal} = HdCards(S, LEAN), {hid, south, key: roomKey} = HdRoom();
   const {wall, doorsAt, doorOpen} = HdWalls(S, {UP, KF, cast, plans, ghosting: () => ghosting}), {fence, sideGate} = HdFences(S, {UP, cast, doorOpen});
   const {pitch, block} = HdBlocks(S, {UP, PITCH, FH, cast, hid}), {thicket} = HdThickets(S, {UP, cast});
   const shaded = (c) => isObject(c) && !is(c) && !"f;\"wgVl".includes(c);      // (all that stands; not what is boxes, what is flat or thin, what floats)
@@ -51,6 +51,6 @@ const HdThings = (() => {
   }
   function loose(x, y) { const cells = Floors.cells(x, y), out = []; if (cells) for (const [z, [, ch]] of cells) if (ch && !is(ch) && !hid(x, y, z)) out.push([ch, z]); return out; }
   // what the pieces hang on beside the land: what is built, where you are under it, the build cursor's level, who stands by a door
-  function key(near = true) { const s = near && Floors.eye(); let d = ""; if (doorsAt.size > 300) doorsAt.clear(); for (const [x, y] of doorsAt.values()) if ("+g".includes(combAt(x, y) || "-") && doorOpen(x, y)) d += x + "," + y + ";"; return [Floors.ver, s ? [s.x, s.y, s.z] : "", Build.on ? Build.level() : "", sheet.id, d, HdSun.key(), HdLook.cam.pitch].join("|"); }
+  function key(near = true) { const s = near && Floors.eye() && roomKey(); let d = ""; if (doorsAt.size > 300) doorsAt.clear(); for (const [x, y] of doorsAt.values()) if ("+g".includes(combAt(x, y) || "-") && doorOpen(x, y)) d += x + "," + y + ";"; return [Floors.ver, s || "", Build.on ? Build.level() : "", sheet.id, d, HdSun.key(), HdLook.cam.pitch].join("|"); }
   return {at, is, loose, key, painted, ghost, pieced, card, shadow, foot, plans, CARD, sheet, room, pix, pitch};
 })();
