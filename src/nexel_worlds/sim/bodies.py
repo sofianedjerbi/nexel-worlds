@@ -62,7 +62,7 @@ class Bodies:
         cell = self.floors.get(x, y, z) if z is not None else None
         if cell is not None:
             return not BLOCKS[B[cell[1]]].solid
-        if z is not None and z != self.world.level(x, y):
+        if z is not None and z != self.world.stands(x, y):   # (a tree over the tunnel dug under it is not in the tunnel: standing.py)
             return True
         g, b = self.world.get(x, y)
         if GROUNDS[g].liquid:
@@ -147,7 +147,7 @@ class Bodies:
     def near_block(self, a, block: str) -> bool:
         """A workbench, a fire: one within reach (tiles.py REACH station; height counted, as for all that is reached)."""
         r = REACH["station"]
-        return any(self.world.block(x, y) == block and self.near(a, x, y, r, self.world.level(x, y))
+        return any(self.world.block(x, y) == block and self.near(a, x, y, r, self.world.stands(x, y))
                    for y in range(a.y - r, a.y + r + 1) for x in range(a.x - r, a.x + r + 1))
 
     def reach(self, a, x: int, y: int, z: int | None = None, kind: str = "use"):

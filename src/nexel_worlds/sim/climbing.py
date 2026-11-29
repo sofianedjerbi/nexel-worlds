@@ -111,7 +111,7 @@ class Climbing:
             if any(self.world.solid(x, y, c) for c in range(g + 1, t + 3)):
                 return "no room for the stairs there (leave the floor open over them)"
             cell = self.floors.get(x, y, g)
-            what = cell[1] if cell is not None else self.world.block(x, y) if g == self.world.level(x, y) else "none"
+            what = cell[1] if cell is not None else self.world.block(x, y) if g == self.world.stands(x, y) else "none"
             if what not in ("none", "flower") or (cell is None and not GROUNDS[self.world.get(x, y)[0]].walkable):
                 return f"the {what.replace('_', ' ')} is in the way" if what not in ("none", "flower") else "stairs need ground under them"
             if self.bodies_on(x, y):
@@ -133,7 +133,7 @@ class Climbing:
         if self.flight(a, x, y) != steps or a.count(STAIRS) < len(steps):
             raise ActionError("changed", "something changed there")
         for sx, sy, g, t in steps:
-            if self.floors.get(sx, sy, g) is None and self.world.block(sx, sy) == "flower" and g == self.world.level(sx, sy):
+            if self.floors.get(sx, sy, g) is None and self.world.block(sx, sy) == "flower" and g == self.world.stands(sx, sy):
                 a.add("flower")
                 self.world.set(sx, sy, block="none")
             for z in range(g + 1, t + 1):

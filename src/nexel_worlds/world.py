@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from .chunks import Chunk
+from .standing import Standing
 from .stone import Stone
 from .gen import CHUNK, HIGH, LOW, col_cave, col_floor, col_surfaces, col_top, gen_chunk, gen_chunk_steps, gen_level, gen_tile
 from .tiles import BLOCKS, GROUNDS, B, G
@@ -79,7 +80,7 @@ class Store:
         self.db.close()
 
 
-class World(Stone):
+class World(Stone, Standing):
     def __init__(self, store: Store, seed: int | None = None):
         self.store = store
         stored = store.get_meta("seed")
@@ -94,6 +95,7 @@ class World(Stone):
             (x, y): json.loads(j) for x, y, j in store.db.execute("SELECT x, y, json FROM tile_meta")
         }
         self.dirty_meta: set[tuple[int, int]] = set()
+        self.open_stood()                              # (where a block stands over a tunnel dug under it: standing.py)
         self._gen, self._pending, self.water = None, {}, None   # background world generation (prefetch); water: flow.py, told of each change
         self.fresh: list[tuple[int, int]] = []         # chunks generated (not loaded) since the simulation last looked
 
@@ -181,6 +183,7 @@ class World(Stone):
             else:
                 self.store.db.execute("DELETE FROM tile_meta WHERE x=? AND y=?", pos)
         self.dirty_meta.clear()
+        self.flush_stood()
         self.store.commit()
 
     def unload_far(self, anchors: list[tuple[int, int]], radius: int = 3, idle_ticks: int = 150):
@@ -239,15 +242,6 @@ class World(Stone):
         """Standing at height z here: is there anything solid over you (a cave)?"""
         return bool(self.col(x, y) >> (z - LOW + 1))
 
-    def set_cell(self, x: int, y: int, z: int, solid: bool):
-        """Fill or empty one cell (never the bottom one)."""
-        if LOW < z <= HIGH:
-            c = self.chunk(x >> 5, y >> 5)
-            i = (y & 31) * CHUNK + (x & 31)
-            c.cols[i] = c.cols[i] | 1 << (z - LOW) if solid else c.cols[i] & ~(1 << (z - LOW))
-            c.dirty = True
-            self.water and self.water.cell_changed(x, y, z, solid)
-
     def rim(self, x: int, y: int) -> bool:
         """On a hill's rim (a lower tile next to it, diagonals too), where its edge is drawn: nothing is built or
         grows there."""
@@ -280,6 +274,7 @@ class World(Stone):
         if block is not None:
             b_before = c.block[i]
             c.block[i] = B[block]
+            block == "none" and self.stand_at(x, y, None)
             if (x, y) in self.meta and c.block[i] != b_before:
                 del self.meta[(x, y)]
                 self.dirty_meta.add((x, y))
