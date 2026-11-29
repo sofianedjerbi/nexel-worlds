@@ -22,6 +22,7 @@ from .sim import constants as C
 from .sim.climbing import CLIMB, RISE
 from .sim.entities import CREATURES
 from .sim.leaping import LEAP_G, LEAP_TOP
+from .sim.persistence import WALLS
 from .sim.progress import LEVEL
 from .sim.storeys import RESTS_ON, STOREY, UPSTAIRS
 from .sim.wear import SLOTS
@@ -57,6 +58,7 @@ def rules_table() -> dict:
         "fills": {item: {char(g): char(to) for g, to in fill.items()} for item, fill in T.FILLERS.items()},
         "picked": {char(full): char(bare) for full, (bare, _) in T.PICKED.items()},     # (a plant picked: what is left of it, until it grows back)
         "land_blocks": list(LAND_BLOCKS),
+        "renamed": dict(WALLS),     # (an item of before and what it is now: a bar slot saved under the old name keeps its place, ui.js slotOrder, #460)
         "food": T.FOOD, "feed": T.FEED, "weapons": T.WEAPONS, "tools": {k: list(v) for k, v in T.TOOLS.items()}, "crops": T.CROPS,
         "wear": T.WEAR, "slots": list(SLOTS),
         "hp_max": C.HP_MAX, "food_max": C.FOOD_MAX, "sprint_food": C.SPRINT_FOOD, "can_size": C.CAN_SIZE,

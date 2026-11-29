@@ -9,7 +9,7 @@ const BuildSays = (S, K) => {
   function hint(p) { const h = says(p); return h.ok === false && Floors.UNHELD.has(h.why) ? {...h, text: "", far: true} : h; }
   function says(p) {
     const it = piece();
-    if (!it) return {text: selected ? "Pick a block to place" : "Pick a piece", key: "1-9", ok: selected ? undefined : false};      // (a pickaxe in hand: you came to break. It said "Not a building piece" in red, the cursor red)
+    if (!it) return {text: selected ? "Pick a block to place" : "Pick a piece", key: "1-9", ok: selected ? undefined : false, none: true};      // (a pickaxe in hand: you came to break. It said "Not a building piece" in red, the cursor red)
     if (FOOT[PLACEABLE_BLOCK[it]]) return {text: "Put by hand: leave with B", ok: false, ghost: it};
     const have = meObs.self.inventory[it], used = todo().filter((j) => j.item === it).length, t = tile(p.x, p.y);
     const L = level(p), on = onIt(p, L), c = FLOORS ? Floors.get(p.x, p.y, L) : null, what = Floors.thingAt(p.x, p.y, L);
