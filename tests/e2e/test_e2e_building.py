@@ -67,14 +67,16 @@ def test_farming_hoe_seed_water_harvest(game):
     game.hold_item("seed")
     game.press("e", 800)
     assert game.tile(1, 0) == ";"
+    game.stamp(0, 2, ["^"])                                  # (a fire by it: a crop waits out an unlit night, #507; by a fire it grows whatever the hour)
     game.hold_item("watering_can")
-    game.press("e", 1500)
     x, y = game.pos()
-    assert game.js(f"gndAt({x + 1}, {y})") == "u"           # watered soil
-    was = game.tile(1, 0)
-    game.rpc("dev_skip", seconds=230)
-    game.until(f"combAt({x + 1}, {y}) !== {was!r}")          # (grown, as the tick after the skip brings it)
-    assert game.tile(1, 0) == "w"                            # ripe
+    for grown in ('"', "w"):                                 # a stage is a day's light, half of it watered (455 s: with the timers' 2 s): a crop, then ripe
+        game.press("e", 1500)
+        assert game.js(f"gndAt({x + 1}, {y})") == "u"       # watered soil
+        was = game.tile(1, 0)
+        game.rpc("dev_skip", seconds=455)
+        game.until(f"combAt({x + 1}, {y}) !== {was!r}")      # (grown, as the tick after the skip brings it)
+        assert game.tile(1, 0) == grown, f"{grown}: the tile is {game.tile(1, 0)}, its soil {game.js(f'gndAt({x + 1}, {y})')}"
     game.press("0", 200)                                     # empty hands: harvest
     game.press("e", 1000)
     assert game.tile(1, 0) == "o" and game.inv("seed") >= 2

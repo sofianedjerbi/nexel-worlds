@@ -77,6 +77,7 @@ class Leaping:
                 if land - z0 > LEAP_TOP or land not in self.world.surfaces(a.x, a.y) or self.world.solid(a.x, a.y, land + 1):
                     break
                 a.z, a.via_done = land, n
+                self.trample(a)                    # (a jump's landing flattens what grows there: Environment.trample)
                 self.arrive(a)
                 return steps, self.fell(a, z0 - land)
             top = a.flying + LEAP_TOP
