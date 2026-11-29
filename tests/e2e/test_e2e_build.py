@@ -157,7 +157,7 @@ def test_what_the_audit_of_build_mode_found_is_mended(game):
     game.page.mouse.move(box[0] - 20, box[1]); game.page.mouse.move(box[0], box[1])
     game.frames(2)                                             # (the pointer's tile read on the frames drawn after the move)
     me = game.pos()
-    assert game.js("[Build.S.at.x, Build.S.at.y]") == [me[0] + 3, me[1] - 2] and game.js("$('hover').textContent") == "Place wooden wall"
+    assert game.js("[Build.S.at.x, Build.S.at.y]") == [me[0] + 3, me[1] - 2] and game.js("$('hover').textContent") == "Place fence"
     game.press("b")
     assert not game.errors
 
