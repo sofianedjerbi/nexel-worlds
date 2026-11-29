@@ -46,6 +46,7 @@ def sound_names() -> set[str]:
 
 
 SOUNDS_LIKE = {"ladder": "fence", "torch": "sign"}     # pieces put down with the sound of another: a ladder goes up as a post does, a torch as a sign
+SOUNDS_LIKE.update({s: "seed" for s in ("pumpkin_seed", "cauliflower_seed", "lettuce_seed", "eggplant_seed", "carrot_seed")})   # (every crop's seed goes in as wheat's)
 
 
 def place_maps(names: set[str]) -> tuple[dict, dict]:

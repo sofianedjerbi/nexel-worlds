@@ -76,6 +76,10 @@ class Building:
             if self.world.block(x, y) != "none":
                 raise ActionError("changed", "something was placed there")
             self.set_tile(x, y, ground="tilled", by=a, cause="dig")
+            if ground.name == "grass" and self.rng.random() < T.TILL_SEED:      # (a seed in the turned grass, of any crop)
+                found = self.rng.choice(sorted(T.SEEDS))
+                a.add(found)
+                return {"got": {found: 1}}
             return {}
         if block.hardness <= 0:
             raise ActionError("cannot_dig", f"{block.name} cannot be dug", what=block.name)
@@ -94,8 +98,9 @@ class Building:
         if self.world.get(x, y)[1] != b:
             raise ActionError("changed", "the block changed while digging")
         drops = dict(block.drops)
-        if block.name == "ripe_crop":
-            drops = {T.crop_species(x, y): 3, "seed": 2}
+        if block.name in ("sprout", "crop", "ripe_crop"):   # (its own seed back; ripe, its produce and a seed more)
+            kind = self.world.crop(x, y)
+            drops = {kind: 3, T.SEED_OF[kind]: 2} if block.name == "ripe_crop" else {T.SEED_OF[kind]: 1}
         if block.name in ("chest", "basket", "trough"):
             drops = self._merge(drops, self.world.meta.get((x, y), {}).get("items", {}))
         for k, n in drops.items():
@@ -169,7 +174,7 @@ class Building:
                 raise ActionError("bad_target", "boats go on water next to you", why="boat_water")
         elif not GROUNDS[T.G[g]].walkable:
             raise ActionError("bad_target", f"cannot place on {g}", why="cannot_place_on", ground=g)
-        if item == "seed" and g not in T.SEED_GROUNDS:
+        if item in T.SEEDS and g not in T.SEED_GROUNDS:
             raise ActionError("bad_target", "seeds only grow in tilled soil (dig the ground first)", why="seed_soil")
         if BLOCKS[T.B[block]].solid and self.entity_at(x, y):
             raise ActionError("occupied", "someone is standing there", on="body")
@@ -183,6 +188,7 @@ class Building:
         a.add(item, -1)
         self.set_tile(x, y, block=block, by=a, cause="place")
         if block == "sprout":
+            self.world.set_meta(x, y, {"crop": T.SEEDS[item]})
             self.timers[(x, y)] = [self.tick + sec(150), "ripen"]
         if block == "mailbox":
             self.world.set_meta(x, y, {"owner": a.name, "letters": []})

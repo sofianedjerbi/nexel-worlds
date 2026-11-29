@@ -143,7 +143,7 @@ function intent0(p, brk, t, c, g, flower, ent, s) {
                               run: (d) => (it === "sign" || it === "flag" ? placeWritten(d, it) : act("place", {dir: d, item: it}))}      // (a sign is written as it goes up: ask.js)
                            : {text: `Can't place ${label(it)} here`, ghost: it, ok: false};
     if (RULES.sown[it]) {
-      if (!hasBlock && RULES.sown[it].includes(g)) return {text: "Plant seed", ghost: it, ok: true, run: (d) => act("place", {dir: d, item: it})};
+      if (!hasBlock && RULES.sown[it].includes(g)) return {text: "Plant " + label(it), ghost: it, ok: true, run: (d) => act("place", {dir: d, item: it})};
       return {text: "Seeds need tilled soil", ghost: it, ok: false};
     }
     if (FILLS[it]) {

@@ -51,6 +51,11 @@ class Views:
         return [[tx, ty] for (tx, ty), m in self.sim.world.meta.items()
                 if m.get("items") and x <= tx < x + w and y <= ty < y + h and self.sim.world.block(tx, ty) == "trough"]
 
+    def crops_in(self, x, y, w, h) -> list:
+        """What grows on each planted tile (the client draws that crop: world_decor.js cropSpecies)."""
+        return [[cx, cy, m["crop"]] for (cx, cy), m in self.sim.world.meta.items()
+                if m.get("crop") and x <= cx < x + w and y <= cy < y + h]
+
     def items_in(self, x, y, w, h) -> list:
         return [[ix, iy, pile] for (ix, iy), pile in self.sim.items.items() if pile and x <= ix < x + w and y <= iy < y + h]
 
@@ -137,7 +142,7 @@ class Views:
         for q, rect in list(self.spectators.items()):
             if rect is not None and q.qsize() < QUEUE_MAX:
                 q.put_nowait(json.dumps({**head, "entities": self.entities_in(*rect), "items": self.items_in(*rect),
-                                         "mail": self.mail_in(*rect), "troughs": self.troughs_in(*rect),
+                                         "mail": self.mail_in(*rect), "troughs": self.troughs_in(*rect), "crops": self.crops_in(*rect),
                                          "fires": [[fx, fy] for fx, fy in self.sim.fires
                                                    if rect[0] <= fx < rect[0] + rect[2] and rect[1] <= fy < rect[1] + rect[3]]},
                                         separators=(",", ":")))

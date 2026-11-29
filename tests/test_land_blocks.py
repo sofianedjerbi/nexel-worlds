@@ -6,7 +6,7 @@ from helpers import make, run
 
 from nexel_worlds.floors import KINDS
 from nexel_worlds.landblocks import LAND_BLOCKS
-from nexel_worlds.tiles import BLOCKS, FILLERS, PLACEABLE, RECIPES
+from nexel_worlds.tiles import BLOCKS, FILLERS, PLACEABLE, RECIPES, SEEDS
 
 
 def flat(sim, a, level, r=4):
@@ -92,7 +92,7 @@ def test_stones_are_made_of_a_block(world):
 def test_what_was_built_comes_back_as_itself():
     """Every piece you can place gives itself when dug (a campfire: its stone, the wood is burnt; a seed: what grew;
     hay: the bale is hay), and a block built over the ground is its own kind (sim/storeys.py take_block)."""
-    odd = {"campfire": {"stone": 1}, "seed": {"seed": 1}, "hay": {"hay": 1}}
+    odd = {"campfire": {"stone": 1}, **{s: {"seed": 1} for s in SEEDS}, "hay": {"hay": 1}}
     for item, block in PLACEABLE.items():
         drops = next(b for b in BLOCKS if b.name == block).drops
         assert drops == odd.get(item, {item: 1}), item

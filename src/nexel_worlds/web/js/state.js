@@ -135,7 +135,7 @@ function onTick(d) {
   clock = d;
   groundItems = d.items || [];
   mailAt = new Set((d.mail || []).map(([x, y]) => x + "," + y));
-  troughAt = new Set((d.troughs || []).map(([x, y]) => x + "," + y));
+  troughAt = new Set((d.troughs || []).map(([x, y]) => x + "," + y)); cropsSeen(d.crops || []);
   fireAt = (d.fires || []).map(([x, y]) => ({x, y}));
   $("clock").textContent = d.time.replace("(night)", "· night");
   if (document.body.classList.contains("tab")) whoTick();      // (who.js: the hour, on what Tab shows)

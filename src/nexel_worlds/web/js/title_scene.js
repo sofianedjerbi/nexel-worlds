@@ -110,7 +110,7 @@ const TitleScene = (() => {
     if (!S.on) return;
     S.on = false; clearInterval(S.timer); ears = null; HdLook.eye = null;
     ents.clear(); blocks.clear(); dirtyTiles.length = 0; requested.clear(); lastWatch = ""; arrivingNow = true; fireAt = [];
-    bubbles.length = 0; emotes.clear(); mailAt = new Set(); troughAt = new Set();
+    bubbles.length = 0; emotes.clear(); mailAt = new Set(); troughAt = new Set(); cropAt = new Map();
     if (!me) { cam.x = camT.x = 0; cam.y = camT.y = 0; }
   }
   // What the first screen writes on the page (the game's name, its line, its window): what one of the island's people says, and their name, is not drawn under them
