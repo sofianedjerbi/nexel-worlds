@@ -20,8 +20,8 @@ from ..tiles import BLOCKS, DIRS, GROUNDS, PLACEABLE, B
 from .entities import BLOCK_WHY, ActionError
 
 STOREY = 3                                        # a floor is this many layers over the one under it
-RESTS_ON = ("wood_wall", "stone_wall", "door")    # what holds a block up from under, a storey below it
-UPSTAIRS = ("wood_wall", "stone_wall", "door", "fence", "gate", "chair", "table", "bed", "plant", "clock", "rug", "ladder")
+RESTS_ON = ("door",)    # what holds a block up from under, a storey below it
+UPSTAIRS = ("door", "fence", "gate", "chair", "table", "bed", "plant", "clock", "rug", "ladder")
 EARTH = LAND_BLOCKS                               # the pieces that raise the land a layer: a block of earth, of stone
 
 

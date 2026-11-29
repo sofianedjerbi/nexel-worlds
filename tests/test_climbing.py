@@ -44,7 +44,7 @@ def test_stairs_are_a_flight_laid_with_one_press(world):
     a.add("plank", 4)
     a.add("stairs", 1)
     for i in range(3):
-        s.world.set(x - 1 + i, y - 3, block="wood_wall")
+        s.wall_of_blocks(x - 1 + i, y - 3, 0, "plank")
         assert run(s, a, "place", {"x": x - 1 + i, "y": y - 3, "item": "plank", "z": 3})["ok"]
     r = run(s, a, "place", {"x": x + 2, "y": y, "item": "stairs"})
     assert r["error"] == "bad_target" and "stairs lead up" in r["detail"]          # nothing higher beside it

@@ -198,16 +198,16 @@ class Building:
         return self.world.solid(x, y, z) and (self.floors.get(x, y, z) is not None or bool(self.placed.mat(x, y, self.land_runs(x, y))))
 
     def _torch(self, x, y, wall):
-        """A torch's block: on the floor, or hung on the wall on that side of its tile (wall: N, E, S or W): a wall, or
-        a block somebody put standing beside it (#457: what is built is built of blocks)."""
+        """A torch's block: on the floor, or hung on the wall on that side of its tile (wall: N, E, S or W): a block
+        somebody put standing beside it (#457: what is built is built of blocks, there is no wall piece)."""
         if not wall:
             return T.TORCHES[None]
         if wall not in T.DIRS:
             raise ActionError("bad_args", "wall is N, E, S or W: the side of the tile its wall is on")
         dx, dy = T.DIRS[wall]
         on = self.world.block(x + dx, y + dy)
-        if on not in T.HANGS_ON and not self.put_at(x + dx, y + dy, self.world.level(x, y) + 1):
-            raise ActionError("bad_target", f"a torch hangs on a wall ({', '.join(T.HANGS_ON)}) or on a block put beside it, not on {on}", why="torch_wall", on=on)
+        if not self.put_at(x + dx, y + dy, self.world.level(x, y) + 1):
+            raise ActionError("bad_target", f"a torch hangs on a block put beside it (plank, stone_block), not on {on}", why="torch_wall", on=on)
         return T.TORCHES[wall]
 
     def _structure_spot(self, a, block, x, y):

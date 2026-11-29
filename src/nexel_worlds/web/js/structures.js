@@ -23,7 +23,8 @@ const Structures = (() => {
   const WALLS = "W%+", LIFT = 22, INK = "#754c60", CAP = "#c49a6c", STONE = ["#6f7471", "#b6bab1"];
   // (z: the height it stands at, upstairs; none: on the ground)
   const wall = (x, y, z) => WALLS.includes((z === undefined ? combAt(x, y) : Floors.thingAt(x, y, z)) || "-");
-  const sideDoor = (x, y, z) => (z === undefined ? combAt(x, y) : Floors.thingAt(x, y, z)) === "+" && !wall(x - 1, y, z) && !wall(x + 1, y, z) && (wall(x, y - 1, z) || wall(x, y + 1, z));      // a door in a run north-south
+  const beside = (x, y, z, g) => wall(x, y, z) || solidAt(x, y, g + 1);      // (a wall is blocks now, #457: what stands beside the door at its own height, g its floor)
+  const sideDoor = (x, y, z, g = z ?? groundAt(x, y)) => (z === undefined ? combAt(x, y) : Floors.thingAt(x, y, z)) === "+" && !beside(x - 1, y, z, g) && !beside(x + 1, y, z, g) && (beside(x, y - 1, z, g) || beside(x, y + 1, z, g));      // a door in a run north-south
   // A door: open while someone is by it (upstairs: someone at its height), and the sheet's frame for how far (5: shut)
   function doorFrame(x, y, z) {
     const by = (p) => Math.abs(Math.round(p.x) - x) + Math.abs(Math.round(p.y) - y) <= 1 && Floors.standOf(p, Math.round(p.x), Math.round(p.y)) === z;

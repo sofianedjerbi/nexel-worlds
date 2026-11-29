@@ -41,7 +41,7 @@ def test_a_second_floor_is_built_and_climbed_by_keys_alone(game):
             game.press("ArrowRight", 110)
         kb.up("Space")
     game.wait(f"({CELLS})([{x + 1}, {y - 5}, 5, 4, 3]) === 'ppppp/ppppp/ppppp/ppppp/' && Build.S.plans.size === 0", 60000)
-    assert game.inv("plank") == 10 and game.js(f"[combAt({x + 1}, {y - 5}), tile({x + 2}, {y - 4})[1]]") == ["W", "n"]    # what is under it is as it was
+    assert game.inv("plank") == 10 and game.js(f"[[1, 2].map((z) => Floors.get({x + 1}, {y - 5}, z)[0]).join(), tile({x + 2}, {y - 4})[1]]") == ["plank,plank", "n"]    # what is under it is as it was
     assert all(len(r[1]) <= 26 for r in game.js("Build.rows()"))
     at(2, -4)                                                  # the stairwell: two blocks taken back, at the cursor's level
     game.press("x"); game.press("ArrowDown", 120); game.press("x")

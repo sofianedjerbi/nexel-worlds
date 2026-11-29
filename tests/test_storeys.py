@@ -4,22 +4,23 @@ is taken back, the save, the land raised, and the roofs of the worlds from befor
 from helpers import clear, make, run
 
 
-def hut(s, x0, y0, w=5, h=4):
-    """Walls round w x h tiles, a door in the middle of the south one."""
+def hut(s, x0, y0, w=5, h=4, old=False):
+    """Walls (plank blocks two high) round w x h tiles, a door in the middle of the south one. old: the wall tiles of
+    a save of before (#457), for what a save's opening makes of them."""
     for x in range(x0, x0 + w):
         for y in range(y0, y0 + h):
             if x in (x0, x0 + w - 1) or y in (y0, y0 + h - 1):
-                s.world.set(x, y, block="door" if (x, y) == (x0 + w // 2, y0 + h - 1) else "wood_wall")
+                s.world.set(x, y, block="door") if (x, y) == (x0 + w // 2, y0 + h - 1) else s.world.set(x, y, block="wood_wall") if old else s.wall_of_blocks(x, y, 0, "plank")
 
 
 def test_a_block_rests_on_a_wall_or_holds_to_the_block_beside_it(world):
     s, a = world
     a.add("roof", 9)
-    s.world.set(a.x + 1, a.y, block="wood_wall")
+    s.wall_of_blocks(a.x + 1, a.y, 0, "plank")
     r = run(s, a, "place", {"x": a.x, "y": a.y - 2, "item": "roof"})              # in the air: nothing under it, nothing beside it
     assert r["error"] == "bad_target" and "rests on the block or the wall under it" in r["detail"]
-    assert run(s, a, "place", {"x": a.x + 1, "y": a.y, "item": "roof"})["ok"]     # on the wall: a storey up
-    assert s.floors.get(a.x + 1, a.y, 3) == ["roof", "none"] and s.world.solid(a.x + 1, a.y, 3) and not s.world.solid(a.x + 1, a.y, 2)
+    assert run(s, a, "place", {"x": a.x + 1, "y": a.y, "item": "roof", "z": 3})["ok"]     # on the wall: a storey up, on its top block
+    assert s.floors.get(a.x + 1, a.y, 3) == ["roof", "none"] and s.world.solid(a.x + 1, a.y, 3) and s.floors.get(a.x + 1, a.y, 2) == ["plank", "none"]
     assert run(s, a, "place", {"dir": "N", "item": "roof"})["error"] == "bad_target"    # (north of you: no block beside it yet)
     assert run(s, a, "place", {"x": a.x + 1, "y": a.y - 1, "item": "roof"})["ok"]  # beside that block
     assert run(s, a, "place", {"dir": "N", "item": "roof"})["ok"]                 # ...and now there is one
@@ -27,7 +28,7 @@ def test_a_block_rests_on_a_wall_or_holds_to_the_block_beside_it(world):
     assert run(s, a, "place", {"x": a.x + 1, "y": a.y, "item": "roof", "z": 3})["error"] == "bad_target"   # a block is there
     assert run(s, a, "place", {"x": a.x, "y": a.y - 1, "item": "roof", "z": 2})["error"] == "bad_target"   # no room left to stand under it
     assert s.sheltered(a.x, a.y - 1) and not s.sheltered(a.x - 3, a.y)             # under it: sheltered
-    assert s.world.block(a.x + 1, a.y) == "wood_wall" and s.world.level(a.x + 1, a.y) == 0    # what is under it is as it was
+    assert [s.floors.get(a.x + 1, a.y, z) for z in (1, 2)] == [["plank", "none"]] * 2 and s.world.block(a.x + 1, a.y) == "none"    # what is under it is as it was
     assert not s.in_cave(a) and s.land_col(a.x + 1, a.y) == s.land_col(a.x - 3, a.y)    # ...and the land: no hill, no cave
     assert run(s, a, "craft", {"recipe": "roof"})["error"] == "missing_items"
     a.add("wood", 1)
@@ -80,11 +81,11 @@ def test_a_block_is_taken_back_top_first_and_kept_in_the_save(tmp_path):
     s = make(tmp_path)
     a = s.login("Ash", "tok")
     clear(s, a)
-    s.world.set(a.x + 1, a.y, block="wood_wall")
+    s.wall_of_blocks(a.x + 1, a.y, 0, "plank")
     a.add("roof", 2)
     a.add("plank", 3)
     a.add("chair", 1)
-    assert run(s, a, "place", {"dir": "E", "item": "roof"})["ok"] and run(s, a, "place", {"x": a.x, "y": a.y, "item": "roof"})["ok"]
+    assert run(s, a, "place", {"dir": "E", "item": "roof", "z": 3})["ok"] and run(s, a, "place", {"x": a.x, "y": a.y, "item": "roof"})["ok"]
     r = run(s, a, "unroof", {"x": a.x, "y": a.y})
     assert r["ok"] and r["changed"]["inventory"] == {"roof": 1} and a.count("roof") == 1
     assert run(s, a, "unroof", {"x": a.x, "y": a.y})["error"] == "bad_target"
@@ -97,7 +98,7 @@ def test_a_block_is_taken_back_top_first_and_kept_in_the_save(tmp_path):
     at, step = (a.x + 1, a.y), (a.x - 1, a.y)
     s.close()
     again = make(tmp_path)
-    assert again.floors.at == {at: {3: ["roof", "none"]}, step: {1: ["plank", "chair"]}}
+    assert again.floors.at == {at: {1: ["plank", "none"], 2: ["plank", "none"], 3: ["roof", "none"]}, step: {1: ["plank", "chair"]}}      # (at: the wall's two blocks, the roof on them)
     assert again.world.solid(*at, 3) and again.world.level(*step) == 1 and again.thing(*step, 1) == "chair"
     b = again.login("Ash", "tok")
     assert run(again, b, "dig", {"dir": "W"})["ok"] and b.count("chair") == 1      # the chair, then the block
@@ -123,7 +124,7 @@ def test_a_roof_from_before_becomes_a_block_once(tmp_path):
     s = make(tmp_path)
     a = s.login("Ash", "tok")
     clear(s, a, 9)
-    hut(s, a.x + 2, a.y - 2)
+    hut(s, a.x + 2, a.y - 2, old=True)
     tiles = [(x, y) for x in range(a.x + 2, a.x + 7) for y in range(a.y - 2, a.y + 2)]
     s.store.db.execute("CREATE TABLE roofs(x INTEGER, y INTEGER, PRIMARY KEY(x, y))")
     s.store.db.executemany("INSERT INTO roofs VALUES(?,?)", tiles)
@@ -170,11 +171,11 @@ def test_an_agent_sees_the_roof_it_laid(world):
     for dx in range(-1, 4):
         for dy in range(-1, 4):
             if dx in (-1, 3) or dy in (-1, 3):
-                sim.world.set(x + dx, y + dy, block="stone_wall")
+                sim.wall_of_blocks(x + dx, y + dy, 0, "stone_block")
     a.add("roof", 30)
     for dx in range(-1, 4):
         for dy in range(-1, 4):
-            assert run(sim, a, "place", {"item": "roof", "x": x + dx, "y": y + dy})["ok"]
+            assert run(sim, a, "place", {"item": "roof", "x": x + dx, "y": y + dy, "z": 3})["ok"]
     roofs = sim.observe(a)["roofs"]
     assert roofs[VIEW_R][VIEW_R] == "1" and roofs[VIEW_R - 4][VIEW_R] == "0"
 
