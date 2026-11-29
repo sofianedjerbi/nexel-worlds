@@ -6,14 +6,15 @@ How each piece is drawn is the client's business (web/js/wear.js); the recipes a
 """
 
 from ..tiles import ARMOR, WEAR
+from .durability import Durability
 from .entities import ActionError, Agent
 
 SLOTS = ("head", "top", "pants", "shoes", "effect")
 ARMOR_CAP = 45                                   # percent of a blow that armor can turn, at most
 
 
-class Wear:
-    """Simulation mixin: wearing and taking off, and what armor does."""
+class Wear(Durability):
+    """Simulation mixin: wearing and taking off, what armor does, and how it and the tools wear out (durability.py)."""
 
     def _tool_wear(self, a, args):
         item = str(args.get("item", ""))
@@ -55,3 +56,12 @@ class Wear:
         if not isinstance(target, Agent) or not target.worn:
             return dmg
         return max(0.5, round(dmg * (100 - self.armor(target)) / 100 * 2) / 2)
+
+    def turned(self, target, dmg: float) -> float:
+        """A blow of `dmg` lands on `target`: what is left of it after armor (guarded), and each piece worn wears by
+        what it turned of it (durability.py: a piece at its end breaks after this blow, having turned it)."""
+        left = self.guarded(target, dmg)
+        if isinstance(target, Agent):
+            for item in list(target.worn.values()):
+                self.use(target, item, dmg * ARMOR.get(item, 0) / 100)
+        return left
