@@ -36,7 +36,7 @@ const HdLevel = (() => {
   // aim(P, k, part) -> BUILD MODE'S CURSOR UNDER THE LAND (#466): its cell {tx, ty, L} and the land over it (cover), when it is not your tile and a roof is over it or the land south of it
   // hides it from the eye (hides, as you); else null: in the open nothing changes. The land's window opens round it as round you (hd.js); the eye stays yours
   function aim(P, k, part) { const e = Floors.eye(); if (!e) return null; const w = {tx: e.x, ty: e.y, L: e.z}, c = cover(w);   // (whose window it is: floors.js eye, the cursor's cell in build mode)
-    return (w.tx !== P.tx || w.ty !== P.ty) && (c.roof || hides(w.tx, w.ty, w.L, k, 0, part)) ? Object.assign(w, c) : null; }
+    return (w.tx !== P.tx || w.ty !== P.ty) && !solid(col(w.tx, w.ty), w.L + 1) /* a cell with air over it, as where a body stands: sunk in the ground to dig (build_cursor.js under) it is in no space: no window */ && (c.roof || hides(w.tx, w.ty, w.L, k, 0, part)) ? Object.assign(w, c) : null; }
   function cover({tx, ty, L}) { const top = topAt(tx, ty); return {top, dep: Math.max(0, top - L), roof: top > L, rim: rim(tx, ty, L)}; }
   function of(p, now) { const r = of0(p, now); if (!(p.e && p.e.kind === "agent" && p.e.id === myId)) return r; const a = Leap.state; return [a ? Math.max(r[0], Math.floor(a.z + .5)) : r[0], Leap.cam(r[1], now)]; }
   function of0(p, now) {   // (between two tiles: on the body's own line, BodyPlace.of: body_place.js line)
