@@ -35,7 +35,11 @@ def house(x0, y0) -> list:
         ops.append(["dev_teleport", {"x": x0 + st[0], "y": y0 + st[1], "z": st[2]}])
         ops.append(["act", {"tool": "place", "args": {"x": x0 + i, "y": y0 + j, "item": item, **({} if z is None else {"z": z})}}])
     GROUND, UP, TOP = (1, 7, 1, 6), (1, 7, 1, 5), (4, 7, 1, 3)
-    ops.append(["dev_give", {"items": {"plank": 140, "roof": 30, "wood_wall": 48, "door": 2, "stairs": 2, "ladder": 1,
+
+    def wall(i, j, z, box):                                # a wall on the floor at z: two blocks of planks (#457), put from inside
+        for up in (1, 2):
+            put(i, j, z + up, "plank", stand(i, j, z, box))
+    ops.append(["dev_give", {"items": {"plank": 234, "roof": 30, "door": 2, "stairs": 2, "ladder": 1,
                 "table": 2, "chair": 4, "bed": 1, "rug": 3, "plant": 3, "chest": 1, "clock": 1, "flower": 4}}])
     rows = ["".join("+" if (j == D_ - 1 and i == 4) else "W" if i in (0, W_ - 1) or j in (0, D_ - 1) else "n" for i in range(W_)) for j in range(D_)]
     ops.append(["dev_stamp", {"x": x0, "y": y0, "rows": rows}])
@@ -51,9 +55,9 @@ def house(x0, y0) -> list:
     for j in range(j0, j1 + 1):
         for i in range(i0, i1 + 1):
             if i in (i0, i1) or j in (j0, j1):
-                put(i, j, 3, "door" if (i, j) == (4, j1) else "wood_wall", stand(i, j, 3, UP))
+                put(i, j, 3, "door", stand(i, j, 3, UP)) if (i, j) == (4, j1) else wall(i, j, 3, UP)
     for i, j in sorted(PART):
-        put(i, j, 3, "wood_wall", stand(i, j, 3, UP))
+        wall(i, j, 3, UP)
     for i, j, it in [(7, 2, "bed"), (3, 1, "plant"), (2, 2, "table"), (7, 5, "chair"), (5, 4, "rug")]:
         put(i, j, 3, it, stand(i, j, 3, UP))
     for j in range(j0, j1 + 1):                            # the attic floor, on the first floor's walls; the hatch open
@@ -65,7 +69,7 @@ def house(x0, y0) -> list:
     for j in range(b0, b1 + 1):
         for i in range(a0, a1 + 1):
             if i in (a0, a1) or j in (b0, b1):
-                put(i, j, 6, "door" if (i, j) == (5, b1) else "wood_wall", stand(i, j, 6, TOP))
+                put(i, j, 6, "door", stand(i, j, 6, TOP)) if (i, j) == (5, b1) else wall(i, j, 6, TOP)
     for i, j, it in [(7, 1, "chair"), (7, 3, "plant"), (6, 3, "rug")]:
         put(i, j, 6, it, stand(i, j, 6, TOP))
     for j in range(b0, b1 + 1):

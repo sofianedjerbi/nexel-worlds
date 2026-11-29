@@ -74,14 +74,17 @@ def build():
     put(28, 25, block="tree")
 
     # the house: walls, a door, a floor, a bed, a table and a chair, a chest (and its roof)
+    base = {(x, y): world.level(x, y) for y in range(22, 28) for x in range(38, 45)}   # (the ground's level, read before the walls stand on it)
     for y in range(22, 28):
         for x in range(38, 45):
             edge = x in (38, 44) or y in (22, 27)
-            put(x, y, ground="floor", block="wood_wall" if edge else "none")
+            put(x, y, ground="floor", block="none")
+            if edge and (x, y) != (41, 27):                    # a wall: two blocks of planks (sim/persistence.py wall_of_blocks, #457); the door's tile open
+                gs.sim.wall_of_blocks(x, y, base[x, y], "plank")
     put(41, 27, block="door")
     for y in range(22, 28):                                    # its roof: a roof block a storey over each of its tiles (sim/storeys.py)
         for x in range(38, 45):
-            gs.sim.set_block(x, y, world.level(x, y) + STOREY, "roof")
+            gs.sim.set_block(x, y, base[x, y] + STOREY, "roof")
     put(39, 23, block="bed"); put(42, 24, block="table"); put(43, 24, block="chair"); put(39, 25, block="chest")
     put(43, 28, block="mailbox")
 
