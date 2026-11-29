@@ -179,8 +179,13 @@ def test_earth_raises_the_ground_and_planks_go_on_from_a_floor(game):
     game.press(game.js(SLOT, "dirt"))
     game.face(1, 0)
     assert "Raise the ground" in game.actions()
-    game.press("e", 700)
-    assert game.js(f"[topAt({x + 1}, {y}), combAt({x + 1}, {y})]") == [1, "."] and game.inv("dirt") == 5       # up a layer, its grass on it
+    game.press("e", 0)
+    seen = lambda: game.js(f"JSON.stringify({{top: topAt({x + 1}, {y}), comb: combAt({x + 1}, {y}), me: [myAt.x, myAt.y], pending: Object.keys(pending).length, busy: !!busy, act: String(myAction || pendingAct || ''), progress: !!progress}})") + f" dirt in the pack: {game.inv('dirt')}"  # noqa: E731
+    try:
+        game.until(f"topAt({x + 1}, {y}) === 1 && ({QUIET})()")                                             # (the ground's own state: up a layer and the raise answered, nothing left at work; it was 700 ms slept, "[0, '.'] == [1, '.']" at 100 ms frames, #468)
+    except AssertionError as e:
+        raise AssertionError(f"the ground is not raised: {seen()} ({e})") from None
+    assert game.js(f"[topAt({x + 1}, {y}), combAt({x + 1}, {y})]") == [1, "."] and game.inv("dirt") == 5, seen()       # up a layer, its grass on it
     game.press("Space", 0)                                     # a jump up onto it (Space: walking into it stops you)
     game.until(f"({QUIET})()")                                 # (the jump done and answered, you standing where you went)
     assert (game.server()["x"], game.server()["z"]) == (x + 1, 1)
