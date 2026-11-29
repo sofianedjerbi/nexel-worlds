@@ -168,7 +168,7 @@ function drawHotbar(inv) {
     d.insertAdjacentHTML("beforeend", `<span class="k">${(i + 1) % 10}</span>`);
     el.appendChild(d);
   });
-  drawBag();                                         // (bag.js: the inventory, if it is open)
+  drawBag(); drawChest();                                         // (bag.js: the inventory, if it is open)
 }
 // The slot in hand: two art px bigger each side, lifted, its frame lit (the pack's frame with its middle drawn longer, its
 // wood lighter: whole px, nothing scaled; --slotsel), its icon a screen px bigger an art px if that fits (--i2, hudFit).
