@@ -77,7 +77,7 @@ class Storeys:
         cell = self.floors.get(x, y, z)
         if cell is not None:
             return cell[1]
-        return self.world.block(x, y) if z == self.world.level(x, y) else "none"
+        return self.world.block(x, y) if z == self.world.stands(x, y) else "none"
 
     def surface(self, a, x, y, z=None) -> int:
         """The height an action of `a` on the tile is about: the one it names, or the ground there nearest its own."""
