@@ -74,10 +74,10 @@ def test_e_goes_up_one_level_and_the_ghost_says_where_in_a_few_words(game):
         game.press("e", 100)
         assert game.js("[Build.level(), Build.hint(Build.S.at).z]") == [z, z], seen()
     game.press("q", 100); game.press("q", 100)
-    game.hold_item("roof")                                        # shingles go a storey over what the cursor is on (a roof over a room), and from there a level a press
-    assert game.js("[Build.level(), Build.hint(Build.S.at).z]") == [1, 1 + game.js("Floors.STOREY")], seen()
+    game.hold_item("roof")                                        # shingles are a block as planks are (#525; before: a storey over what the cursor is on): on the block the cursor is on, and from there a level a press
+    assert game.js("[Build.level(), Build.hint(Build.S.at).z]") == [1, 2], seen()
     game.press("e", 100)
-    assert game.js("[Build.level(), Build.hint(Build.S.at).z]") == [2 + game.js("Floors.STOREY")] * 2, seen()
+    assert game.js("[Build.level(), Build.hint(Build.S.at).z]") == [3, 3], seen()      # (the cell over the one the cursor on the block puts it in, as earth and stone: build_cursor.js stops)
     game.press("q", 100)
     game.hold_item("chair")                                       # (what stands on a floor goes a storey, as it did: the next floor's height)
     game.press("e", 100)

@@ -94,6 +94,11 @@ function onRegion(d) {
     Floors.load(old, d); Flow.load(old, d);
     old.at = performance.now(); return;
   }
+  // (a block held and sent again, never drawn by the classic picture: far land, asked again after a resync. Its tiles that differ are
+  // told as a tile changed is (touch): the HD look keeps a tile's column and its water (waterbed.js) till told: a meadow laid
+  // while the land's events are dropped is the HD look's land too, and the sky's line, read from it, is the meadow's, #530)
+  const moved = []; if (old) for (let i = 0; i < B * B; i++) { const x = bx * B + i % B, y = by * B + (i / B | 0);
+    if (old.comb[i] !== comb[i] || old.gnd[i] !== gnd[i] || !colSame(col && col[i] !== undefined ? col[i] : colSolid(lv[i].charCodeAt(0) - SEA), colAt(x, y))) moved.push(x, y); }
   const b = {bx, by, comb, gnd, lv, col, mat: null, stone: d.stones ? stonesOf(d, from) : null, objs: new Map(), drawn: false, canvas: null, at: performance.now()};   // (no stones: the first screen's island, stoneAt guesses)
   for (const i in d.mats || {}) putMat(b, i, d.mats[i]);
   for (const i in d.ores || {}) putOres(b, i, d.ores[i]);
@@ -101,6 +106,7 @@ function onRegion(d) {
   Floors.load(b, d); Flow.load(b, d);               // (what is built over its land: floors.js; water that runs: flow.js)
   comb.forEach((c, i) => { if (isObject(c)) b.objs.set(i, c); });
   blocks.set(k, b);
+  for (let i = 0; i < moved.length; i += 2) touch(moved[i], moved[i + 1]);
   // neighbours' edge tiles depend on this block for autotiling
   for (let i = 0; i < B; i++) { dirtyTiles.push(bx * B - 1, by * B + i, bx * B + B, by * B + i, bx * B + i, by * B - 1, bx * B + i, by * B + B); }
 }

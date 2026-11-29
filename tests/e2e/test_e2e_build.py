@@ -56,8 +56,8 @@ ROW = "([x, y, n]) => { let s = ''; for (let i = 0; i < n; i++) s += (Floors.get
 
 def test_a_roof_is_laid_a_block_at_a_time_and_seen_through_from_under_it(game):
     """A roof came by itself, whole, the moment walls closed a room; then it was a tile laid over a tile by a rule of
-    its own. It is a block like the rest (a `roof`, from wood): a storey up, on a wall or beside a block, planned
-    with the cursor (with a roof in hand, over what the cursor is on), taken back with X; and whoever stands under
+    its own. It is a block like the rest (a `roof`, from wood): one up as any block (#525: a storey up before), on a wall or beside a block, planned
+    with the cursor (with a roof in hand, E takes it to the walls' top), taken back with X; and whoever stands under
     it sees through all of it."""
     game.clear_area(8)
     x, y = game.pos()
@@ -69,11 +69,16 @@ def test_a_roof_is_laid_a_block_at_a_time_and_seen_through_from_under_it(game):
     kb = game.page.keyboard
     game.press(game.js(SLOT, "roof"))
     game.press("b")
+    seen = lambda: str(game.js("JSON.stringify({level: Build.level(), at: Build.S.at, plane: Build.S.plane, hint: Build.hint(Build.S.at), plans: [...Build.S.plans.values()]})"))
     for k in ["ArrowRight"] * 2 + ["ArrowUp"] * 6:             # the cursor in the open: no roof hangs in the air
         game.press(k, 110)
-    assert game.js("Build.hint(Build.S.at).ok") is False and game.js("Build.hint(Build.S.at).far") and game.js("Build.hint(Build.S.at).text") == ""   # (nothing holds it: dotted, nothing said)
+    assert game.js("[Build.level(), Build.hint(Build.S.at).z, Build.hint(Build.S.at).ok]") == [0, 1, True], seen()      # (on the ground it is a block put there, one up as any block: #525)
+    game.press("e", 100); game.press("e", 100)                 # at the walls' top, in the open
+    assert game.js("Build.hint(Build.S.at).z") == 3 and game.js("Build.hint(Build.S.at).ok") is False and game.js("Build.hint(Build.S.at).far") and game.js("Build.hint(Build.S.at).text") == "", seen()   # (nothing holds it: dotted, nothing said)
+    game.press("q", 100); game.press("q", 100)
     game.press("ArrowDown", 110)
     game.press("ArrowDown", 110)                               # on the north wall: a row of four
+    assert game.js("Build.hint(Build.S.at).z") == 3, seen()
     kb.down("Space")
     for _ in range(3):
         game.press("ArrowRight", 130)
@@ -82,6 +87,8 @@ def test_a_roof_is_laid_a_block_at_a_time_and_seen_through_from_under_it(game):
     assert game.inv("roof") == 3
     game.press("ArrowDown", 130)                               # beside those, over the room: two more
     game.press("ArrowLeft", 130)
+    game.press("e", 100); game.press("e", 100)                 # (up to the walls' top with E, as any block: on the room's ground it is a block on the floor, #525)
+    assert game.js("Build.hint(Build.S.at).z") == 3, seen()
     kb.down("Space"); game.press("ArrowLeft", 130); kb.up("Space")
     game.wait(f"({ROW})([{x + 2}, {y - 2}, 4]) === '.rr.' && Build.S.plans.size === 0", 30000)
     game.press("x")                                            # the last one planned: taken back off
