@@ -18,7 +18,8 @@ from waits import ANSWERED, MADE, QUIET, Waits
 SERVER_LOG = None        # the test server's log (conftest.py)
 HOURED = set()           # the tests whose first page has set the hour (Game.join): a test's later pages leave it
 _names = itertools.count(1)
-# what the tests on this worker's world laid out (dev_stamp, dev_col): [x0, y0, x1, y1] boxes, for the next HD test to lay
+# what the tests on this worker's worlds laid out (dev_stamp, dev_col): [x0, y0, x1, y1, the world's address] boxes (a
+# test file with a world of its own, the owner's seed 12, is not laid out where another world's tests built), for the next HD test to lay
 # its place out again over them (test_e2e_hd_sun.py hd)
 BUILT = []
 
@@ -34,6 +35,7 @@ STAMPED = """([x0, y0, rows, levels, roofs]) => rows.every((row, j) => [...row].
   const x = x0 + i, y = y0 + j; if (!tile(x, y)) return true;
   const lc = levels[j] && levels[j][i] !== undefined ? levels[j][i] : '0', lv = /[0-9]/.test(lc) ? +lc : lc === lc.toUpperCase() ? lc.charCodeAt(0) - 55 : 96 - lc.charCodeAt(0);
   const rf = roofs[j] && roofs[j][i] !== undefined ? +roofs[j][i] : 0;
+  if ("W%".includes(ch)) return putAt(x, y, lv + 1) && putAt(x, y, lv + 2);      // (a wall's char: the two blocks a wall is, #457: both on the page)
   return combAt(x, y) === ch && floorAt(x, y) === lv && (rf < 2 || roofAt(x, y) === rf); }))"""
 # Ask for your pack again until it has what was given (the page asks every 0.7 s by itself)
 HAS = """async (inv) => { const ok = () => meObs && Object.entries(inv).every(([k, n]) => (meObs.self.inventory[k] || 0) === n);
@@ -115,10 +117,10 @@ class Game(Waits):
 
     def rpc(self, op, **kw):
         if op == "dev_stamp" and kw.get("rows"):
-            BUILT.append([kw["x"], kw["y"], kw["x"] + max(map(len, kw["rows"])) - 1, kw["y"] + len(kw["rows"]) - 1])
+            BUILT.append([kw["x"], kw["y"], kw["x"] + max(map(len, kw["rows"])) - 1, kw["y"] + len(kw["rows"]) - 1, self.url])
         elif op == "dev_col" and kw.get("tiles"):
             t = kw["tiles"]
-            BUILT.append([min(a for a, _ in t), min(b for _, b in t), max(a for a, _ in t), max(b for _, b in t)])
+            BUILT.append([min(a for a, _ in t), min(b for _, b in t), max(a for a, _ in t), max(b for _, b in t), self.url])
         return self.js(f"(a) => rpc({json.dumps(op)}, a)", kw)
 
     def wait(self, expr, timeout=5000):

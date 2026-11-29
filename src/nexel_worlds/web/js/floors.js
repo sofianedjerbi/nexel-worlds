@@ -117,7 +117,7 @@ const Floors = (() => {
       const zz = z + (it === "roof" ? STOREY : 1), why = fits(p.x, p.y, zz);
       return why ? no(why, {ghost: it, z: zz}) : place(zz, it === "roof" ? "Lay roof" : "Put planks on top");
     }
-    if (!c || isMe) return null;
+    if (!c || isMe || (TORCH_AT[PLACEABLE_BLOCK[it]] && get(p.x, p.y, h + 1))) return null;      // (a torch aimed at the face of a block before you hangs on it, as on a wall: intent.js torchSpot)
     if (it && PLACEABLE_BLOCK[it] && c[0] === "stairs") return {text: "Not on a step", ghost: it, ok: false, z};
     if (it && PLACEABLE_BLOCK[it]) return on ? {text: "Something is there", ghost: it, ok: false, z} : tileOf(PLACEABLE_BLOCK[it]).upstairs ? place(z, `Place ${label(it)}`) : {text: "It needs the ground", ghost: it, ok: false, z};
     if (on === "B" && !shift) return {text: "Sleep", z, run: (d) => act("sleep", {dir: d})};
