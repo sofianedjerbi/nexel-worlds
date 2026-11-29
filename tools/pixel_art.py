@@ -155,7 +155,7 @@ GEN = {
 # The land's ores (ores.py), as items and as the hill's boulder ("ore": iron): the boulder's rock, its specks (a: dark,
 # A: light) in each ore's colours. Ingots: the ingot's bar (h, H, S, d) in each metal's. The tiered tools: the pack's
 # pickaxe (its head's greys 2 to 5), the axe and the sword (h, H, S: the head, the blade) in each tier's.
-ORE_SPECKS = {"ore": ("b07a5a", "e0b896"), "iron_ore": ("b07a5a", "e0b896"), "coal": ("2a2a30", "55555f"),
+ORE_SPECKS = {"ore": ("b07a5a", "e0b896"), "iron_ore": ("b07a5a", "e0b896"),
               "copper_ore": ("c4683a", "6fbf98"), "gold_ore": ("d9a441", "fff1a8"), "titanium_ore": ("7f9fc6", "e2f0ff")}
 METALS = {"copper_ingot": ("a8552e", "d9844f", "f2b27e", "7a3b20"), "gold_ingot": ("bd9230", "f2cf5c", "fff3b8", "8a6424"),
           "titanium_ingot": ("8aa3bf", "c9dcef", "f2f8ff", "5d7690")}
@@ -164,6 +164,14 @@ HEADS = {"wood": ("7a5236", "a0714a", "8a6040", "b88a5c"), "copper": ("93502c", 
 for _n, (_a, _b) in ORE_SPECKS.items():
     GEN.setdefault(_n, GEN["ore"])
 PAL = {n: {"a": hexc(a), "A": hexc(b)} for n, (a, b) in ORE_SPECKS.items()}
+# Coal (#545, the owner's pick of the mockup: 1, one lump cut in facets): the mined thing itself, not the ore's rock
+# (the ore in the land keeps its look: ore_paint.js). Its darks from the outline (k) up to the facet's glint (w).
+GEN["coal"] = [
+    "                ", "                ", "      kkkk      ", "    kkmlllkk    ",
+    "   kmmllwlmmk   ", "  kdmmlllmmdk   ", "  kdmmmmmmddkk  ", " kddmmmmlmdddk  ",
+    " kddmmmllmmddk  ", " kdddmmmmmmddk  ", " kddddmmmdddk   ", "  kddddddddk    ",
+    "   kkddddkk     ", "     kkkk       ", "                ", "                "]
+PAL["coal"] = {"k": hexc("2b2233"), "d": hexc("3b3546"), "m": hexc("565062"), "l": hexc("7d778a"), "w": hexc("b3adbd")}
 for _n, (h, H, S, d) in METALS.items():
     GEN[_n] = GEN["ingot"]
     PAL[_n] = {"h": hexc(h), "H": hexc(H), "S": hexc(S), "d": hexc(d)}
