@@ -42,7 +42,7 @@ class Building:
         g, b = self.world.get(x, y)
         block, ground = BLOCKS[b], GROUNDS[g]
         z = self.height(a) + 1                             # the cell in front of you, at your body's height
-        bare = block.name == "none" or self.world.level(x, y) != z      # (what stands on the tile is not on this cell: up on the hill over your tunnel, a tree was chopped for the wall)
+        bare = block.name == "none" or self.world.stands(x, y) != z     # (what stands on the tile is not on this cell: up on the hill over your tunnel, a tree was chopped for the wall)
         pick = self.pickaxe(a, args)
         if bare and self.world.solid(x, y, z) and pick:
             yield from self.wait(a, 1.0 * T.tool_time(pick))   # into a wall: that cell goes (a step cut down, or a tunnel)
@@ -51,9 +51,9 @@ class Building:
             lost = self.lost(x, y, z, pick)                # (ore under too low a pickaxe crumbles: underground.py)
             got = self.take_land(a, x, y, z, keep=not lost)   # (the block itself, earth or stone: underground.py)
             return {"got": {} if lost else {got: 1}, **({"lost": lost} if lost else {}), "cell": [x, y, z]}
-        self.reach(a, x, y, z=self.world.level(x, y))      # (anything else is on the tile's ground, its lowest: too high up, or down, is out of reach. It was the
+        self.reach(a, x, y, z=self.world.stands(x, y))     # (anything else is on the tile's ground, its lowest: too high up, or down, is out of reach. It was the
                                                            #  ground there nearest your own height: a flower was picked from a stair 24 layers over it)
-        if block.name != "none" and self.land_between(a, x, y, self.world.level(x, y)):
+        if block.name != "none" and self.land_between(a, x, y, self.world.stands(x, y)):
             raise ActionError("out_of_range", f"the {block.name.replace('_', ' ')} at ({x},{y}) is behind the land: nothing is reached through it", why="behind")
         if block.name == "none" and ground.liquid:           # the bottom of the water: a layer deeper
             return (yield from self.deepen(a, x, y))
