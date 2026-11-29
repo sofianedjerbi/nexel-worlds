@@ -3,6 +3,7 @@
 Run with `uv run pytest -m e2e` (needs Google Chrome). Every test fails on any page error.
 """
 
+import contextlib
 import os
 import shlex
 import socket
@@ -110,24 +111,35 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
-@pytest.fixture(scope="session")
-def server(tmp_path_factory):
-    """A fresh world (fixed seed) with dev tools on; stopped at the end."""
-    port, saves = free_port(), tmp_path_factory.mktemp("saves")
-    import game as game_module
-    game_module.SERVER_LOG = saves / "server.log"         # (what the server says is kept: a player who does not get in reads it)
+@contextlib.contextmanager
+def serve(saves):
+    """A fresh world (fixed seed) with dev tools on, its files in `saves`; stopped at the end."""
+    port = free_port()
     proc = subprocess.Popen([sys.executable, "-m", "nexel_worlds.server", "--saves", str(saves), "--world", "e2e",
                              "--port", str(port), "--seed", "7", "--dev"], cwd=ROOT,
-                            stdout=subprocess.DEVNULL, stderr=open(game_module.SERVER_LOG, "w"))
+                            stdout=subprocess.DEVNULL, stderr=open(saves / "server.log", "w"))
     for _ in range(100):
         try:
             socket.create_connection(("127.0.0.1", port), timeout=.2).close()
             break
         except OSError:
             time.sleep(.1)
-    yield f"http://127.0.0.1:{port}"
-    proc.terminate()
-    proc.wait(10)
+    try:
+        yield f"http://127.0.0.1:{port}"
+    finally:
+        proc.terminate()
+        proc.wait(10)
+
+
+@pytest.fixture(scope="module")
+def server(tmp_path_factory):
+    """A world of this test file's own (`serve`): what another file's tests left in theirs (land, things, animals, the
+    hour) is not in it, so which files a runner is dealt together (tools/e2e_shards.py) changes nothing."""
+    import game as game_module
+    saves = tmp_path_factory.mktemp("saves")
+    game_module.SERVER_LOG = saves / "server.log"         # (what the server says is kept: a player who does not get in reads it)
+    with serve(saves) as url:
+        yield url
 
 
 # What draws the land: E2E_CHROME_ARGS picks it (ci.yml: on runners with no GPU Chrome draws on the CPU, and the renderer
@@ -204,12 +216,14 @@ FRAMES = """() => new Promise((ok) => { const t = []; const f = (n) => { t.push(
 
 
 @pytest.fixture(scope="session")
-def machine(browser, server):
+def machine(browser, tmp_path_factory):
     """What a frame of the game costs this machine, measured once on a player's page at the game's own pace, sprinting
     over the land (the frames a test has), and the tests' pace fitted to it (clock.fit: on the runners, Chrome drawing
     on the CPU, it is about 1; on the Mac, 4)."""
     if clock.PACE > 1:
         page = browser._inner.new_page(viewport={"width": 1200, "height": 800})     # (not paced: its frames as they are)
+        world = serve(tmp_path_factory.mktemp("pace"))                               # (a world of its own, for the measure alone: a test file's world starts untouched)
+        server = world.__enter__()
         try:
             g = Game(page, server)
             g.join(new_name("pace"))
@@ -225,6 +239,7 @@ def machine(browser, server):
                 page.keyboard.up("Shift")
         finally:
             page.close()
+            world.__exit__(None, None, None)
         was = clock.PACE
         MACHINE.extend([ms, clock.fit(ms)])
         if clock.coming == was:                           # (the first test's next page, asked for at the pace before)

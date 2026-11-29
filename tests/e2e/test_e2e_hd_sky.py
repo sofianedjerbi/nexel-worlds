@@ -25,7 +25,7 @@ def ridge(g, cx, cy, z0, r=8, rx=30, step=4):
         g.rpc("dev_col", tiles=t, col=[h])
 
 
-@pytest.mark.realtime
+@pytest.mark.stepped
 def test_walking_past_a_tall_mountain_the_sky_does_not_move(browser, server):
     g = Game(browser.new_page(viewport={"width": 1440, "height": 900}), server)
     g.join(new_name("sky"), 3)
@@ -43,12 +43,17 @@ def test_walking_past_a_tall_mountain_the_sky_does_not_move(browser, server):
     ridge(g, x, y - 18, z0)
     g.rest()
     flat = g.js("HdLook.sky(0).line / zoom")
-    for sx, sy, key, ms in ((x, y + 8, "ArrowUp", 2400), (x + 24, y, "ArrowLeft", 4000)):   # to the ridge's foot; along it, its columns' heights coming and going north of you
+    # (each walk a way in tiles, waited for: it was 2.4 s and 4 s of the wall's clock, 16 frames of walking at a
+    #  runner's 150 ms, the `len(steps) > 30` under it red with nothing wrong on the screen)
+    for sx, sy, key, far in ((x, y + 8, "ArrowUp", 9), (x + 24, y, "ArrowLeft", 14)):   # to the ridge's foot; along it, its columns' heights coming and going north of you
         g.rpc("dev_teleport", x=sx, y=sy, z=z0); g.arrive(); g.rest()
         g.js(REC)
         g.page.keyboard.down(key)
-        g.page.wait_for_timeout(ms)
-        g.page.keyboard.up(key); g.rest()
+        try:
+            g.until(f"Math.abs(myPos().x - {sx}) + Math.abs(myPos().y - {sy}) >= {far}", 1200)
+        finally:
+            g.page.keyboard.up(key)
+        g.rest()
         rec = g.js("(() => { __on = false; return __sk; })()")
         moved = abs(rec[-1][2] - sx) + abs(rec[-1][3] - sy)
         assert moved >= 8, (key, moved)
@@ -61,9 +66,25 @@ def test_walking_past_a_tall_mountain_the_sky_does_not_move(browser, server):
     # blue mass behind": test_e2e_hd_horizon.py; then the whole sky came down with it, 9 art px a level climbed)
     g.rpc("dev_col", tiles=[[x + 20 + i, y + 2 + j] for j in range(-2, 3) for i in range(-2, 3)], col=[z0 + 12])
     g.rpc("dev_teleport", x=x + 20, y=y + 2, z=z0 + 12); g.arrive(); g.rest()
-    g.wait(f"HdLook.low === {z0} && Math.abs(HdLook.sky(0).edge / zoom - HdLook.line[1] - 2) < 1", 5000)   # (eased down as the eye goes up)
+    # (eased down as the eye goes up: a quarter second's easing of the game's own clock (hd_eye.js lines), 1/60 s a frame
+    #  here, some 60 frames for the 50 px it comes down. Waited 5 s of the wall's clock, that was 40 frames on a runner's
+    #  130 ms frames: red there, the edge still on its way (#317). In frames, and what it read said)
+    try:
+        g.until(f"HdLook.low === {z0} && Math.abs(HdLook.sky(0).edge / zoom - HdLook.line[1] - 2) < 1", 1200)
+    except AssertionError as e:
+        raise AssertionError("the sky's edge is not down on the far land: %s; low %s (the meadow's %s), edge %s, line %s, the sky's line %s (flat %s), you %s, land at rest %s" % (
+            e, g.js("HdLook.low"), z0, g.js("HdLook.sky(0).edge / zoom"), g.js("JSON.stringify(HdLook.line)"), g.js("HdLook.sky(0).line / zoom"), flat,
+            g.js("JSON.stringify(myPos())"), g.js("!HdLook.busy"))
+            + "; the land under the meadow's level that the line looks at (tile, level; from you, R): " + g.js(LOW, z0)) from None
     assert g.js("HdLook.sky(0).edge / zoom") > flat + 20
     assert g.js("HdLook.sky(0).line / zoom") == flat
+
+
+# hd_eye.js lowAhead's own look, said: the columns lower than `z0` among those it reads (none there: the sea's level)
+LOW = """(z0) => { const H0 = Voxels.host, R = HdLook.view.R, tx = Math.floor(myPos().x), ty = Math.floor(myPos().y), out = [];
+  for (let dy = 6; dy <= R + 40; dy += 4) for (let dx = -R; dx <= R; dx += 4) { const x = tx + dx, y = ty - dy, c = H0.column(x, y),
+    l = !c ? "none" : H0.water(x, y) ? "water " + H0.waterTop(x, y) : c.length ? c[c.length - 1] : "empty"; if (typeof l !== "number" || l < z0) out.push([x, y, l]); }
+  return JSON.stringify(out.slice(0, 12)) + " of " + out.length + ", from " + [tx, ty] + ", R " + R; }"""
 
 
 # each frame: the sky's line, the sun's height on the screen (vox_sky.js: the line less its share of the line), the
