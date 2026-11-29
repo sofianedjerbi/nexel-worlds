@@ -57,15 +57,17 @@ STAGE = """([LOOP, logo]) => {
   }
   const say = (p, text) => { bubbles.push({name: p.name, text, t: performance.now() / 1000}); babble(p.name, text, S.ox + p.x, S.oy + p.y, false); };
   const put = (x, y, block, cause, p) => S.put(x, y, {block}, cause, p.name);
+  // a wall: two blocks of planks over the tile, put (or taken: kind null) as a server says a built block (#457: no wall tile is made)
+  const wall = (x, y, kind, cause, p) => { for (const up of [1, 2]) onEvent({type: "floor", x: S.ox + x, y: S.oy + y, z: (levelAt(S.ox + x, S.oy + y) || 0) + up, kind, thing: " ", cause, by: p.name}); };
   // the hut across the path from the two talking (its walls clear of their bubbles): a wall, where to stand, the way to face
   const HUT = [[48, 36, 48, 37, "N"], [49, 36, 49, 37, "N"], [50, 36, 50, 37, "N"], [50, 37, 50, 38, "N"], [48, 37, 48, 38, "N"]];
   const START = {Tobi: [49, 38, "N"], Mira: [39, 40, "E"], Nell: [41, 40, "W"]};
   const was = new Map(HUT.map(([x, y]) => { const c = S.at(x, y)[0]; return [x + "," + y, GROUND.has(c) ? "none" : CH[c]]; }));   // (put back as it was)
   const SCENE = {
     *Tobi(p) {
-      for (const [x, y, sx, sy, d] of HUT) { yield* walk(p, sx, sy); yield* wait(p, 4, {doing: "place", dir: d}); put(x, y, "wood_wall", "place", p); yield* wait(p, 1, {doing: "look", dir: d}); }
+      for (const [x, y, sx, sy, d] of HUT) { yield* walk(p, sx, sy); yield* wait(p, 4, {doing: "place", dir: d}); put(x, y, "none", "place", p); wall(x, y, "plank", "place", p); yield* wait(p, 1, {doing: "look", dir: d}); }
       emote(p.name, "star"); say(p, "Done!"); yield* wait(p, 8, {doing: "look", dir: "S"});
-      for (const [x, y, sx, sy, d] of [...HUT].reverse()) { yield* walk(p, sx, sy); yield* wait(p, 4, {doing: "dig", with: "axe", dir: d, aim: [x, y]}); put(x, y, was.get(x + "," + y), "dig", p); }
+      for (const [x, y, sx, sy, d] of [...HUT].reverse()) { yield* walk(p, sx, sy); yield* wait(p, 4, {doing: "dig", with: "axe", dir: d, aim: [x, y]}); wall(x, y, null, "dig", p); put(x, y, was.get(x + "," + y), "dig", p); }
       yield* walk(p, ...START.Tobi.slice(0, 2));
     },
     *Mira(p) {
