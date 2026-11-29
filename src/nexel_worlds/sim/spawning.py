@@ -29,9 +29,9 @@ from .entities import CREATURES, Agent, Creature
 SIM_R = 48                       # creatures tick within this many tiles of someone awake (whole chunks)
 CAP_R = 40                       # caps count the creatures this close to a player
 SPAWN_MIN, SPAWN_MAX = 16, 40    # spawns land at least this far from everyone, at most this far from the player
-PASSIVE = ("chicken", "cow", "sheep", "chick", "calf")
+PASSIVE = ("chicken", "cow", "chick", "calf")
 PASSIVE_CAP, PASSIVE_EVERY = 2, sec(240)
-HERD = {"chicken": (2, 3), "cow": (1, 2), "sheep": (2, 3)}
+HERD = {"chicken": (2, 3), "cow": (1, 2)}
 PACK = (1, 1)                    # wild enemies come alone
 CHUNK_HERD = 0.05                # the chance a newly generated chunk gets a herd (if it has a meadow for it)
 # kind: how often it is tried, how many may be around a player, by day only, how many spots one try looks at
@@ -91,7 +91,7 @@ class Spawning:
         if self.tick % PASSIVE_EVERY == 0:
             for a in online:
                 if self.count_near(a, PASSIVE) < PASSIVE_CAP:
-                    self.spawn_pack(self.rng.choice(("chicken", "chicken", "cow", "sheep")), a)
+                    self.spawn_pack(self.rng.choice(("chicken", "chicken", "cow")), a)
         for kind, w in WILD_SPAWNS.items():
             if self.tick % w["every"] == 0 and not (w.get("day") and self.is_night()) and not (w.get("night") and not self.is_night()):
                 a = online[(self.tick // w["every"]) % len(online)]
@@ -210,8 +210,7 @@ class Spawning:
         dice = random.Random(self.seed * 7_919 + cx * 104_729 + cy * 1_299_709)
         if dice.random() >= CHUNK_HERD:
             return
-        roll = dice.random()
-        kind = "chicken" if roll < 0.6 else "cow" if roll < 0.85 else "sheep"
+        kind = "chicken" if dice.random() < 0.6 else "cow"
         for _ in range(8):
             x, y = cx * CHUNK + dice.randrange(CHUNK), cy * CHUNK + dice.randrange(CHUNK)
             if self.in_sight(x, y):

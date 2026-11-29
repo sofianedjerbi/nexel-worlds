@@ -49,7 +49,6 @@ stone_sword
 copper_sword
 titanium_sword
 hide
-wool
 gold_coin
 wire
 eclipse_core

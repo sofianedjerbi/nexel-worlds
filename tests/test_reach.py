@@ -69,7 +69,7 @@ def test_every_reach_is_the_one_tables(world):
     """tiles.py REACH (and a tile more, a walking player's lead): a hand to an animal, a blow, a station."""
     from nexel_worlds.tiles import LEAD, LONG, REACH
     sim, a = world
-    cow = put(sim, "cow", a.x + REACH["animal"] + LEAD, a.y, cooldown=10 ** 6)      # (it stands still: a cow that wanders a tile nearer while it eats is in reach again)
+    cow = put(sim, "cow", a.x + REACH["animal"] + LEAD, a.y)
     a.add("wheat", 2)
     assert run(sim, a, "feed", {"target": cow.id, "item": "wheat"})["ok"]                  # (it was 2, with no lead: it failed now and then on the walk)
     cow.x += 1
