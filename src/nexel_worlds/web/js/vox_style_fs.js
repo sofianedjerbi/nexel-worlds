@@ -29,7 +29,7 @@ const VoxStyleFS = (() => {
   float whole(float t, float r) { if (r < 1.05) return floor(t); if (r > 4.) return 3.; float p = floor(t / r + .001), q = floor((LV - t) / r + .001); return q < .5 ? LV - 1. : q < 1.5 && p > .5 ? LV - 2. : min(p, LV - 3.); }
   // ...and its columns seen at a slant (a wall that faces west or east, a far one): one px of paint in each block of k (k: 2, 4, 8, 16: as many px across as the picture has), never a px between
   float pick(float t, float r) { if (r < 1.5) return floor(t); float k = r > 3. ? 16. : exp2(ceil(log2(r))); return min(15., floor(t / k) * k + floor(k * .5)); }   // (past 3 px of paint a px: one column a tile, the face in its courses' bands: it was noise, a tile's 16 columns in 3 px)
-  void main() {
+  void main0() {
     vec2 gx = dFdx(vu), gy = dFdy(vu); highp vec3 wx = dFdx(wp), wy = dFdy(wp);   // (before anything is left out: a px's neighbours must still be there to say how fast its paint runs)
     float kind = va.z, ck = mod(floor(gl_FragCoord.x / 2.) + floor(gl_FragCoord.y / 2.), 2.); vec2 lu = mod(vu, 16.);
     if (!(abs(kind - 7.) < .5) && !(kind > 2.5 && kind < 3.5 && ve > 8.5) && !(kind > 8.5 && kind < 9.5) && (wp.x < cl.x + .001 || wp.x > cl.y - .001 || wp.z < cl.z + .001 || wp.z > cl.w + .001)) discard;   // (cl: the columns and rows of the land asked for: the lists are whole chunks of 8 x 8 tiles (vox_style_land.js), what is outside is left out here; not the far patches, not a ghost)
@@ -129,6 +129,10 @@ const VoxStyleFS = (() => {
     if (vl > .5) col = c.rgb * max(day * va.y, amb);
     if (pw.x > .5 && pw.x < 1.5 && xr > .5 && (sj == 0. || sj < -2.5) && wn < .5 && kind < 1.5 && kept(gl_FragCoord.xy, vw)) col = c.rgb * .62 * clamp(max(day, amb + (1. - amb) * lan), .8, 1.);   // A: the kept land's last px at a cut's side, its own rock in shade (face rule 5)
     o = vec4(mix(col, fogc, .55 * smoothstep(fn, ff, distance(wp, eye))), bp > .5 ? fa : raw ? .97 : 1.);   // (the haze tints the far land, never more than half: it took it whole to the haze's one colour, the far land's px gone: pale flat slabs)
-  }`;
+  }
+  // the hour's wash (hwash: its colour, how much of it), on each px as it is drawn and not as one more picture the screen's size over the
+  // frame (#399): a px laid whole takes the wash by its own alpha, one blended over what is there (hmix) takes it whole, and what is there
+  // has its own already: the frame is the one a wash laid over all of it at the end gives. No wash (the day): the px as it is
+  uniform vec4 hwash; uniform float hmix; void main() { main0(); o.rgb = mix(o.rgb, hwash.rgb * (hmix > .5 ? 1. : o.a), hwash.a); }`;
   return {FS};
 })();

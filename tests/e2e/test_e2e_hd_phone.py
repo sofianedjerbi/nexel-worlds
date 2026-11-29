@@ -112,7 +112,7 @@ def test_a_frame_costs_a_phone_little_one_small_picture_nothing_the_screens_size
     size; every tile walked made the whole land again."""
     ctx, g = phone(browser, server)
     try:
-        g.hour(.3, still=True)                            # (by day: at dusk and night the hour's light is two draws more a frame: the count is read at a named hour, #397, #399)
+        g.hour(.3, still=True)                            # (by day: at dusk and night the hour's light is one draw more a frame, the light's picture: the count is read at a named hour, #397, and the night's below, #399)
         g.wait("HdLook.live && !HdLook.busy && HdView.el")
         assert g.js("[HdView.el.width, HdView.el.height, HdView.el.style.width, HdView.el.nextElementSibling === cv, getComputedStyle(HdView.el).imageRendering]") == [195, 422, "390px", True, "pixelated"]   # ONE canvas for the world, an art px a px, under the game's
         c = max(((g.page.evaluate(COST), g.frames(3))[0] for _ in range(3)), key=lambda c: c["same"])     # (the best of three rounds, README.md rule 6: on a busy machine a frame comes so late that something has always moved since the last: 1 still frame in 60, with two browsers at work. Three frames between two rounds: the count's last frame puts the game's own back)
@@ -128,5 +128,12 @@ def test_a_frame_costs_a_phone_little_one_small_picture_nothing_the_screens_size
         assert 1 <= g.js("HdLook.made") <= 9, g.js("HdLook.made")       # a tile changed: its chunk and the ones round it, not the land (some 40 chunks)
         x, y = g.pos(); b0 = g.js("HdLook.builds"); g.page.keyboard.down("a"); g.wait(f"myAt.x <= {x - 1}"); g.page.keyboard.up("a"); g.wait(f"HdLook.builds > {b0} && !HdLook.busy")
         assert g.js("HdLook.made") <= 16 and g.js("HdLook.catSeen()") > .8, g.js("HdLook.made")   # a tile walked: only the chunks coming into view (a column or a row of them at the most, and where a tile just changed)
+        # and by night no more draws than that: the hour's wash is in the shaders, on each px as it is drawn, and the light's picture
+        # (a lamp on you) is the one draw the night adds (they were two, 11 draws a frame, #399)
+        for phase in (.75, 0):                               # (nightfall, and the night's end: the hours the wash and the lamps are both on)
+            g.hour(phase, still=True); g.wait("!HdLook.busy")
+            assert g.js("(() => { const h = Light.now(); return !!(h.lamps && h.wash[3] > .004); })()"), f"hour {phase}: no wash or no lamp's light, nothing is measured: " + g.js("JSON.stringify(Light.now())")
+            n = max(((g.page.evaluate(COST), g.frames(3))[0] for _ in range(3)), key=lambda c: c["calls"])     # (the costliest of three rounds)
+            assert 0 < n["calls"] <= 10, f"hour {phase}: a night frame's draws: {n}"
     finally:
         ctx.close()

@@ -4,7 +4,7 @@
 // how far from the eye the nearest of those boxes is (two numbers a px: the boxes as they are, and the same a little wider: the window's rim).
 // The land's painter (vox_style_glsl.js) then leaves out what is nearer than that: you look through a hole of your cave's own shape, straight to its floor
 // and walls; outside it the world is untouched. Walking moves nothing but the eye; a space that changed changes these few boxes, never the land.
-//   VoxStyleWin.create(gl) -> {set(tiles: [[x, y, lo, hi, sky: 1 under the open sky]...], per), n, ver, tiles, pass(m, ctr, bend, w, h): the mask's picture is made (unit 4 holds it after), back(rgb): what is behind the land taken away}
+//   VoxStyleWin.create(gl) -> {set(tiles: [[x, y, lo, hi, sky: 1 under the open sky]...], per), n, ver, tiles, pass(m, ctr, bend, w, h): the mask's picture is made (unit 4 holds it after), back(rgb, wash): what is behind the land taken away, under the hour's wash}
 const VoxStyleWin = (() => {
   const H = VoxStyleGLSL.H, FAR = "255.9";
   const MV = `#version 300 es
@@ -17,8 +17,8 @@ const VoxStyleWin = (() => {
   const BV = `#version 300 es
   in vec3 p; void main() { gl_Position = vec4(p.xy, .9999, 1.); }`;
   const BF = `#version 300 es
-  precision mediump float; uniform sampler2D mk; uniform vec3 bc; out vec4 o;
-  void main() { vec4 k = texelFetch(mk, ivec2(gl_FragCoord.xy), 0); if (k.b + k.a == 0.) discard; o = vec4(bc, 1.); }`;
+  precision mediump float; uniform sampler2D mk; uniform vec3 bc; uniform vec4 hwash; out vec4 o;
+  void main() { vec4 k = texelFetch(mk, ivec2(gl_FragCoord.xy), 0); if (k.b + k.a == 0.) discard; o = vec4(mix(bc, hwash.rgb, hwash.a), 1.); }`;   // (hwash: the hour's wash, vox_style_fs.js)
   function create(gl) {
     const prog = (vs, fs) => { const p = gl.createProgram(); for (const [ty, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const sh = gl.createShader(ty); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); gl.attachShader(p, sh); } gl.bindAttribLocation(p, 0, "p"); gl.linkProgram(p); return p; };
     const mp = prog(MV, MF), bp = prog(BV, BF), U = {}, u = (p, n) => U[n] || (U[n] = gl.getUniformLocation(p, n));
@@ -49,7 +49,7 @@ const VoxStyleWin = (() => {
       gl.colorMask(true, true, true, true); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0);
     }
     // behind land that was left out and has nothing behind it (rock has no faces inside): the dark of the earth, as far as anything
-    function back(rgb) { gl.useProgram(bp); gl.uniform1i(u(bp, "mk"), 4); gl.uniform3fv(u(bp, "bc"), rgb); gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 6); }
+    function back(rgb, wash) { gl.useProgram(bp); gl.uniform1i(u(bp, "mk"), 4); gl.uniform3fv(u(bp, "bc"), rgb); gl.uniform4fv(u(bp, "hwash"), wash); gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 6); }
     return {set, pass, back, get n() { return tiles.length; }, get ver() { return ver; }, get tiles() { return tiles; }};
   }
   return {create};
