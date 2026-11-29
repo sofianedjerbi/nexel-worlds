@@ -240,8 +240,9 @@ def test_a_built_house_has_its_roof_outside_and_is_open_inside(browser, server):
 
 def test_the_aim_goes_round_the_piece_as_it_is_drawn(browser, server):
     """Pointing at a chest (a card) and at a wall (a box in the land): the aim's corners go round what is drawn, not
-    round the old flat picture's place: the chest's own px (14 wide, 11 high), the wall's blocks (a tile wide, two
-    blocks high, the top one's top over its front: a wall is blocks, #457)."""
+    round the old flat picture's place: the chest's own px (14 wide, 11 high), the wall's block that is aimed at (a tile
+    wide, one block high, its top over its front: a wall is blocks, #457, and the aim is one of them: corners round both
+    blocks of the wall are "way much taller than a block", the owner, #535)."""
     g = hd(browser, server)
     try:
         x, y = g.pos()
@@ -256,7 +257,7 @@ def test_the_aim_goes_round_the_piece_as_it_is_drawn(browser, server):
         g.page.keyboard.down("Shift"); g.page.mouse.move(q[0] + 1, q[1]); g.page.mouse.move(q[0], q[1]); g.until(f"(() => {{ const a = aimedTile(); return !!a && a.p.x === {x - 2} && a.p.y === {y - 1}; }})()")      # (Shift: take it down: the wall itself is aimed at)
         r = g.js("HdLook.aim"); g.page.keyboard.up("Shift")
         assert g.js("([x, y]) => { const a = aimedTile(); return a && a.p.x === x && a.p.y === y; }", [x - 2, y - 1]), "the pointer on a wall's front names the wall"
-        assert r and 16 * z <= r["w"] <= 19 * z and 32 * z <= r["h"] <= 37 * z and r["x"] - z <= q[0] <= r["x"] + r["w"] + z, f"the aim {r}, the pointer {q}, zoom {z}"   # (16 px wide and the lean of its sides; two blocks up, 13 px each, and its top's 16 px seen from the south, 9 px)
+        assert r and 16 * z <= r["w"] <= 19 * z and 19 * z <= r["h"] <= 24 * z and r["x"] - z <= q[0] <= r["x"] + r["w"] + z, f"the aim {r}, the pointer {q}, zoom {z}"   # (16 px wide and the lean of its sides; the one block aimed at, the wall's top one: its 13 px up, and its top's 16 px seen from the south, 9 px: 22, the same 3 under and 2 over as the two blocks' 32 to 37 had, #535)
     finally:
         g.page.close()
 
