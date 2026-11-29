@@ -126,8 +126,8 @@ const Floors = (() => {
     if (shift) return {text: c[0] === "roof" ? "Take the roof block" : c[0] === "stairs" ? "Take up the step" : "Take up the planks", z, ground: Math.abs(z - h) <= 1 || !get(p.x, p.y, z - 1), run: (d) => act("dig", {dir: d, z})};
     return {text: "Walk here", walk: true, run: () => act("move_to", {x: p.x, y: p.y, z})};
   }
-  // a wall of blocks (#457): the blocks that stand on the floor at L, one on the other, up to z (not shingles, not a step); wall: one on the tile's own ground, two high or more
-  const stands = (x, y, z, L) => { for (let v = L + 1; v <= z; v++) { const c = get(x, y, v); if (!c || c[0] === "roof" || c[0] === "stairs") return false; } return true; };
+  // a wall of blocks (#457): the blocks that stand on the floor at L, one on the other, up to z, of any kind (shingles as planks: #525, a roof is a block as the others) but a step, which is walked up; wall: one on the tile's own ground, two high or more
+  const stands = (x, y, z, L) => { for (let v = L + 1; v <= z; v++) { const c = get(x, y, v); if (!c || c[0] === "stairs") return false; } return true; };
   const wall = (x, y) => { const L = floorAt(x, y); return stands(x, y, L + 2, L); };
   return {STOREY, K, WHY, UNHELD, no, stands, wall, any: (x, y) => !!colOf(x, y), get, set, load, cells, built, thingAt, fits, standOf, between, rise, alpha, eye, cell, intent, get ver() { return ver; }};
 })();
