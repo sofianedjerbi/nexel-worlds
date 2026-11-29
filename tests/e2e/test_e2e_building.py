@@ -1,4 +1,5 @@
 """Building: crafting with the keyboard, placing things in front of you, structures, farming, containers."""
+import json
 
 
 def craft_with_keys(game, recipe):
@@ -104,6 +105,17 @@ def test_paths_and_planks(game):
     assert game.js(f"gndAt({x - 1}, {y})") == "n"
 
 
+def chest_state(game):
+    """All a chest's window read, as words (a red says it whole)."""
+    return game.js("""JSON.stringify({open: isOpen('chest'), tile: chestTile, chest: chestItems, at: chestAt, busy: chestBusy, moved: chestMoved,
+      inv: meObs.self.inventory, says: $('chestsays').textContent, toast: $('toastt').textContent, cells: [...document.querySelectorAll('#chestin .cell span, #chestpack .cell span')].map((c) => c.textContent)})""")
+
+
+def chest_is(game, **items):
+    """Until the window shows exactly these in the chest, its last action answered."""
+    game.until(f"isOpen('chest') && !chestBusy && JSON.stringify(Object.entries(chestItems).sort()) === JSON.stringify({json.dumps(sorted([k, v] for k, v in items.items()))})")
+
+
 def test_chest_store_and_take(game):
     game.give(chest=1, stone=5)
     game.hold_item("chest")
@@ -114,8 +126,52 @@ def test_chest_store_and_take(game):
     game.press("e", 800)
     assert game.inv("stone") == 0
     game.press("0", 200)
-    game.press("e", 800)                                 # empty hands: open (take out)
-    assert game.inv("stone") == 5
+    game.press("e", 200)                                 # empty hands: its window opens (#503: it took everything out, in a line of words)
+    chest_is(game, stone=5)
+    assert game.inv("stone") == 0, chest_state(game)     # (opening takes nothing)
+    game.press("e", 200)                                 # E on the lit cell: the stack comes out
+    chest_is(game)
+    assert game.inv("stone") == 5, chest_state(game)
+
+
+def test_a_chests_window_moves_stacks_both_ways_and_says_what_changed(game):
+    """#503: the chest's things over yours; a click (E) moves the stack across, a right-click (X) half of it, "take
+    all" and "put alike" do as they say, the line under the cells says what a click does, and closing says what
+    changed, all in all. Every step waits for the window's own state (the server answered and it is drawn), never
+    for time."""
+    x, y = game.pos()
+    game.stamp(1, 0, ["C"])
+    game.face(1, 0)
+    game.press("0", 200)
+    game.give(wood=7, coal=3, egg=1)
+    for item, n in (("wood", 4), ("coal", 3)):          # into it, as the server's own hand
+        assert game.js("(a) => rpc('act', a)", {"tool": "store", "args": {"x": x + 1, "y": y, "item": item, "n": n}})["ok"]
+    game.until("!busy && (meObs.self.inventory.coal || 0) === 0 && meObs.self.inventory.wood === 3")
+    game.press("e", 200)
+    chest_is(game, wood=4, coal=3)
+    said = chest_state(game)
+    assert '"zone":"chest","i":0' in said and "Wood, 4. " in said and "take them out" in said and "take 2." in said, said
+    game.press("x", 200)                                 # half of the wood: 2 of 4
+    chest_is(game, wood=2, coal=3)
+    assert game.inv("wood") == 5, chest_state(game)
+    game.press("ArrowDown", 200)                         # off the chest's last row: onto your pack
+    game.until("chestAt.zone === 'pack'")
+    game.js("chestAt = {zone: 'pack', i: chestPack().indexOf('egg')}, chestDraw()")
+    assert "Egg. " in chest_state(game) and "put it in" in chest_state(game), chest_state(game)
+    game.page.click("#chestpack .cell.cur")              # a click: the egg goes in
+    chest_is(game, wood=2, coal=3, egg=1)
+    assert game.inv("egg") == 0, chest_state(game)
+    game.page.click("#chestalike")                       # every kind of yours the chest holds: the wood, and only it
+    chest_is(game, wood=7, coal=3, egg=1)
+    assert game.inv("wood") == 0, chest_state(game)
+    game.page.click("#chestall")
+    chest_is(game)
+    assert (game.inv("wood"), game.inv("coal"), game.inv("egg")) == (7, 3, 1), chest_state(game)
+    game.press("Escape", 200)
+    game.until("!isOpen('chest')")
+    said = chest_state(game)                             # in all: 4 wood and 3 coal out (the egg went in and came back)
+    assert "Chest: took " in said and "4 wood" in said and "3 coal" in said and "egg" not in json.loads(said)["toast"] and "put" not in json.loads(said)["toast"], said
+    assert game.tile(1, 0) == "C"
 
 
 def test_a_wall_goes_by_a_dug_pit_as_a_block_does(game):

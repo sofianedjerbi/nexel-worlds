@@ -42,6 +42,9 @@ def test_e_opens_a_chest_x_takes_it_apart(game):
     assert rows(game) == ["E Open chest", game.js("capOf('alt')") + " Break chest open (slow)"], rows(game)
     game.press("e", 400)
     assert game.tile(1, 0) == "C"                                            # E opened it: it stands
+    game.until("isOpen('chest')")                                            # (its window: chest.js; shut, the keys are the land's again)
+    game.press("Escape", 200)
+    game.until("!isOpen('chest')")
     game.page.keyboard.down("x")
     game.wait(f"combAt({x + 1}, {y}) !== 'C'", 15000)
     game.page.keyboard.up("x")
