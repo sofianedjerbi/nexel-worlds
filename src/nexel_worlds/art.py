@@ -25,7 +25,7 @@ PACK = [
 # packs' palette by tools/pixel_art.py and is made there too)
 DERIVED = [
     "ash.png", "water_deep.png", "tilled_wet.png", "deep_mask.png", "cursor.png", "cursor_point.png", "panel.png",
-    "slot.png", "slot_sel.png", "fruit_bare.png", "thin_fall.png", "stump_thin.png", "gen.png", "boot_cat.png",
+    "slot.png", "slot_sel.png", "fruit_bare.png", "thin_fall.png", "stump_thin.png", "fences_tall.png", "gen.png", "boot_cat.png",
 ]
 FILES = PACK + DERIVED
 
