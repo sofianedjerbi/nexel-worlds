@@ -141,8 +141,10 @@ const HdLook = (() => {
     // NEVER THE LAND UNPAINTED: after a teleport, waking again, arriving, the picture on the screen stays as it was (no new frame: the land, you, the words) until a land made HERE is done, with the blocks
     // round you come (2.5 s at the most). For 0.3 to 1 s the trees and you stood on the backdrop's flat grey and the sea's blue band, the land not made yet
     // (only after a JUMP: more than 3 tiles in one frame, or the first. Walking it never holds: on a slow phone a land took a second, you ran 12 tiles meanwhile, and the picture stood still most of a sprint)
+    // (the 2.5 s count only while no land is being made, `gen`: a land on its way is waited for however long it takes. Counted from the jump,
+    // a land of over 2.5 s on a slow machine let the hold go and the backdrop showed until it came: #553)
     if (!wasAt || Math.abs(tx - wasAt[0]) > 3 || Math.abs(ty - wasAt[1]) > 3) jump = true; wasAt = [tx, ty];
-    held = jump && !p.free && (!landAt || Math.abs(landAt[0] - tx) > 8 || Math.abs(landAt[1] - ty) > 8); if (!held) heldAt = 0; else if (!heldAt) heldAt = now; if (held && now - heldAt > 2500) held = false; if (!held) jump = false;
+    held = jump && !p.free && (!landAt || Math.abs(landAt[0] - tx) > 8 || Math.abs(landAt[1] - ty) > 8); if (!held) heldAt = 0; else if (!heldAt || gen) heldAt = now; if (held && now - heldAt > 2500) held = false; if (!held) jump = false;
     // THE FIRST SCREEN'S FIRST PICTURE (p.rush: the island not shown yet, under the wait, index.html #boot): what is done once (the painter's start, each thing's card, the people's pictures) is
     // spread over frames, none much over 0.1 s on a phone's CPU (it was one frame of 0.3 s): -1 the painter made, the land begun, nothing drawn (the game's own first frame is in
     // this one); 0 its first picture with nothing on it (the painter's start), not shown, the land not made on; 1 the land made on, what stands made, 8 ms of new things a frame; 2 the people, 8 ms of new ones a frame; 3 whole. The island is not shown before (busy): no frame of it half made is seen
