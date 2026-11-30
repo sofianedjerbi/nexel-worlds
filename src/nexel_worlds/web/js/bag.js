@@ -80,6 +80,7 @@ addEventListener("drop", (e) => { if (bagDragged == null || e.target.closest("#b
 function bagCell(at, name, n) {
   const d = name ? craftCell(name, n > 1 ? n : null) : Object.assign(document.createElement("div"), {className: "cell"});
   const idx = at.zone === "wear" ? -1 : bagIndex(at);
+  if (name) { Worn.icon(d.querySelector("canvas"), name); d.insertAdjacentHTML("beforeend", Worn.bar(name)); }      // (worn as it is, and its bar: worn.js, #505)
   if (!name && at.zone === "wear") { d.appendChild(iconCanvas(BAG.ghost[BAG.wear[at.i]])); d.classList.add("ghost"); d.title = "Nothing worn here"; }
   if (at.zone === bagAt.zone && at.i === bagAt.i) d.classList.add("cur");
   if (at.zone === "bar" && at.i === handSlot) d.classList.add("held");      // (the slot in hand, an empty one too)
@@ -102,7 +103,7 @@ function drawBag() { bagDraw(false); }
 function bagDraw(now) {
   const el = $("bag"); if (!meObs || el.style.display !== "block") return;
   const inv = meObs.self.inventory, worn = bagWorn(), pages = bagPages(); bagPage = Math.min(bagPage, pages - 1);
-  const sig = JSON.stringify([inv, worn, slots, handSlot, bagAt, bagMove, bagPage, meObs.self.can]);
+  const sig = JSON.stringify([inv, worn, slots, handSlot, bagAt, bagMove, bagPage, meObs.self.can, Worn.sig()]);
   if (!now && el.dataset.sig === sig) return; el.dataset.sig = sig;
   $("bagwear").replaceChildren(...BAG.wear.map((slot, i) => bagCell({zone: "wear", i}, worn[slot] || null, 1)));
   $("bagpack").replaceChildren(...[...Array(PACK)].map((_, i) => { const n = slots[BAR + bagPage * PACK + i] || null; return bagCell({zone: "pack", i}, n, inv[n]); }));

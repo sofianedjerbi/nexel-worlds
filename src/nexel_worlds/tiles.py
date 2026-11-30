@@ -48,7 +48,7 @@ GROUNDS = [
     Ground("cobble", "_", diggable=False),
     Ground("ash", "'"),
     Ground("deep_water", "=", walkable=False, diggable=False, liquid=True),
-    Ground("wet_tilled", "u"),  # watered soil: crops grow twice as fast; dries when the crop grows
+    Ground("wet_tilled", "u"),  # watered soil: crops grow twice as fast; dries when the crop grows (a stage: sim/constants.py CROP_STAGE)
     Ground("floor", "n", diggable=False),  # wooden floor laid from planks
     Ground("cave_floor", "-", diggable=False),  # underground (layers.py)
     Ground("mid_water", "(", walkable=False, diggable=False, liquid=True),   # between shallow and deep

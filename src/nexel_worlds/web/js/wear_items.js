@@ -131,7 +131,7 @@ wearingEl.id = "wearing";
 wearingEl.style.cssText = "position:fixed; right:12px; bottom:64px; display:none; gap:4px; z-index:5";
 document.body.appendChild(wearingEl);
 setInterval(() => {
-  const worn = typeof meObs !== "undefined" && meObs && meObs.self.wearing || {}, sig = JSON.stringify(worn);
+  const worn = typeof meObs !== "undefined" && meObs && meObs.self.wearing || {}, sig = JSON.stringify(worn) + (typeof Worn !== "undefined" ? Worn.sig() : "");
   if (wearingEl.dataset.sig === sig) return;
   wearingEl.dataset.sig = sig;
   wearingEl.innerHTML = "";
@@ -139,8 +139,8 @@ setInterval(() => {
   for (const slot of ["head", "top", "pants", "shoes", "effect"]) {
     if (!worn[slot]) continue;
     const d = document.createElement("div"); d.className = "slot"; d.dataset.slot = slot;
-    d.appendChild(slotIcon(worn[slot]));
-    d.insertAdjacentHTML("beforeend", `<span class="tip">${esc(label(worn[slot]))} · click to take off</span>`);
+    d.appendChild(Worn.icon(slotIcon(worn[slot]), worn[slot]));
+    d.insertAdjacentHTML("beforeend", `<span class="tip">${esc(label(worn[slot]) + Worn.tip(worn[slot]))} · click to take off</span>${Worn.bar(worn[slot])}`);
     d.onclick = () => act("unwear", {slot});
     wearingEl.appendChild(d);
   }
