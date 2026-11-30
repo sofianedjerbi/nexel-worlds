@@ -32,7 +32,16 @@ def test_a_level_glides_and_the_sign_shows_where_you_are_and_where_it_stops(game
     game.wait("cv.getAnimations().length === 0 && getComputedStyle(cv).transform === 'none'", 2000)   # (the glide over: the picture at its size)
     game.press("-", 300)                                       # a player is never a few pixels tall: 2 is the widest
     assert game.js("zoom") == 2 and game.js("$('zoomer').classList.contains('nod')")
-    game.page.click("#zoomer b[data-d='1']")                   # the sign's own +
+    # the sign's own +, pressed where it is on the screen. The sign goes away 1.8 s of the machine's time after the last
+    # key: a click sent from here came after that on a slow runner, and fell on the land behind (main 46340980278). So
+    # in one go on the page: the key again (the sign shown anew, the view still at its widest), the sign's + is what is
+    # under the pointer at its middle, and the pointer goes down there.
+    hit = game.js("""(() => { dispatchEvent(new KeyboardEvent('keydown', {key: '-', code: 'Minus', bubbles: true, cancelable: true}));
+      const b = document.querySelector("#zoomer b[data-d='1']"), r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, at = document.elementFromPoint(x, y);
+      const ok = zoom === 2 && $('zoomer').classList.contains('show') && at === b;
+      if (ok) at.dispatchEvent(new PointerEvent('pointerdown', {clientX: x, clientY: y, bubbles: true, cancelable: true}));
+      return ok ? 'ok' : JSON.stringify({zoom, to: ZOOM.to, busy: ZOOM.busy, sign: $('zoomer').className, events: getComputedStyle($('zoomer')).pointerEvents, at: at && (at.id || at.tagName), x, y}); })()""")
+    assert hit == "ok", f"the sign's + is not what a click at its middle reaches: {hit}"
     game.wait("zoom === 3", 2000)
     assert game.js("document.querySelectorAll('#zoomer i.on').length") == 2 and game.js("document.querySelectorAll('#zoomer i').length") == 5
     for _ in range(6):

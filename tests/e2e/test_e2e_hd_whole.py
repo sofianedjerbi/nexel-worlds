@@ -85,17 +85,20 @@ def test_no_frame_shows_the_land_unpainted_after_a_teleport(browser, server):
     cdp = g.page.context.new_cdp_session(g.page)
     cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})          # (a slower machine: the land takes frames to come)
     try:
-        g.js("""(() => { window.__v = []; window.__vo = true; const f = () => { const el = HdView.el, B = HdView.backdrop; if (el && B) { const y0 = Math.floor(el.height * .45), d = el.getContext('2d').getImageData(0, y0, el.width, el.height - y0).data; let n = 0;
-          for (let i = 0; i < d.length; i += 4) for (const b of B) if (Math.abs(d[i] - b[0]) < 3 && Math.abs(d[i + 1] - b[1]) < 3 && Math.abs(d[i + 2] - b[2]) < 3) n++; __v.push(n); } if (__vo) requestAnimationFrame(f); }; requestAnimationFrame(f); return 1; })()""")
+        g.js("""(() => { window.__v = []; window.__vs = []; window.__t0 = window.__tl = performance.now(); window.__vo = true; const f = () => { const el = HdView.el, B = HdView.backdrop; if (el && B) { const y0 = Math.floor(el.height * .45), d = el.getContext('2d').getImageData(0, y0, el.width, el.height - y0).data; let n = 0;
+          for (let i = 0; i < d.length; i += 4) for (const b of B) if (Math.abs(d[i] - b[0]) < 3 && Math.abs(d[i + 1] - b[1]) < 3 && Math.abs(d[i + 2] - b[2]) < 3) n++; __v.push(n);
+            if (n > 50) __vs.push(`frame ${__v.length - 1}: ${n} px of the backdrop, ${Math.round(performance.now() - __t0)} ms in, last frame ${Math.round(performance.now() - __tl)} ms ago, held ${HdLook.held}, busy ${HdLook.busy}, behind ${HdLook.back}, built in ${Math.round(HdLook.ms)} ms, you drawn at (${(() => { const q = ents.get('agent' + myId); return q && [q.tx, q.ty]; })()})`);
+            __tl = performance.now(); } if (__vo) requestAnimationFrame(f); }; requestAnimationFrame(f); return 1; })()""")
         for tx, ty in ((x + 150, y + 120), (x - 160, y + 90)):
             g.rpc("dev_teleport", x=tx, y=ty)
             g.arrive()
             g.until("!HdLook.busy && !HdLook.held")
             g.frames(10)
         v = g.js("(() => { __vo = false; return __v; })()")
+        said = g.js("__vs.slice(0, 10).join('; ')")           # (#553: what the look was doing on each frame that showed the backdrop)
     finally:
         cdp.send("Emulation.setCPUThrottlingRate", {"rate": 1})
-    assert len(v) > 30 and max(v) <= 50, (len(v), [n for n in v if n > 50][:10])
+    assert len(v) > 30 and max(v) <= 50, f"{len(v)} frames, {[n for n in v if n > 50][:10]}: {said}"
 
 
 def test_a_pit_floor_is_darker_than_the_meadow_by_day_and_by_night(browser, server):
