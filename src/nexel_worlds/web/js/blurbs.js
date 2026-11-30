@@ -26,6 +26,7 @@ const BLURB = {
   iron_sword: "For arguments you intend to win.",
   titanium_sword: "For arguments that are already over.",
   roof: "A block a storey up. Keeps the sky off.",
+  glass: "A block you can see through.",
   ladder: "Lean it on something tall. Up you go.",
   stairs: "By a higher floor, the flight builds itself.",
   door: "A wall that changes its mind.",

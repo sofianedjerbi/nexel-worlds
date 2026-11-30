@@ -31,6 +31,14 @@ const HdBlocks = (S, T) => {
         push(out, {x: x0, y: y0, z: (z - 1) * UP, w, d, h, top: cut(P, x0, x0 + w, y0, y0 + d), front: cut(P, x0, x0 + w, FH - h, FH), west: flat(tone, d, h, tone), east: flat(tone, d, h, tone)}); }
       return;
     }
+    if (kind === "glass") {           // glass (#135): a block you see through. A face keeps a px only where it has a colour: clear where it is 0, what is behind it shows. No shadow: the light goes through
+      const N = FH - UP, TINT = 0xfff2eacf, WHITE = 0xffffffff, gl = (dx, dy, dz = 0) => g(dx, dy, dz) === "glass";      // (N: a tile's px, the block's picture less its face. All glass: a pale edge, no frame; the edge only where the glass ends, so panes side by side are one sheet)
+      const face = (W, H, l, r, t, b) => room("glass" + [W, H, +l, +r, +t, +b], W, H, (put) => { for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const d = i + j - (H >> 1), in1 = j > 1 && j < H - 2;      // (d: the glint's diagonal, two px of it and a short one lower)
+        put(i, j, (t && j === 0) || (b && j === H - 1) || (l && i === 0) || (r && i === W - 1) ? TINT : in1 && (d === 1 || d === 2) && i > 1 && i < 11 ? (d === 1 ? WHITE : TINT) : in1 && d === 5 && i > 6 && i < 10 ? TINT : 0); } });
+      const t = !gl(0, 0, 1), b = !gl(0, 0, -1), w = !gl(-1, 0), e = !gl(1, 0), n = !gl(0, -1), s = !gl(0, 1);
+      push(out, {x: 0, y: 0, z: (z - 1) * UP, w: N, d: N, h: UP, top: g(0, 0, 1) ? null : face(N, N, w, e, n, s), front: g(0, 1) ? null : face(N, UP, w, e, t, b), west: g(-1, 0) ? null : face(N, UP, n, s, t, b), east: g(1, 0) ? null : face(N, UP, n, s, t, b)});
+      return;
+    }
     cast(out, x, y, 0, [-1, -1, 17, 17], 0, (z - floorAt(x, y)) * UP, true);
     if (stairs) { const P = shotOf("st" + [x, y, z, Floors.ver, landVer], 16, FH, () => Floors.cell(kind, x, y, z, () => 0, () => shOf(z), 16, 1)), tone = P.px[(16 + UP / 2) * 16 + 7] || P.px[8 * 16 + 7] || 0xff5d6290;   // (a step under a block: its own picture)
       push(out, {x: 0, y: 0, z: (z - 1) * UP, w: 16, d: 16, h: UP, top: null, front: full(0, 1) ? null : cut(P, 0, 16, 16, FH), west: full(-1, 0) ? null : flat(tone, 16, UP, tone), east: full(1, 0) ? null : flat(tone, 16, UP, tone)}); return; }
