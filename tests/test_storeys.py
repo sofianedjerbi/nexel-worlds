@@ -258,3 +258,4 @@ def test_land_laid_over_a_built_cell_is_seen_at_its_top_once(world):
     o = s.observe(a)
     R = len(o["heights"]) // 2
     assert o["heights"][R][R + 1] == height_char(lv + 2), (o["heights"][R][R - 2:R + 3], height_char(lv + 2))
+

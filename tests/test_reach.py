@@ -100,3 +100,20 @@ def test_reach_rule_is_pure_and_the_world_uses_it():
 def test_an_untouchable_creature_refuses_the_blow_by_its_table_flag():
     from nexel_worlds.sim.entities import CREATURES
     assert [k for k, c in CREATURES.items() if c.get("untouchable")] == ["wisp"]
+
+
+def test_what_you_see_of_a_body_says_its_height_as_reach_counts_it(world):
+    """A body in view carries dz, its height less yours in layers (#619): with it, in_reach on what is observed is the
+    game's own answer. A cow on a ledge 8 layers up beside you is 1 tile off on the map but out of reach."""
+    from nexel_worlds.sim.bodies import in_reach, reach_of
+    sim, a = world
+    sim.world.set(a.x + 1, a.y, level=8)
+    cow = put(sim, "cow", a.x + 1, a.y)
+    seen = next(e for e in sim.observe(a)["entities"] if e["id"] == cow.id)
+    assert seen["dz"] == sim.height(cow) - sim.height(a) == 8, seen
+    assert not in_reach(seen["dx"], seen["dy"], seen["dz"], reach_of("melee"))
+    assert run(sim, a, "attack", {"target": cow.id})["error"] == "out_of_range"
+    sim.world.set(a.x + 1, a.y, level=sim.world.level(a.x, a.y))
+    seen = next(e for e in sim.observe(a)["entities"] if e["id"] == cow.id)
+    assert seen["dz"] == 0 and in_reach(seen["dx"], seen["dy"], seen["dz"], reach_of("melee"))
+    assert run(sim, a, "attack", {"target": cow.id})["ok"]
