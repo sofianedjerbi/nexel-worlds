@@ -43,16 +43,17 @@ class Observation:
         R = VIEW_R
         ents = {}
         out_ents = []
+        here = self.height(a)      # (each body's dz: its height less yours, in layers - reach counts it, bodies.in_reach)
         for o in self.agents.values():
             if o is not a and o.online and abs(o.x - a.x) <= R and abs(o.y - a.y) <= R:
                 ents[(o.x, o.y)] = "P"
                 out_ents.append({"id": o.id, "kind": "agent", "name": o.name, "dx": o.x - a.x, "dy": o.y - a.y,
-                                 "hp": o.hp, "holding": self.best_weapon(o) or "nothing",
+                                 "dz": self.height(o) - here, "hp": o.hp, "holding": self.best_weapon(o) or "nothing",
                                  "doing": o.action.tool if o.action else "idle"})
         for c in self.creatures.values():
             if abs(c.x - a.x) <= R and abs(c.y - a.y) <= R:
                 ents.setdefault((c.x, c.y), CREATURES[c.kind]["char"])
-                out_ents.append({"id": c.id, "kind": c.kind, "dx": c.x - a.x, "dy": c.y - a.y, "hp": c.hp, **({"name": c.name} if c.name else {})})
+                out_ents.append({"id": c.id, "kind": c.kind, "dx": c.x - a.x, "dy": c.y - a.y, "dz": self.height(c) - here, "hp": c.hp, **({"name": c.name} if c.name else {})})
         out_ents.sort(key=lambda e: abs(e["dx"]) + abs(e["dy"]))
         grid, used = [], set()
         for y in range(a.y - R, a.y + R + 1):

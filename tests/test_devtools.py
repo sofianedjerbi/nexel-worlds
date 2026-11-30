@@ -192,3 +192,17 @@ def test_a_seeded_worlds_chances_are_the_same_at_every_run(world):
     assert [sim.rng.random() for _ in range(5)] == one
     dev_op(sim, a, "dev_seed", {"seed": 54321})
     assert [sim.rng.random() for _ in range(5)] != one
+
+
+def test_a_stamp_too_big_is_refused_whole_never_laid_in_part(world):
+    """dev_stamp laid a stamp's first 200 rows (and columns) and dropped the rest without a word: a browser test waited on
+    tiles never laid, the land under them the generated one (#615, far_things' meadow over a phone's far land). Over its
+    limit a stamp is refused, nothing of it laid; at the limit it is laid whole."""
+    from nexel_worlds.devtools import STAMP_MAX
+    sim, a = world
+    x, y = a.x + 3, a.y - STAMP_MAX - 5
+    big = dev_op(sim, a, "dev_stamp", {"x": x, "y": y, "rows": ["%"] * (STAMP_MAX + 5)})
+    assert big["ok"] is False and big["error"] == "too_big" and sim.world.char(x, y) != "%", big
+    whole = dev_op(sim, a, "dev_stamp", {"x": x, "y": y, "rows": ["~"] * STAMP_MAX})
+    assert whole == {} and sim.world.char(x, y) == "~" and sim.world.char(x, y + STAMP_MAX - 1) == "~"
+
