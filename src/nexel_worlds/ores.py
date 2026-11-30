@@ -54,5 +54,6 @@ ORES = [   # rarest first: where two veins meet, the rarer is the cell's
     Ore("coal", "coal", 0, 2, -80, 0.028),
 ]
 ORE_OF = {o.item: o for o in ORES}
-# Items renamed (when ores came; the sword when every tier got one, #393): an old save's are its new ones (sim/persistence.py, at load)
-RENAMED = {"ore": "iron_ore", "ingot": "iron_ingot", "sword": "iron_sword"}
+# Items renamed (when ores came; the sword when every tier got one, #393): an old save's are its new ones (sim/persistence.py, at load).
+# (And a dish that is no more: a roast in a pack is the burger that took its place, #588)
+RENAMED = {"ore": "iron_ore", "ingot": "iron_ingot", "sword": "iron_sword", "roast": "burger"}

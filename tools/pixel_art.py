@@ -70,9 +70,9 @@ GEN = {
         "                ", "                ", "                ", "       mmm      ", "     mmMMMm     ", "    mMMMMMMm    ",
         "    mMMeMMMm    ", "    mMMMMMMm    ", "     mmMMMm     ", "      mmmeee    ", "          eeH   ", "           He   ",
         "                ", "                ", "                ", "                "],
-    "cooked_meat": [
-        "                ", "                ", "                ", "       ccc      ", "     ccBBBc     ", "    cBBbBBBc    ",
-        "    cBBBBbBc    ", "    cBbBBBBc    ", "     ccBBBc     ", "      ccceee    ", "          eeH   ", "           He   ",
+    "cooked_meat": [      # (#588, the owner's pick: the raw meat's shape, browned, a grill's marks on it: "make cooked meat read clearly")
+        "                ", "                ", "                ", "       zzz      ", "     zzZZZz     ", "    zZZDZZZz    ",
+        "    zZDZZDZz    ", "    zZZZDZZz    ", "     zzZZZz     ", "      zzzeee    ", "          eeH   ", "           He   ",
         "                ", "                ", "                ", "                "],
     "bread": [
         "                ", "                ", "                ", "                ", "     cccccc     ", "   ccBBbBBBcc   ",
@@ -242,9 +242,9 @@ def _torches():
 _torches()
 
 # The dishes (#507, the owner's go on the mockup): bowls, pies and plates in the manner of the bread and the cooked
-# meat, with colours of their own (carrot a/A, cream q/Q, eggplant v/V, a roast's browns z/Z).
+# meat, with colours of their own (carrot a/A, cream q/Q, eggplant v/V, a roast's browns z/Z, the dark of a grill's marks D).
 DISH = {"a": hexc("d9772e"), "A": hexc("f2a24e"), "q": hexc("efe6c8"), "Q": hexc("d8cba0"), "v": hexc("5e437f"), "V": hexc("8f6cb0"),
-        "z": hexc("7a4a2e"), "Z": hexc("a8683c")}
+        "z": hexc("7a4a2e"), "Z": hexc("a8683c"), "D": hexc("4f2f1f")}
 E = " " * 16
 
 
@@ -265,12 +265,14 @@ GEN.update({
                 "      mMvv      ", "     mMMm       ", "    vVmm        ", "   vVVv         ", "  oWvv          ", " oW             ", E, E],
     "meat_pie": [E, "      e  e      ", "     e  e       ", E, "     cccccc     ", "   ccBbbbbBcc   ", "  cbbbcbbcbbbc  ", "  cbbbbbbbbbbc  ",
                  "  cmMmmMmmMmmc  ", "  cBBBBBBBBBBc  ", "   cccccccccc   ", E, E, E, E, E],
-    "roast": [E, E, E, "    zzzzz       ", "  zzZZZZZzz     ", " zZZMMZZZZZz    ", " zZZZZZZmZZz  t ", " zzZZZZZZZzzaaT ", "  ozzzzzzzoaAAo ",
-              " oeeeeeeeaAAaeo ", " oQeeeeeeeaaeQo ", "  oQQQQQQQQQQo  ", "   oooooooooo   ", E, E, E],
+    # (#588, the owner's pick of three: tall, a round bun with its seeds, lettuce out of both sides, the meat, the bun's foot;
+    #  it took the place of the roast with carrots: "roast and carrots is ugly, how about classic dishes? burger?")
+    "burger": [E, E, "      cccc      ", "    ccBBBBcc    ", "   cBBeBBBeBc   ", "  cBeBBBBBBBBc  ", "  cBBBBBeBBBBc  ", " tTtTTtTtTTtTtT ",
+               "  tTtttTtttTtt  ", "  zZZZZZZZZZZz  ", "  zzzzzzzzzzzz  ", "  cBbbbbbbbbBc  ", "   cccccccccc   ", E, E, E],
     "pumpkin_pie": [E, E, E, E, "     cccccc     ", "   ccAAaAAAcc   ", "  cAAaAAAAAaAc  ", "  cAAAAAaAAAAc  ", "  cbBbBbBbBbBc  ", "  cBBBBBBBBBBc  ",
                     "   cccccccccc   ", E, E, E, E, E],
 })
-PAL.update({n: DISH for n in ("carrot_soup", "cauliflower_soup", "stew", "salad", "roast_eggplant", "skewers", "meat_pie", "roast", "pumpkin_pie")})
+PAL.update({n: DISH for n in ("carrot_soup", "cauliflower_soup", "stew", "salad", "roast_eggplant", "skewers", "meat_pie", "burger", "pumpkin_pie", "cooked_meat")})
 
 def gen_sheet():
     """The generated sprites in one strip, 16 px each, and their names in its order (web/assets gen.png, gen.txt)."""

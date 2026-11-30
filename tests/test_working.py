@@ -174,16 +174,17 @@ def test_a_campfire_cooks_the_dishes_of_one_crop(world):
 
 
 def test_the_dishes_of_several_things_are_made_at_a_campfire_and_feed_more_than_their_parts(world):
-    """#507: a salad by hand, the pies, the stew, the skewers and the roast within reach of a fire; a dish gives back
+    """#507: a salad by hand, the pies, the stew, the skewers within reach of a fire, a burger by hand of what is cooked already (#588); a dish gives back
     more than the same things eaten as they are."""
     from nexel_worlds import tiles as T
     sim, a = world
-    made = {"salad": None, "pumpkin_pie": "campfire", "stew": "campfire", "skewers": "campfire", "meat_pie": "campfire", "roast": "campfire"}
+    made = {"salad": None, "pumpkin_pie": "campfire", "stew": "campfire", "skewers": "campfire", "meat_pie": "campfire", "burger": None}
     for name in made:
         for item, n in T.RECIPES[name].inputs.items():
             a.add(item, n)
     assert run(sim, a, "craft", {"recipe": "stew"})["error"] == "need_station"
     assert run(sim, a, "craft", {"recipe": "salad"})["ok"] and a.count("salad") == 1
+    assert run(sim, a, "craft", {"recipe": "burger"})["ok"] and a.count("burger") == 1
     sim.set_tile(a.x + 1, a.y, block="campfire")
     for name, station in made.items():
         r = T.RECIPES[name]
@@ -193,5 +194,9 @@ def test_the_dishes_of_several_things_are_made_at_a_campfire_and_feed_more_than_
     parts = {**{d: T.RECIPES[d].inputs for d in made}, **{w.out: {k: w.n} for k, w in WORKS["campfire"].items() if w.out in T.DISHES}}
     assert set(parts) == set(T.DISHES)
     for dish, inputs in parts.items():
-        assert T.FOOD[dish] > sum(T.FOOD[k] * n for k, n in inputs.items()), dish
-    assert max(T.DISHES.values()) == FOOD_MAX and not {"stew", "skewers", "meat_pie", "roast", "pumpkin_pie"} & set(T.FEED)
+        # (more points than its parts, up to the bar whole: a burger's parts are 21 points eaten apart, more than the bar holds, #588;
+        #  and with what goes in reserve counted, tiles.py RICH, more than its parts always)
+        assert T.FOOD[dish] >= min(FOOD_MAX, 1 + sum(T.FOOD[k] * n for k, n in inputs.items())), dish
+        fed = lambda k: T.FOOD[k] * (1 + 2 * T.RICH.get(k, T.PLAIN))
+        assert fed(dish) > sum(fed(k) * n for k, n in inputs.items()), (dish, fed(dish))
+    assert max(T.DISHES.values()) == FOOD_MAX and not {"stew", "skewers", "meat_pie", "burger", "pumpkin_pie"} & set(T.FEED)

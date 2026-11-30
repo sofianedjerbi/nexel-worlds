@@ -79,7 +79,7 @@ RECIPES = {
         Recipe("stew", {"meat": 1, "carrot": 1, "cauliflower": 1}, {"stew": 1}, 6, "campfire"),
         Recipe("skewers", {"meat": 1, "eggplant": 1}, {"skewers": 1}, 4, "campfire"),
         Recipe("meat_pie", {"meat": 1, "wheat": 2, "egg": 1}, {"meat_pie": 1}, 6, "campfire"),
-        Recipe("roast", {"meat": 2, "carrot": 2}, {"roast": 1}, 6, "campfire"),
+        Recipe("burger", {"bread": 1, "cooked_meat": 1, "lettuce": 1}, {"burger": 1}, 3),      # (put together by hand, as the salad: its parts are cooked already, #588)
     ]
 }
 

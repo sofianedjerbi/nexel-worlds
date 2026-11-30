@@ -214,15 +214,15 @@ SEED_GROUNDS = {"tilled", "wet_tilled"}  # seeds only take on tilled soil
 # what is picked and eaten raw, more for what is grown, most for what is cooked
 FOOD = {"wheat": 1, "berries": 2, "mushroom": 2, "lettuce": 3, "meat": 3, "egg": 3, "fruit": 4, "carrot": 4,
         "milk": 4, "cauliflower": 5, "eggplant": 5, "pumpkin": 6, "cooked_meat": 8, "bread": 10}
-# the dishes (#507): each gives more than what it is made of eaten as it is; the roast with its carrots is the bar whole
+# the dishes (#507): each gives more than what it is made of eaten as it is; the burger is the bar whole (#588: it took the place of the roast with carrots)
 DISHES = {"roast_eggplant": 8, "carrot_soup": 11, "salad": 11, "cauliflower_soup": 13, "skewers": 13, "meat_pie": 15, "pumpkin_pie": 16,
-          "stew": 18, "roast": 20}
+          "stew": 18, "burger": 20}
 FOOD.update(DISHES)
 PLAIN, RICH = 0.3, {"carrot": 0.6, "cauliflower": 0.6, "eggplant": 0.6, "pumpkin": 0.6, "bread": 0.6, "cooked_meat": 0.8,
                     **{k: 0.6 if k == "salad" else 0.8 for k in DISHES}}
 
 # what animals eat: food that grows (not eggs, meat or milk), and hay (one bale feeds three times from a trough)
-FEED = {**{k: 1 for k in FOOD if k not in ("egg", "meat", "cooked_meat", "milk", "pumpkin_pie", "stew", "skewers", "meat_pie", "roast")}, "hay": 3}   # (nor a dish with meat or an egg in it)
+FEED = {**{k: 1 for k in FOOD if k not in ("egg", "meat", "cooked_meat", "milk", "pumpkin_pie", "stew", "skewers", "meat_pie", "burger")}, "hay": 3}   # (nor a dish with meat or an egg in it)
 
 # What a blow takes, in half hearts, from a person or a creature alike ("heart and demi heart should be the universal
 # health unit... default player hit damage should be 0.5 not 5 hearts"): bare hands half a heart, an iron sword three.
