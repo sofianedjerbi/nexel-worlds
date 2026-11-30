@@ -10,8 +10,9 @@
 //          facing us the eyes a px lower, from behind the head sunk into the collar; a paw down before the feet
 // The ears are the head's: they move with it.
 
-const AimArt = (() => {
-  const COL = {up: 0, ahead: 1, down: 2};
+// The px tools the poses are made with (AimArt's, below): what is drawn where, a frame measured, its rows, its head and
+// its eyes moved, a paw and an arm put on it, a frame mirrored. Each takes a frame's px and holds nothing.
+const AimPx = (() => {
   const INK = {a: [92, 78, 146, 255], b: [243, 242, 192, 255], d: [221, 213, 222, 255], c: [232, 181, 172, 255]}, COLLAR = [118, 109, 170];
   const ix = (x, y) => (y * CELL + x) * 4, on = (d, x, y) => x >= 0 && y >= 0 && x < CELL && y < CELL && d[ix(x, y) + 3] > 0;
   const is = (d, x, y, c) => on(d, x, y) && d[ix(x, y)] === c[0] && d[ix(x, y) + 1] === c[1] && d[ix(x, y) + 2] === c[2];
@@ -57,6 +58,13 @@ const AimArt = (() => {
     return cx !== undefined ? [cx, cy] : [bx, by];
   }
   const edge = (d, y, s) => { if (s > 0) { for (let x = CELL - 1; x >= 0; x--) if (on(d, x, y)) return x; } else for (let x = 0; x < CELL; x++) if (on(d, x, y)) return x; return -1; };
+  const mirror = (d) => { const o = new Uint8ClampedArray(d.length); for (let y = 0; y < CELL; y++) for (let x = 0; x < CELL; x++) o.set(d.subarray(ix(x, y), ix(x, y) + 4), ix(CELL - 1 - x, y)); return o; };
+  return {INK, ix, on, measure, body, head, eyes, paw, limb, edge, mirror};
+})();
+
+const AimArt = (() => {
+  const COL = {up: 0, ahead: 1, down: 2};
+  const {INK, ix, on, measure, body, head, eyes, paw, limb, edge, mirror} = AimPx;
   // side on, facing right (the left: the right's mirror). -> [frame, the paw's place]
   function side(d0, aim) {
     const M0 = measure(d0), d = body(d0, M0, aim === "up" ? 1 : aim === "down" ? -1 : 0), M = measure(d), mid = Math.round((M.x0 + M.x1) / 2), s = aim === "up" ? -1 : 1;
@@ -82,7 +90,6 @@ const AimArt = (() => {
     const o = aim === "ahead" ? d : head(d, M, aim === "up" ? -1 : 1), R = edge(o, M.k + 3, 1);
     return [o, aim === "ahead" ? limb(o, R - 2, M.k + 2, R + 1, M.k + 2) : aim === "up" ? limb(o, R - 2, M.k + 2, M.x1 - 1, M.k - 5) : [R - 3, M.k + 2]];   // (down: the paw before the body, unseen from behind: the bowed head says it)
   }
-  const mirror = (d) => { const o = new Uint8ClampedArray(d.length); for (let y = 0; y < CELL; y++) for (let x = 0; x < CELL; x++) o.set(d.subarray(ix(x, y), ix(x, y) + 4), ix(CELL - 1 - x, y)); return o; };
   // one pose of a standing frame d (facing: 0 down, 1 up, 2 right, 3 left) -> the frame; its paw's place kept in PAW[aim][facing]
   const PAW = {up: [], ahead: [], down: []};
   function pose(d, aim, f) {
