@@ -47,6 +47,10 @@ def level_rows(g, x, y, levels, x0, x1):
     return out
 
 
+# What the picture is made at, as words for a red: a seam that is on no level (the darkest row in a level's middle, the
+# last row as light as the rest: #551, once) is a picture read at another moment than the one waited for, and these say
+# which of the zoom, the picture's size, the camera, the hour or the work on the land it is
+PICTURE = """() => `zoom ${zoom}, the picture ${HdView.el.width} x ${HdView.el.height} px, the window ${innerWidth} x ${innerHeight} at ${devicePixelRatio}, the camera's pitch ${HdLook.cam.pitch} for ${HdLook.cam.want}, level ${HdLook.level}, busy ${HdLook.busy}, bare ${HdLook.bare()}, held ${HdLook.held}, the hour ${clock.phase}`"""
 PXROWS = """([x0, x1, y0, y1]) => { const d = HdView.el.getContext('2d').getImageData(x0, y0, x1 - x0, y1 - y0).data, w = x1 - x0, out = [];
   for (let j = 0; j < y1 - y0; j++) { const r = []; for (let i = 0; i < w; i++) { const o = (j * w + i) * 4; r.push(.3 * d[o] + .59 * d[o + 1] + .11 * d[o + 2]); } out.push(r); } return out; }"""
 
@@ -64,7 +68,7 @@ def test_an_earth_wall_shows_its_seam_on_every_level_a_cliff_has_none_and_nothin
         m = [sum(r) / len(r) for r in rows]
         mean = sum(m[:-1]) / (len(m) - 1)
         seams.append((z, len(m), min(range(len(m)), key=lambda i: m[i]), round(m[-1] / mean, 2), m[0] > m[1]))
-    assert all(d == n - 1 and k < .9 for _, n, d, k, _ in seams), seams
+    assert all(d == n - 1 and k < .9 for _, n, d, k, _ in seams), f"{seams} (level, its rows, the darkest, the last over the rest, the first lighter than the second); {g.js(PICTURE)}"
     # STONE, the land's own: a cliff: no level's foot row darker than its face along more than half its width (it was a seam all across: courses, stripes on a far face)
     feet = []
     for z, rows in level_rows(g, x, y - 4, range(9, 4, -1), x0, x1):

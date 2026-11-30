@@ -259,8 +259,8 @@ def test_higher_ground_is_drawn_higher_and_clicks_find_it(game):
     assert at and (at["x"], at["y"]) == (x, y - 2) and abs(at["fy"] - .5) < .1, at       # (fy: how far down the tile)
     px = game.js(f"[...HdLook.read(Math.round({mx} * devicePixelRatio), Math.round(96 * devicePixelRatio), 1, 1).data]")
     assert px[2] > px[1] > px[0] and game.js(f"tileAtScreen({mx}, 96)") is None, px      # ...and a point of the sky over it is no tile
-    game.js(f"ents.get('agent' + myId).y = {y - 3}")             # someone up there is lifted with it
-    assert game.js("liftOf(ents.get('agent' + myId))") == 3 * L * z
+    up, at = game.js(f"(() => {{ const p = ents.get('agent' + myId); p.y = {y - 3}; return [liftOf(p), `you at ${{p.x}}, ${{p.y}}, your tile ${{p.tx}}, ${{p.ty}}, zoom ${{zoom}}`]; }})()")   # someone up there is lifted with it (put there and read in one task of the page: no frame comes between. A frame walks the body back to its tile, render.js: after frames enough it is past the terrace's edge, part way down, 144 for 192 on a slow runner: #551)
+    assert up == 3 * L * z, at
 
 
 def test_moved_far_just_as_you_stop_walking_you_are_drawn_where_the_world_has_you(game):
