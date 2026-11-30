@@ -14,8 +14,7 @@
 //   - a cell nothing stands under: a dotted line down to the ground under it and its shadow there, one px in two;
 // `cells()` is the one answer to "which cell": what is drawn is what the key sends (tests: the drawn cell is the
 // cell that changes). X's block under you: its own mark, round your feet (`feet`). `target(key)`: the cell of Space ("use"), X ("alt") or R ("up").
-const Target = (() => {
-  const api = {drew: [], opts: {}};
+const targetCells = (api) => {
   // -> [{key: "use" | "alt" | "up", kind: "place" | "break" | "use", x, y, z: the level of its top, h: levels tall, ok, item}]
   function cells() {
     const s = typeof me !== "undefined" && me && meObs ? myPos() : null, out = [];
@@ -52,32 +51,10 @@ const Target = (() => {
     }
     return out;
   }
-  api.cells = cells;
-  api.target = (key = "use") => { const c = cells().find((q) => q.key === key); return c ? {x: c.x, y: c.y, z: c.z, kind: c.kind, ok: c.ok} : null; };
+  return cells;
+};
 
-  // WHAT IS KEPT OF A CELL's box from frame to frame (its px, its outline's px, its place and box on the screen), while nothing it is made from changes: where the land is drawn (view: HdLook.art, the
-  // camera's numbers), the land and what is built (landVer, Floors.ver), behind-land on or off, the cell itself. Worked out again each frame, it would make 5 MB in 3 s standing still for the collector
-  const keep = new Map();
-  function kept(view, behind, c) {
-    const k = view + "|" + landVer + "|" + Floors.ver + "|" + (behind ? 1 : 0) + "|" + c.kind + "|" + c.x + "," + c.y + "," + c.z + "," + (c.h || 1) + (c.flat ? "f" : "") + (c.ok === false ? "n" : "") + (c.far ? "d" : "");
-    let K = keep.get(k); if (!K) { if (keep.size > 24) keep.clear(); keep.set(k, K = {}); } return K;
-  }
-  // a rect (the canvas's units) lies on a box drawn, or on the way's block (your own name is not written there: characters.js)
-  api.over = (x, y, w, h) => [...api.drew.map((d) => d.r), typeof WayShow !== "undefined" && WayShow.block].some((r) => r && x < r.x + r.w && r.x < x + w && y < r.y + r.h && r.y < y + h);
-  // once a frame, in the marks pass: g, what a painter of marks needs (HdLook.art()), opts: {thing: what is aimed at stands (its own brackets), at: the tile they are round, shown(x, y): a tile's level as the picture has it, quiet: no box is painted (out of build mode, hd_marks.js)}
-  // THE SELECTED CELL (the one the key in focus acts on: build mode the cursor's, else E's when it puts a block, else X's, else E's): its box always whole
-  // ("which level am I interacting with?": a box at your body's cell or over your head was cut out of your sprite, or not drawn). At your body or over it:
-  // drawn over you, your sprite seen through it (top()); under you: a box under your feet, your sprite in front of it whole. And your body aims at it (aim_art.js)
-  // (an empty paw: E's only, what it would use: X's ground before you is always there, and you looked down at the grass wherever you stood)
-  const pick = (cs) => (Build.on ? cs.find((c) => c.z === Build.level()) || cs.find((c) => c.key === "use") || cs.find((c) => c.key === "alt")
-    : cs.find((c) => c.key === "use" && c.kind === "place") || (typeof selected !== "undefined" && selected ? cs.find((c) => c.key === "alt") : null) || cs.find((c) => c.key === "use")) || null;
-  // -> "up" | "ahead" | "down" | null: the selected cell against your body's cell (one over your floor)
-  function aimOf(c) { const s = c && myPos(); if (!s) return null; const lv = c.z - (myZ(s.x, s.y) + 1); return lv > 0 ? "up" : lv < 0 ? "down" : "ahead"; }
-  api.aim = null; api.sel = null; api.late = null;
-  // OUT OF BUILD MODE NO BOX IS DRAWN (the owner, 2026-11-29: "orange thing should be build mode only": the orange square lay on the tile before you wherever you walked, cream when E had a use for it, #504).
-  // The cell each key acts on is the same and still told (`drew`, quiet: true; your body aims at it; the block E would put is still seen in its place, its ghost): its box, the build cursor's, is build mode's.
-  const quiet = () => !!api.opts.quiet && !api.show, told = (c) => ({x: c.x, y: c.y, z: c.z, kind: c.kind, held: "", seen: {}, quiet: true});
-  api.top = (g) => { const L = api.late; api.late = null; if (!L) return; api.drew.push({...(quiet() ? told(L.c) : TargetBox.box(L.Q, L.c, L.K)), key: L.c.key, px: L.px, u: L.Q.u, r: quiet() ? null : L.r, over: true}); };
+const targetPaint = (api, {cells, kept, pick, aimOf, quiet, told}) => {
   api.paint = (g, art, opts = {}) => {
     api.opts = opts; api.drew = []; api.late = null; api.sel = null; api.aim = null;
     if (!art || api.off) return;   // (off: tests that count a ghost's own px)
@@ -104,5 +81,37 @@ const Target = (() => {
     g.restore();
     for (const [Q, c, K, r, px] of after) { if (c.kind === "place" && c.item && !c.drawn) BuildGhost.block(g, Q.at, Q.u, c.x, c.y, c.z, c.item, .6, c.ok === false, Q.behind); api.drew.push({...box(Q, c, K), key: c.key, px, u: P.u, r: Q0 ? null : r, sel: true}); }
   };
+};
+
+const Target = (() => {
+  const api = {drew: [], opts: {}};
+  const cells = targetCells(api);
+  api.cells = cells;
+  api.target = (key = "use") => { const c = cells().find((q) => q.key === key); return c ? {x: c.x, y: c.y, z: c.z, kind: c.kind, ok: c.ok} : null; };
+
+  // WHAT IS KEPT OF A CELL's box from frame to frame (its px, its outline's px, its place and box on the screen), while nothing it is made from changes: where the land is drawn (view: HdLook.art, the
+  // camera's numbers), the land and what is built (landVer, Floors.ver), behind-land on or off, the cell itself. Worked out again each frame, it would make 5 MB in 3 s standing still for the collector
+  const keep = new Map();
+  function kept(view, behind, c) {
+    const k = view + "|" + landVer + "|" + Floors.ver + "|" + (behind ? 1 : 0) + "|" + c.kind + "|" + c.x + "," + c.y + "," + c.z + "," + (c.h || 1) + (c.flat ? "f" : "") + (c.ok === false ? "n" : "") + (c.far ? "d" : "");
+    let K = keep.get(k); if (!K) { if (keep.size > 24) keep.clear(); keep.set(k, K = {}); } return K;
+  }
+  // a rect (the canvas's units) lies on a box drawn, or on the way's block (your own name is not written there: characters.js)
+  api.over = (x, y, w, h) => [...api.drew.map((d) => d.r), typeof WayShow !== "undefined" && WayShow.block].some((r) => r && x < r.x + r.w && r.x < x + w && y < r.y + r.h && r.y < y + h);
+  // once a frame, in the marks pass: g, what a painter of marks needs (HdLook.art()), opts: {thing: what is aimed at stands (its own brackets), at: the tile they are round, shown(x, y): a tile's level as the picture has it, quiet: no box is painted (out of build mode, hd_marks.js)}
+  // THE SELECTED CELL (the one the key in focus acts on: build mode the cursor's, else E's when it puts a block, else X's, else E's): its box always whole
+  // ("which level am I interacting with?": a box at your body's cell or over your head was cut out of your sprite, or not drawn). At your body or over it:
+  // drawn over you, your sprite seen through it (top()); under you: a box under your feet, your sprite in front of it whole. And your body aims at it (aim_art.js)
+  // (an empty paw: E's only, what it would use: X's ground before you is always there, and you looked down at the grass wherever you stood)
+  const pick = (cs) => (Build.on ? cs.find((c) => c.z === Build.level()) || cs.find((c) => c.key === "use") || cs.find((c) => c.key === "alt")
+    : cs.find((c) => c.key === "use" && c.kind === "place") || (typeof selected !== "undefined" && selected ? cs.find((c) => c.key === "alt") : null) || cs.find((c) => c.key === "use")) || null;
+  // -> "up" | "ahead" | "down" | null: the selected cell against your body's cell (one over your floor)
+  function aimOf(c) { const s = c && myPos(); if (!s) return null; const lv = c.z - (myZ(s.x, s.y) + 1); return lv > 0 ? "up" : lv < 0 ? "down" : "ahead"; }
+  api.aim = null; api.sel = null; api.late = null;
+  // OUT OF BUILD MODE NO BOX IS DRAWN (the owner, 2026-11-29: "orange thing should be build mode only": the orange square lay on the tile before you wherever you walked, cream when E had a use for it, #504).
+  // The cell each key acts on is the same and still told (`drew`, quiet: true; your body aims at it; the block E would put is still seen in its place, its ghost): its box, the build cursor's, is build mode's.
+  const quiet = () => !!api.opts.quiet && !api.show, told = (c) => ({x: c.x, y: c.y, z: c.z, kind: c.kind, held: "", seen: {}, quiet: true});
+  api.top = (g) => { const L = api.late; api.late = null; if (!L) return; api.drew.push({...(quiet() ? told(L.c) : TargetBox.box(L.Q, L.c, L.K)), key: L.c.key, px: L.px, u: L.Q.u, r: quiet() ? null : L.r, over: true}); };
+  targetPaint(api, {cells, kept, pick, aimOf, quiet, told});
   return api;
 })();
