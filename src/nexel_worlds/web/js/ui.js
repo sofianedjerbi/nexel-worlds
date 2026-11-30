@@ -152,16 +152,16 @@ function drawHotbar(inv) {
   const can = meObs ? meObs.self.can ?? RULES.can_size : RULES.can_size;
   if (meObs) Held.sync(meObs.self);                  // (in your paw for the others too: held.js)
   if (selected !== hotWas) { if (hotWas !== undefined && selected) heldName(selected); hotWas = selected; }
-  const sig = JSON.stringify(inv) + order.join() + handSlot + can; if (el.dataset.sig === sig) return; el.dataset.sig = sig;
+  const sig = JSON.stringify(inv) + order.join() + handSlot + can + Worn.sig(); if (el.dataset.sig === sig) return; el.dataset.sig = sig;
   el.innerHTML = "";
   order.forEach((name, i) => {
     const d = document.createElement("div"); d.className = "slot" + (i === handSlot ? " sel" : "");
     d.onclick = () => selectSlot(i);                 // (any slot, an empty one too; the one in hand again: it stays in hand)
     if (name) {
-      d.appendChild(slotIcon(name));
+      d.appendChild(Worn.icon(slotIcon(name), name));       // (worn as it is: worn.js, #505)
       const how = RULES.wear[name] ? ` · ${capOf("use")} to wear` : FOODS.includes(name) ? ` · ${capOf("use")} to eat, or feed animals` : name === "watering_can" ? ` · ${can}/${RULES.can_size} water · click a crop; refill at a well or water`
         : placeable(name) ? " · select, click the ground to place" : name === "name_tag" ? " · select, use it on an animal to name it" : "";
-      d.insertAdjacentHTML("beforeend", `<span class="c">${inv[name]}</span><span class="tip">${esc(label(name) + how)}</span>`);
+      d.insertAdjacentHTML("beforeend", `<span class="c">${inv[name]}</span><span class="tip">${esc(label(name) + how + Worn.tip(name))}</span>${Worn.bar(name)}`);
       if (name === "watering_can") d.insertAdjacentHTML("beforeend", `<span class="lvl"><i style="width:${Math.round(can / RULES.can_size * 100)}%"></i></span>`);
       d.ondblclick = () => useSelected(name);
     }

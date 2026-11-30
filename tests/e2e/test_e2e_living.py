@@ -197,16 +197,20 @@ def test_mining_ore_sends_orbs_and_fills_the_bar(game):
     assert int(fill) / int(w) > .5                           # 4 of 7 to the first level
 
 
+@pytest.mark.stepped        # (the loot slides for 0.28 s of the page's time: at 1/60 s a frame that is seventeen frames, whatever the machine's)
 def test_loot_next_to_you_comes_to_you(game):
     game.lucky()                                              # (what a hen leaves is by chance: here, all of it. This test was missed when it became so, and failed four times in ten)
     game.rpc("dev_creatures", clear=6)
     hen = game.spawn("chicken", 1, 1, still=10 ** 6)
     game.give(iron_sword=1)
     game.hold_item("iron_sword")
-    game.wait(f"ents.has('chicken{hen}')", 4000)
+    game.until(f"ents.has('chicken{hen}')")
     x, y = game.pos()
-    game.js(f"act('attack', {{target: {hen}, with: 'iron_sword'}})")
-    game.wait("magnets.length > 0", 4000)                     # the meat and egg slide over
+    game.js(f"window.blow = null; act('attack', {{target: {hen}, with: 'iron_sword'}}).then((r) => {{ window.blow = r; }})")
+    try:
+        game.until("magnets.length > 0")                      # the meat and egg slide over (looked at once a frame, for as many frames as it takes the world to answer: not 4000 ms of the wall)
+    except AssertionError as e:
+        raise AssertionError(f"{e}; " + game.js(f"JSON.stringify({{blow: window.blow, hen: ents.has('chicken{hen}'), me: [me.x, me.y], hand: meObs && meObs.self.inventory, magnets: magnets.length}})")) from None
     game.until_world(lambda s: s["inventory"].get("meat", 0) == 1)
     game.still()
     assert game.inv("meat") == 1 and game.pos() == (x, y)
