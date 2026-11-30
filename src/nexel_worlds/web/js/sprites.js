@@ -79,24 +79,67 @@ function torchSprite(c, x, t) {
 // the blanket over them: characters.js)]
 const BED_AT = {B: ["furniture", 0, P, P, 2 * P, 0, -P, P, 0], 5: ["beds", 0, 0, P, 19, 0, -3, 0, 20, 1, 6, 14],
   $: ["beds", P, 0, 2 * P, 17, -P, -1, 0, 20, 3, 3, 13], 3: ["beds", 3 * P, 0, 2 * P, 17, 0, -1, 0, 20, 15, 3, 13]};
+// a tree (T): the round one, animated and shaken when hit, or the young one, by its tile
+function treeSprite(x, y, t, h) {
+  if (h < .7) {                                                                       // animated round tree
+    const hit = shakes.size ? shakes.get(x + "," + y) : undefined, k = hit ? (performance.now() - hit) / 1000 : 9;
+    if (k < .32) return S7(IMG.tree_anim, 48 * Math.min(3, Math.floor(k * 12.5)), 48, 48, 48, -16, -28);
+    const f = Math.floor(t * 6 + h * 60) % 12;
+    return S7(IMG.tree_anim, 48 * f, 144, 48, 48, -16, -28);
+  }
+  return S7(IMG.trees, 0, 0, 16, 32, 0, -13);                                         // young tree (base at y 28)
+}
+// fruit tree, 4 species (F)
+function fruitTreeSprite(x, y, t, h) {
+  const img = fruitSheet(x, y), hit = shakes.size ? shakes.get(x + "," + y) : undefined, k = hit ? (performance.now() - hit) / 1000 : 9;
+  if (k < .32) return S7(img, 48 * Math.min(3, Math.floor(k * 12.5)), 48, 48, 48, -16, -28);
+  return S7(img, 48 * (Math.floor(t * 5 + h * 30) % 6), 96, 48, 48, -16, -28);
+}
+// a flower (f): one of the pack's, by its tile
+function flowerSprite(x, y, h) {
+  if (h < .06) return S7(IMG.nature, 48, 48, 16, 32, 0, -16);                         // tall sunflower (both halves)
+  const [fx, fy] = FLOWERS[Math.floor(hash(x, y, 44) * FLOWERS.length)];
+  return S7(IMG.nature, fx * 16, fy * 16, 16, 16, 0, -1);
+}
+// bed: foot on this tile (B, 5, $, 3: BED_AT), and who sleeps in it
+function bedSprite(c, x, y, t, h) {
+  const [s, bx, by, w, hh, dx, dy, vx, vy, hx] = BED_AT[c], v = Math.floor(h * 3), in_ = hx !== undefined && typeof sleeperIn === "function" && sleeperIn(x, y), k = in_ && sleptIn(c, v, in_, t);
+  if (k) return S7(k, 0, 0, w, hh, dx, dy);
+  return S7(IMG[s], bx + v * vx, by + v * vy, w, hh, dx, dy);
+}
+// a gate (g): opens next to people
+function gateSprite(x, y) {
+  const key = x + "," + y, near = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => occupied.has((x + dx) + "," + (y + dy)));
+  const was = doors.get(key) || 0, o = Math.max(0, Math.min(1, was + (near ? .12 : -.08)));
+  if (!was && o) sfx("gate", x, y);                                                     // it starts to swing open
+  if (was >= 1 && o < 1) sfx("door_close", x, y);                                       // ...and to swing shut
+  doors.set(key, o);
+  // (five frames a way: seen from the front, every other cell of the sheet's first row, the ones hinged on the
+  // left; in a fence that runs north and south, the sheet's side-on gate, two leaves between the posts over
+  // and under it. It showed the first four cells one after the other: its hinge changed sides as it opened.)
+  const f = Math.round(o * 4) * 32;
+  return gateSide(x, y) ? S7(IMG.gates, f, 16, 32, 32, 0, -13) : S7(IMG.gates, f, 0, 16, 16, 0, -3);
+}
+// a stump, cut flat: the felling sheet's own, or the thin tree's (t)
+function stumpSprite(x, y, h) {
+  // hidden while the fall animation still draws the tree there: the round sheet draws its stump until its fade
+  // (frame 9); the thin one stands whole for frames 0-2, then it is cut and the stump tile shows
+  const now = performance.now();
+  if (falls.some((f) => f.x === x && f.y === y && now - f.t0 < (f.thin ? 3 : 9) / 14 * 1000)) return null;
+  return h < .7 ? S7(IMG.tree_fall, 12 * 64 + 32, 28, 16, 16, 0, 0) : S7(IMG.stump_thin, 0, 0, 16, 16, 0, 0);
+}
+// a chest (C): its lid opens when used
+function chestSprite(x, y) {
+  const o = chestOpen.get(x + "," + y), k = o ? (performance.now() - o) / 1000 : 9;
+  const f = k < .2 ? Math.floor(k / .2 * 4) : k < 1.2 ? 4 : k < 1.4 ? 4 - Math.floor((k - 1.2) / .2 * 4) : 0;
+  return S7(IMG.chest, f * 48 + 16, 16, 16, 16, 0, -2);
+}
 function spriteOf(c, x, y, t) {
   if (TORCH_AT[c]) return torchSprite(c, x, t);
   const h = hash(x, y, 21);
   switch (c) {
-    case "T": {
-      if (h < .7) {                                                                       // animated round tree
-        const hit = shakes.size ? shakes.get(x + "," + y) : undefined, k = hit ? (performance.now() - hit) / 1000 : 9;
-        if (k < .32) return S7(IMG.tree_anim, 48 * Math.min(3, Math.floor(k * 12.5)), 48, 48, 48, -16, -28);
-        const f = Math.floor(t * 6 + h * 60) % 12;
-        return S7(IMG.tree_anim, 48 * f, 144, 48, 48, -16, -28);
-      }
-      return S7(IMG.trees, 0, 0, 16, 32, 0, -13);                                         // young tree (base at y 28)
-    }
-    case "F": {                                                                           // fruit tree, 4 species
-      const img = fruitSheet(x, y), hit = shakes.size ? shakes.get(x + "," + y) : undefined, k = hit ? (performance.now() - hit) / 1000 : 9;
-      if (k < .32) return S7(img, 48 * Math.min(3, Math.floor(k * 12.5)), 48, 48, 48, -16, -28);
-      return S7(img, 48 * (Math.floor(t * 5 + h * 30) % 6), 96, 48, 48, -16, -28);
-    }
+    case "T": return treeSprite(x, y, t, h);
+    case "F": return fruitTreeSprite(x, y, t, h);
     case "b": return S7(IMG.trees, BERRY_BUSH[Math.floor(h * 3)], 48, 16, 16, 0, -3);
     case "v": return S7(IMG.trees, 16, 48, 16, 16, 0, -3);                                 // picked bush: leaves only
     case "U": {                                                                           // picked fruit tree: the same tree, bare
@@ -124,36 +167,15 @@ function spriteOf(c, x, y, t) {
     case ";": return S7(IMG.crops, 0, CROP_ROW[cropSpecies(x, y)] * 16, 16, 16, 0, -2);
     case "\"": return S7(IMG.crops, 32, CROP_ROW[cropSpecies(x, y)] * 16, 16, 16, 0, -3);
     case "w": return S7(IMG.crops, 48, CROP_ROW[cropSpecies(x, y)] * 16, 16, 16, 0, -4);
-    case "f": {
-      if (h < .06) return S7(IMG.nature, 48, 48, 16, 32, 0, -16);                         // tall sunflower (both halves)
-      const [fx, fy] = FLOWERS[Math.floor(hash(x, y, 44) * FLOWERS.length)];
-      return S7(IMG.nature, fx * 16, fy * 16, 16, 16, 0, -1);
-    }
-    case "B": case "5": case "$": case "3": { const [s, bx, by, w, hh, dx, dy, vx, vy, hx] = BED_AT[c], v = Math.floor(h * 3), in_ = hx !== undefined && typeof sleeperIn === "function" && sleeperIn(x, y), k = in_ && sleptIn(c, v, in_, t); if (k) return S7(k, 0, 0, w, hh, dx, dy); return S7(IMG[s], bx + v * vx, by + v * vy, w, hh, dx, dy); }   // bed: foot on this tile
+    case "f": return flowerSprite(x, y, h);
+    case "B": case "5": case "$": case "3": return bedSprite(c, x, y, t, h);
     case "h": return S7(IMG.furniture, CHAIR[chairFaces(x, y)], 32, 16, 16, 0, -3);       // (turned to what it is set at: world_decor.js)
     case "L": return S7(IMG.furniture, 48, 48, 16, 16, 0, -3);
     case "p": return S7(IMG.furniture, 48 + Math.floor(h * 3) * 16, 0, 16, 32, 0, -16);
     case "K": return S7(IMG.furniture, 96, 48, 16, 16, 0, -3);
     case "r": return S7(IMG.furniture, Math.floor(h * 3) * 16, 80, 16, 16, 0, 0);
-    case "g": {                                                                           // opens next to people
-      const key = x + "," + y, near = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => occupied.has((x + dx) + "," + (y + dy)));
-      const was = doors.get(key) || 0, o = Math.max(0, Math.min(1, was + (near ? .12 : -.08)));
-      if (!was && o) sfx("gate", x, y);                                                     // it starts to swing open
-      if (was >= 1 && o < 1) sfx("door_close", x, y);                                       // ...and to swing shut
-      doors.set(key, o);
-      // (five frames a way: seen from the front, every other cell of the sheet's first row, the ones hinged on the
-      // left; in a fence that runs north and south, the sheet's side-on gate, two leaves between the posts over
-      // and under it. It showed the first four cells one after the other: its hinge changed sides as it opened.)
-      const f = Math.round(o * 4) * 32;
-      return gateSide(x, y) ? S7(IMG.gates, f, 16, 32, 32, 0, -13) : S7(IMG.gates, f, 0, 16, 16, 0, -3);
-    }
-    case "t": {                                       // a stump, cut flat: the felling sheet's own, or the thin tree's
-      // hidden while the fall animation still draws the tree there: the round sheet draws its stump until its fade
-      // (frame 9); the thin one stands whole for frames 0-2, then it is cut and the stump tile shows
-      const now = performance.now();
-      if (falls.some((f) => f.x === x && f.y === y && now - f.t0 < (f.thin ? 3 : 9) / 14 * 1000)) return null;
-      return h < .7 ? S7(IMG.tree_fall, 12 * 64 + 32, 28, 16, 16, 0, 0) : S7(IMG.stump_thin, 0, 0, 16, 16, 0, 0);
-    }
+    case "g": return gateSprite(x, y);
+    case "t": return stumpSprite(x, y, h);
     case "Y": return S7(IMG.well, 0, 0, 32, 32, 0, -16);                                   // 2x2, drawn from the bottom-left tile
     case "J": { const k = Math.floor(h * 6); return S7(IMG.coop, 160 + (k % 3) * 32, 80 + Math.floor(k / 3) * 48, 32, 44, 0, -28); }
     case "m": return S7(IMG.blanket, 0, 8, 48, 32, 0, -16);
@@ -161,11 +183,7 @@ function spriteOf(c, x, y, t) {
     case "e": return troughAt.has(x + "," + y) ? S7(troughFull(), 0, 0, 16, 18, 0, -5) : S7(IMG.barn, 0, 0, 16, 16, 0, -3);
     case "y": return S7(IMG.barn, 0, 16, 16, 16, 0, -2);
     case "Z": case "z": return null;                                                       // drawn by the structure itself
-    case "C": {                                                                           // lid opens when used
-      const o = chestOpen.get(x + "," + y), k = o ? (performance.now() - o) / 1000 : 9;
-      const f = k < .2 ? Math.floor(k / .2 * 4) : k < 1.2 ? 4 : k < 1.4 ? 4 - Math.floor((k - 1.2) / .2 * 4) : 0;
-      return S7(IMG.chest, f * 48 + 16, 16, 16, 16, 0, -2);
-    }
+    case "C": return chestSprite(x, y);
   }
   return null;
 }
