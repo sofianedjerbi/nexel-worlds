@@ -71,6 +71,14 @@ def test_following_someone_by_their_link(browser, server, game):
     assert not errors
 
 
+# Where the sail is, as words for a red (#574: "assert not True", twice on main, and nothing said): you on the page and
+# where you go, what the page holds of the world's word on you, the walk and what is asked and unanswered, and the
+# tiles of your column from the pond's far row down to the shore (x, y0: the shore tile you launched from)
+SAIL = """([x, y0]) => { const p = ents.get('agent' + myId), col = []; for (let j = y0 - 7; j <= y0 + 1; j++) col.push(j + ":" + combAt(x, j));
+  return `you on the page (${p.x}, ${p.y}) going to (${p.tx}, ${p.ty}), the page's word of the world: sailing ${meObs && meObs.self.sailing} at (${meObs && meObs.self.x}, ${meObs && meObs.self.y}), `
+    + `walking ${JSON.stringify(walking)}, asked and unanswered ${Object.keys(pending).length}, the column x ${x} ${col.join(" ")}`; }"""
+
+
 def test_boat_launch_sail_and_moor(game):
     game.stamp(1, -6, ["~~~~~~"] * 6)                        # a pond to the north-east (six rows of it: on a busy machine a key let go late took you three tiles, not two, and out on the far shore)
     game.give(boat=1)
@@ -83,13 +91,20 @@ def test_boat_launch_sail_and_moor(game):
     assert game.tile(0, -1) == "V"
     game.js(f"act('move_to', {{x: {x}, y: {y - 1}}})")       # board
     game.until(f"({QUIET})()")                          # (a walk is answered at its stop)
-    assert game.server()["sailing"]
-    game.hold(["w"], 380)
-    game.until(f"({QUIET})()")
-    assert game.server()["sailing"]
-    game.hold(["s"], 900)                                    # back to the shore: you step out, the boat stays
-    game.until(f"({QUIET})()")
-    assert not game.server()["sailing"]
+    said = lambda: f"the world's word on you {game.server()}; {game.js(SAIL, [x, y])}"      # (a string: pytest cuts a dict to "...")
+
+    def sail(key, expr):                                     # the key held until you are there (how far, not how long: a hold of 380 ms took you two tiles or three, one of 900 ms most often to the shore), then all answered
+        try:
+            game.hold_until([key], expr)
+            game.until(f"({QUIET})()")
+        except Exception as e:
+            raise AssertionError(f"holding {key}, never {expr}: {e}; {said()}") from e
+
+    assert game.server()["sailing"], said()
+    sail("w", f"ents.get('agent' + myId).y <= {y - 3}")      # two tiles out from where you boarded
+    assert game.server()["sailing"], said()
+    sail("s", f"ents.get('agent' + myId).y >= {y}")          # back to the shore: you step out, the boat stays
+    assert not game.server()["sailing"], said()
 
 
 def test_the_goals_stay_and_tab_shows_the_day_who_you_are_and_who_is_awake(game, friend, browser, server):

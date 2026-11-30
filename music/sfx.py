@@ -1015,6 +1015,20 @@ def _(c):
     return (y + breath) * np.clip(t / 0.06, 0, 1) * np.clip((dur - t) / 0.18, 0, 1) ** 0.7
 
 
+@sfx("baa", "Animals", "a sheep bleats (petted, shorn, fed, hit)", 3, 0.4)
+def _(c):
+    dur = [0.85, 0.65, 1.0][c.v % 3]
+    n = N(dur)
+    t = tt(n)
+    x = t / dur
+    f0 = [330, 380, 300][c.v % 3] * c.u(0.97, 1.03) * (0.92 + 0.14 * np.sin(np.pi * np.clip(x * 1.3, 0, 1)) - 0.1 * x)
+    mouth = np.clip((x - 0.06) / 0.14, 0, 1) * (1 - 0.4 * np.clip((x - 0.8) / 0.2, 0, 1))   # "b" -> "eeh" -> closing
+    y = voice(n, f0, lambda t: [(420 + 280 * mouth, 1.0), (1500 + 450 * mouth, 0.2 + 0.5 * mouth), (2700, 0.05 + 0.15 * mouth)], 140, 30, c)
+    shake = 0.5 + 0.5 * np.sin(2 * np.pi * c.u(9.5, 12) * t)                               # the bleat: the throat shakes it
+    y = norm(y) * (1 - 0.55 * shake * np.clip((x - 0.1) / 0.15, 0, 1))
+    return y * np.clip(t / 0.03, 0, 1) * np.clip((dur - t) / 0.15, 0, 1) ** 0.7
+
+
 @sfx("milk", "Animals", "milking a cow into a pail", 2, 0.35)
 def _(c):
     n = N(0.95)
@@ -1807,6 +1821,65 @@ def _(c):
 def _(c):
     n = N(0.45)
     return sweep(c, n, 2600, 700, 0.5) * env(n, 0.02, 0.15)
+
+
+@sfx("skeleton_rattle", "Creatures", "warning: the skeleton's jaw drops and its skull rattles: a quick dry clatter of bones", 1, 0.34, seed="skeleton_rattle_A", change="new")
+def _(c):
+    n = N(0.6)
+    y = np.zeros(n)
+    for k in range(9):
+        place(y, (0.5 + 0.06 * (k % 3)) * strike(c, N(0.04), "wood", size=0.35, hard=1.2), 0.02 + k * 0.06)
+    return y
+
+
+@sfx("skeleton_swipe", "Creatures", "the swipe lands: a bony arm whips round, a dry knock", 1, 0.44, seed="skeleton_swipe_A", change="new")
+def _(c):
+    n = N(0.4)
+    y = sweep(c, n, 3500, 900, 0.4) * env(n, 0.01, 0.12) * 0.5
+    return place(y, strike(c, N(0.15), "wood", size=0.6, hard=1.4), 0.08)
+
+
+@sfx("skeleton_hurt", "Creatures", "the skeleton is hit: bones knock and clatter loose", 1, 0.32, seed="skeleton_hurt_A", change="new")
+def _(c):
+    n = N(0.4)
+    y = np.zeros(n)
+    place(y, strike(c, N(0.12), "wood", size=0.7, hard=1.3), 0)
+    for k in range(4):
+        place(y, 0.35 * strike(c, N(0.04), "wood", size=0.3, hard=1.0), 0.09 + k * 0.05)
+    return y
+
+
+@sfx("redknee_warn", "Creatures", "warning: the redknee rears up, fangs bared: a dry rising hiss over the rasp of its hairy legs", 1, 0.32, seed="redknee_warn_A", change="new")
+def _(c):
+    n = N(0.8)
+    x = tt(n) / 0.8
+    hiss = norm(fft_filter(c.noise(n), bp(2500, 9000))) * np.clip(x / 0.7, 0, 1) ** 1.5 * np.clip((1 - x) / 0.08, 0, 1)
+    rasp = texture(c, n, 900, 4000, 6, 30, 0.6) * np.sin(np.pi * x) ** 0.8
+    return 0.65 * hiss + 0.45 * rasp
+
+
+@sfx("redknee_pounce", "Creatures", "the pounce lands: a scrabble of eight feet, then a soft heavy thump", 1, 0.46, seed="redknee_pounce_A", change="new")
+def _(c):
+    n = N(0.5)
+    y = np.zeros(n)
+    for k, at in enumerate((0.0, 0.025, 0.05, 0.075, 0.1, 0.12)):
+        place(y, (0.18 + 0.03 * k) * strike(c, N(0.04), "dirt", size=0.5, hard=0.8), at)
+    place(y, strike(c, N(0.3), "body", size=1.2, hard=1.0), 0.14)
+    return y
+
+
+@sfx("redknee_hurt", "Creatures", "the redknee is hit: a sharp short hiss and a click of fangs", 1, 0.3, seed="redknee_hurt_A", change="new")
+def _(c):
+    n = N(0.3)
+    y = norm(fft_filter(c.noise(n), bp(3000, 10000))) * env(n, 0.004, 0.08)
+    return place(y, 0.6 * _crack(c, N(0.03), 2, 0.012), 0.02)
+
+
+@sfx("silk", "Creatures", "you are pinned in its silk: a sticky stretch, threads drawn tight", 1, 0.3, seed="silk_A", change="new")
+def _(c):
+    n = N(0.55)
+    x = tt(n) / 0.55
+    return sweep(c, n, 2400, 900, 0.3, curve=x) * np.sin(np.pi * x) ** 0.6 + 0.3 * texture(c, n, 1000, 3500, 4, 50, 0.7)
 
 
 @sfx("hob_lit", "Creatures", "it is set down and catches: kindling pops twice, a soft roar settles in", 1, 0.38, seed="hob_lit_B", change="new")

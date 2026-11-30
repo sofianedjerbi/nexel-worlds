@@ -27,7 +27,7 @@
 // button takes. The whole of it by keys alone. A piece bigger than a tile (a well, a coop) is still put by hand.
 const Build = (() => {
   const REACH = 10, FIRST_MS = 230, STEP_MS = 75, BAD_MS = 2600;   // how far from you the cursor goes; a held arrow: its wait, then its pace; how long a failed plan shows
-  const SWAP = {door: ["wood_wall", "stone_wall"], gate: ["fence"]};   // a piece that goes in the place of another: a door in a wall, a gate in a fence
+  const SWAP = {gate: ["fence"]};   // a piece that goes in the place of another: a gate in a fence (a door went in a wall's: walls are blocks, #457)
   const swaps = (it, c) => !!SWAP[it] && SWAP[it].some((n) => CHAR[n] === c);
   const S = {on: false, at: null, plane: null, deep: null, plans: new Map(), hold: null, working: false, dir: null, timer: 0, pan: {x: 0, y: 0}};
   const now = () => performance.now(), UPMOST = 9, DEEPEST = 12, LOWEST = LOW;   // (how far over your own height the cursor goes: three floors; under it, layers; the deepest ground there is: the top of the bottom cell, sim/underground.py)

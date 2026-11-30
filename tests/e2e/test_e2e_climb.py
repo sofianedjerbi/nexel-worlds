@@ -1,5 +1,6 @@
 """Ladders and stairs, by keys (web/js/climbing.js; the server: sim/climbing.py)."""
 
+import pytest
 from tap import step
 
 SLOT = "(n) => String((slots.indexOf(n) + 1) % 10)"           # the key of the bar's slot that holds it
@@ -35,6 +36,9 @@ def test_stairs_are_laid_with_one_press_and_walked_up(game):
     assert game.inv("stairs") == 0 and not game.errors
 
 
+# (stepped: the climb is read frame by frame, and its time by its first and last frame on the rungs. On the machine's clock a runner's frames of 120 ms
+#  saw five of them, 496 ms from first to last, of a climb that took its time: "(719 - 223) >= 500", #434. A 60th a frame, the two are the climb's own ends)
+@pytest.mark.stepped
 def test_a_ladder_is_climbed_and_come_down_without_a_fall(game):
     """A cliff six layers up: a ladder against it, up it by walking into the cliff, down it by walking off: no fall,
     no hurt. Out in the open a ladder has nothing to lean on: it is not placed."""
@@ -53,14 +57,15 @@ def test_a_ladder_is_climbed_and_come_down_without_a_fall(game):
     assert step(game, "ArrowUp") == (x, y - 2, 0)              # onto the ladder
     # up it: rung by rung on the ladder's own tile, facing it, for about a second (six layers), and only then over the
     # edge (it was a slide from foot to top in a fifth of a second, the ladder drawn over the body)
-    game.js("""() => { window.__seen = []; const t0 = performance.now();
+    game.js("""() => { window.__seen = []; window.__seenAll = false; const t0 = performance.now();
       const f = () => { const p = ents.get('agent' + myId), c = Climb.climbOf(p); if (c) __seen.push([Math.round(performance.now() - t0), c.on, +c.dx.toFixed(2), +c.dy.toFixed(2), p.fy, BodyPlace.of(p).tx, BodyPlace.of(p).ty]);
-        if (performance.now() - t0 < 1600) requestAnimationFrame(f); }; requestAnimationFrame(f); }""")
+        if (performance.now() - t0 < 1600) requestAnimationFrame(f); else __seenAll = true; }; requestAnimationFrame(f); }""")
     game.hold(["ArrowUp"], 90)
-    game.sleep(1700)
+    game.wait("__seenAll", 60000)                              # (the recorder's own 1600 ms of the page's time over)
     seen = game.js("__seen")
     on = [c for c in seen if c[1]]
-    assert on and on[-1][0] - on[0][0] >= 500, seen[:3]        # on the rungs for half a second and more
+    said = str({"[ms, on the rungs, dx, dy, facing y, the body's tile x, y] a frame of the climb": seen})
+    assert on and on[-1][0] - on[0][0] >= 500, said            # on the rungs for half a second and more
     assert all(c[2] == 0 for c in on) and all(c[4] == -1 for c in on)      # on the ladder's own tile, facing it
     # (and the body's place says the tile it is drawn on, the ladder's, for the whole climb: it said the tile it was nearest,
     #  the cliff's from half way up: what lights and covers a body read the cliff's top for it)

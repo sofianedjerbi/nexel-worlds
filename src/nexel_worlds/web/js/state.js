@@ -107,10 +107,11 @@ function viewRect(margin) {
 setInterval(() => {
   if (!spec || spec.readyState !== 1 || (typeof TitleScene !== "undefined" && TitleScene.on)) return;     // (the first screen's island is the page's own: title_scene.js)
   const [x, y, w, h0] = viewRect(6), h = h0 + 6;   // (+6 rows south: high ground there is drawn up into view, with what's on it)
-  { // who is there is told of as far as the HD look shows land (HdLook.reach: a hill 26 rows north, past the top-down screen's rows), 4 tiles more: in before it is in view
-    const r0 = typeof HdLook !== "undefined" && HdLook.live && HdLook.reach, r = r0 && r0[0] < x + w && r0[2] > x && r0[1] < y + h && r0[3] > y ? r0 : null, ex =   // (a reach of another place, before a teleport, is not joined to this one: the server cut the two to 200 tiles, this place outside: no far land for it, views.py far_near)
-      r ? Math.min(x, r[0] - 4) : x, ey = r ? Math.min(y, r[1] - 4) : y;
-    const ew = (r ? Math.max(x + w, r[2] + 5) : x + w) - ex, eh = (r ? Math.max(y + h, r[3] + 5) : y + h) - ey, key = [Math.round(ex / 4), Math.round(ey / 4), ew, eh].join();
+  { // who is there is told of as far as the HD look draws land (HdLook.far: the far land to its horizon, 40 tiles past the land made round you), a patch (8 tiles) more: told of before its land
+    // comes, as the land it is on is drawn, not as the picture shows it (HdLook.reach, looked for every half second: a far hill's hens 3 frames after it, #380)
+    const r0 = typeof HdLook !== "undefined" && HdLook.live && HdLook.far, r = r0 && r0[0] < x + w && r0[2] > x && r0[1] < y + h && r0[3] > y ? r0 : null, ex =   // (the far land of another place, before a teleport, is not joined to this one: the server cut the two to 256 tiles, this place outside: no far land for it, views.py far_near)
+      r ? Math.min(x, r[0] - 8) : x, ey = r ? Math.min(y, r[1] - 8) : y;
+    const ew = (r ? Math.max(x + w, r[2] + 9) : x + w) - ex, eh = (r ? Math.max(y + h, r[3] + 9) : y + h) - ey, key = [Math.round(ex / 4), Math.round(ey / 4), ew, eh].join();
     if (key !== lastWatch) { lastWatch = key; farOut.clear(); farWatchAt = performance.now(); sendSpec({op: "watch", x: ex, y: ey, w: ew, h: eh}); } }
   const now = performance.now();
   for (let by = Math.floor(y / B); by <= Math.floor((y + h) / B); by++)
@@ -134,7 +135,7 @@ function onTick(d) {
   clock = d;
   groundItems = d.items || [];
   mailAt = new Set((d.mail || []).map(([x, y]) => x + "," + y));
-  troughAt = new Set((d.troughs || []).map(([x, y]) => x + "," + y));
+  troughAt = new Set((d.troughs || []).map(([x, y]) => x + "," + y)); cropsSeen(d.crops || []);
   fireAt = (d.fires || []).map(([x, y]) => ({x, y}));
   $("clock").textContent = d.time.replace("(night)", "· night");
   if (document.body.classList.contains("tab")) whoTick();      // (who.js: the hour, on what Tab shows)
@@ -185,7 +186,7 @@ function onEvent(e) {
   if (e.type === "tile") {
     const g = CHAR[e.ground], blk = e.block === "none" ? g : CHAR[e.block], old = combAt(e.x, e.y);
     for (const k in e.ores || {}) { const [dx, dy] = k.split(",").map(Number); oresAt(e.x + dx, e.y + dy, e.ores[k]); }   // (a cell dug or filled: the ore that shows round it now)
-    if (g && blk) setTile(e.x, e.y, blk, g, e.by, e.col === undefined ? null : colIn(e.col), e.mat === undefined ? null : e.mat);
+    if (g && blk) { stoodAt(e.x, e.y, e.at); setTile(e.x, e.y, blk, g, e.by, e.col === undefined ? null : colIn(e.col), e.mat === undefined ? null : e.mat); }
     if (old && blk) tileSound(old, blk, e);
     return;
   }
@@ -234,8 +235,14 @@ function onEvent(e) {
     sfx("die");
     showDeath(e);                                     // (death.js)
   }
+  if (e.type === "silk") {                                // a redknee's pounce pinned someone: threads round them, and you can't step
+    burst(e.x, e.y - .3, "silk", 16, {up: .5, spread: 1.1, g: 1.5, life: e.seconds});
+    sfx("silk", e.x, e.y);
+    if (e.name === me) silkUntil = performance.now() + e.seconds * 1000;     // (walk.js)
+  }
   if (e.type === "creature_died" || e.type === "fade") {   // it flashes, lifts and fades away in a puff of smoke
     const key = e.kind + e.id, p = ents.get(key) || (recentlyGone.get(key) || {}).p;
+    bossDied(e);                                          // (its bar shatters: bossbar.js)
     if (e.kind === "nyxwing") Nyx.died(e);                // (it breaks into stars: nyxwing.js)
     else if (p && p.e) dyingPoof(p, performance.now()); else smoke(e.x, e.y, 8);
     if (e.drops) dropLoot(e.x, e.y, e.drops, performance.now());
@@ -246,15 +253,15 @@ function onEvent(e) {
   const warn = e.type === "windup" && (CRY[e.kind] || {}).warn;
   if (warn) sfx(warn, e.x, e.y);                       // a wild creature warns (the wisp's call is a sigh)
   if (e.type === "boss") bossEvent(e);                 // (boss.js)
-  if (e.type === "wear") sfx("rustle", e.x, e.y);      // someone puts something on, or takes it off
+  if (e.type === "wear") sfx("rustle", e.x, e.y); if (e.type === "broke") Worn.broke(e);      // someone puts something on, or takes it off; a tool or a piece of armour at its end (worn.js)
   if (e.type === "enrage") { burst(e.x, e.y, "dust", 8, {up: 1.3, spread: 2.6, g: 3}); burst(e.x, e.y, "rage", 12, {up: 4.5, spread: 4.5, g: 9, life: .6, dy: -.3}); sfx("thud", e.x, e.y); flashes.set(e.kind + e.id, performance.now()); }   // a tusker that was hit stamps: it is angry now
   wildEvent(e);                                                                           // what the wild ones do: world_decor.js
   if (e.type === "bonk") { burst(e.x, e.y, "dust", 8, {up: 1, spread: 2, g: 3}); sfx("thud", e.x, e.y); }          // a tusker rams something
   if (e.type === "xp") spawnOrbs(e);
   if (e.type === "pick_up" && e.magnet) magnetItems(e);
   else if (e.type === "pick_up") { burst(e.x, e.y, "spark", 6, {dy: -.5, g: 3}); sfx("collect", e.x, e.y); }
-  if (e.type === "chest") { chestOpen.set(e.x + "," + e.y, performance.now()); sfx("chest", e.x, e.y); }
-  if (e.type === "milk") { burst(e.x, e.y, "spark", 4, {dy: -.2, g: 5}); emote(e.name, "happy"); sfx("milk", e.x, e.y); }
+  if (e.type === "chest") { chestOpen.set(e.x + "," + e.y, performance.now()); sfx("chest", e.x, e.y); chestSeen(e); } if (e.type === "works") worksSeen(e);
+  if (e.type === "milk" || e.type === "shear") { burst(e.x, e.y, "spark", 4, {dy: -.2, g: 5}); emote(e.name, "happy"); sfx(e.type === "milk" ? "milk" : "rustle", e.x, e.y); if (e.type === "shear") sfx("baa", e.x, e.y); }   // (the fleece comes off with the sound of cut grass, and the sheep says so)
   if (e.type === "love") { emote(e.by, "love"); sfx(animalVoice(e.kind), e.x, e.y); sfx("love", e.x, e.y); }
   if (e.type === "lay") { burst(e.x, e.y, "dust", 5, {up: 1, spread: 1.5, g: 3}); sfx("lay", e.x, e.y); }
   if (e.type === "ignite") { sfx("whoosh", e.x, e.y); sfx("crackle", e.x, e.y); }
@@ -274,18 +281,18 @@ function onEvent(e) {
   if (e.type === "born") { burst(e.x, e.y, "food", 8, {dy: -.5, g: 3}); sfx("love", e.x, e.y); }
   if (e.type === "craft") { burst(e.x, e.y, "spark", 10, {dy: -.6, g: 4}); sfx("craft", e.x, e.y); }
   if (e.type === "drop") dropLoot(e.x, e.y, e.items, performance.now(), e.ox, e.oy);      // (let go of: it hops from the hands down to where it lies, loot.js)
-  if (["xp", "pick_up", "drop", "chest", "milk", "love", "lay", "fill", "picnic", "trough"].includes(e.type)) return;
+  if (["xp", "pick_up", "drop", "chest", "works", "milk", "shear", "love", "lay", "fill", "picnic", "trough"].includes(e.type)) return;
   if (e.type === "attack") return;                     // hits show on screen; the chat only tells of deaths
   let text;
   switch (e.type) {
     case "say": text = e.text; break;
     case "shout": text = e.text; break;
-    case "death": text = `**${e.name}** died (${whyDied(e)})`; break;
+    case "death": text = deathLine(e, (n) => `**${n}**`) || `**${e.name}** died (${whyDied(e)})`; break;      // (its line, the same for all: death.js)
     case "give": if (e.from !== me && e.to !== me) return; text = `**${e.from}** gave **${e.to}** ${fmt(e.items)}`; break;
     case "join": text = `**${e.name}** ${e.new ? "washed ashore" : "woke up"}`; break;
     case "leave": text = `**${e.name}** fell asleep`; break;
     case "named": text = `**${e.by}** named a ${e.kind} **${e.name}**`; break;
-
+    case "sleep": sleepSaid(e); return;                // (its line over the hearts: sleeping.js)
     default: return;
   }
   chatLine(text, e.type === "say" ? "" : e.type === "shout" ? "shout" : e.type === "death" ? "bad" : "sys",

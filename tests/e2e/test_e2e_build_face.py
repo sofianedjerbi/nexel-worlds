@@ -98,7 +98,32 @@ def test_the_pointer_on_a_wall_s_top_is_on_the_wall_and_its_box_is_drawn(browser
     g.rest()
     g.press("z")
     g.wait("Build.on", 3000)
-    r = g.js(POINT, [x + .5, y - 3 + .3, 1])                             # on the wall's top, near its back (the ray went on to the ground behind it)
-    assert [r["x"], r["y"]] == [x, y - 3], r
-    assert [x, y - 3, 1, "break", True, False] in r["drew"], r["drew"]
+    r = g.js(POINT, [x + .5, y - 3 + .3, 2])                             # on the wall's top (two blocks up, #457), near its back (the ray went on to the ground behind it)
+    assert [r["x"], r["y"]] == [x, y - 3], f"{r} (you at {[x, y]})"
+    assert [x, y - 3, 2, "break", True, False] in r["drew"], f"{r} (you at {[x, y]})"
     assert "Nothing holds" not in g.actions() and not g.errors
+
+
+def test_with_nothing_to_place_in_hand_e_goes_a_level_a_press_and_the_box_in_the_air_is_dotted(game):
+    """#460: a hoe in hand, the mode said "Pick a block to place" under a whole white box a storey up after one E (the
+    owner read it as a block that would not go). Nothing to place: E goes a level a press, as with a block in hand
+    (the cell over the one the cursor on the ground fills, then one more a press), and in the air the box is dotted."""
+    game.clear_area(8)
+    x, y = game.pos()
+    game.give(hoe=1, dirt=3)
+    game.hold_item("hoe")
+    game.face(1, 0)
+    game.press("z")
+    game.wait("Build.on", 3000)
+    state = "JSON.stringify({level: Build.level(), plane: Build.S.plane, at: Build.S.at, hand: selected, rows: Build.rows(), me: myPos()})"
+    game.js(PLACE)
+    assert game.js("Target.drew.map((c) => [c.key, c.x, c.y, c.z, !!c.far, c.line > 0])") == [["alt", x + 1, y, 0, False, True]], f"on the ground: the box of what X breaks, whole: {game.js(state)}"
+    for z in (2, 3, 4):
+        game.press("e")
+        assert game.js("Build.level()") == z, f"E to level {z}: {game.js(state)}"
+        assert ["1-9", "Pick a block to place", ""] in game.js("Build.rows()"), game.js(state)
+        assert game.js(PLACE) == [x + 1, y, z, True, False, True], f"in the air, dotted: {game.js(state)}"
+    game.hold_item("dirt")                                               # a block in hand, the cursor where it is: whole when it can go
+    game.press("q"), game.press("q"), game.press("q")
+    assert game.js("Build.level()") == 0, game.js(state)
+    assert game.js(PLACE) == [x + 1, y, 1, False, True, False], f"dirt on the ground, whole: {game.js(state)}"

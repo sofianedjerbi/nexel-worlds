@@ -138,22 +138,42 @@ def test_sprint_jumping_down_off_a_high_step_you_go_on_south_never_put_back(game
     game.page.keyboard.down("Shift"); game.page.keyboard.down("s")
     game.wait(f"ents.get('agent' + myId).y >= {y + .8}", 4000)
     game.page.keyboard.press("Space")
-    game.wait("Leap.on()", 2000)
+    try:                                                  # (the jump begun, by what it told the world: `Leap.on()` asked after it was over, a
+        game.wait("__told.some((t) => t[0] === 'leap')", 2000)   # jump of three slow frames, waited for a jump that never came. A red says what it read)
+    except Exception as e:
+        raise AssertionError(str({"from": (x, y), "told": game.js("__told"), "frames": game.js("__fc.slice(-14)"), "walking": game.js("JSON.stringify(walking)"), "world": game.server()})) from e
     game.wait("!Leap.on()", 4000)
     # (on three tiles from where it came down, then the keys up, and until the walk is over and the world's tick has you
     #  where you stopped: where it ends is the game's, at any frame's length. Time held, 700 ms then 500, ran on further the
-    #  slower the frames; a frame moves you a tile at most (render.js: 0.1 s at most, at a sprint's 10 a second), the
+    #  slower the frames; a frame moves you by its own time (render.js FRAME_S), the
     #  keys are up a frame or two after the third tile, and the arc lands where it does at any frame (leap.js: steps of
     #  1/60 s): the run ends some 10 + 3 + 2 tiles south of the edge, on the run-out laid for it)
     land = game.js("ents.get('agent' + myId).y")
-    game.wait(f"ents.get('agent' + myId).y >= {land + 3}", 4000)
+    # (both waits: on where you are, a frame at a time, capped in frames (waits.until); they were capped at 4000 ms of the wall's clock, and a
+    #  red says what it read: your place, the tile you go to, the walk, the leap, #470)
+    READ = "(() => { const p = ents.get('agent' + myId); return JSON.stringify({at: [p.x, p.y], to: [p.tx, p.ty], e: p.e && [p.e.x, p.e.y], me: myAt, walking, leap: Leap.on(), frames: __fc.length}); })()"
+
+    def until(expr, what):
+        try:
+            game.until(expr)
+        except AssertionError as e:
+            raise AssertionError(f"{what}: landed at y {land}, read {game.js(READ)}") from e
+    until(f"ents.get('agent' + myId).y >= {land + 3}", "three tiles on south of the landing")
     game.page.keyboard.up("s"); game.page.keyboard.up("Shift")
-    game.wait("(() => { const p = ents.get('agent' + myId); return walking === null && !Leap.on() && p.x === p.tx && p.y === p.ty && !!p.e && p.e.x === p.tx && p.e.y === p.ty; })()", 4000)
+    until("(() => { const p = ents.get('agent' + myId); return walking === null && !Leap.on() && p.x === p.tx && p.y === p.ty && !!p.e && p.e.x === p.tx && p.e.y === p.ty; })()", "at rest on your tile")
     r = game.js("(() => { __fcOn = false; return __fc; })()")
     game.js("__slow = false")
     print("frames", r, "told", game.js("__told"), "world", game.server())         # (shown when it fails)
     assert not [i for i, v in enumerate(r) if v[1] == -1], [v for v in r if v[1] == -1][:4]
     assert not [(a[0], b[0]) for a, b in zip(r, r[1:]) if b[0] < a[0] - .05], [(a[0], b[0]) for a, b in zip(r, r[1:]) if b[0] < a[0] - .05][:4]
+    # (and the world has answered all it was told, the last `stop` too: it says the tile the screen stopped on, and the world,
+    #  a tile further by then, goes back to it (sim/movement.py _tool_stop). Read before that answer the world is still the
+    #  tile further: page (6, 20), world (6, 21), its action "stop", the stop in `told` without its answer: #443. What the
+    #  world last said (meObs) was the tile it passed on its way, the same as the screen's: no wait at all)
+    try:
+        game.wait("__told.every((t) => t.length === 4)", 4000)
+    except Exception as e:
+        raise AssertionError(str({"unanswered": game.js("__told.filter((t) => t.length < 4)"), "page": game.pos(), "world": game.server()})) from e
     game.wait("myPos().x === meObs.self.x && myPos().y === meObs.self.y", 4000)
     agree(game)
     assert game.pos()[1] >= y + 5 and not game.errors, (game.pos(), y, game.errors)

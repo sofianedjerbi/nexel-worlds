@@ -48,7 +48,7 @@ from .specs import TOOL_SPECS
 class Simulation(Persistence, Sessions, Bodies, Movement, Progress, Spawning, Underground, Building, Storeys, Climbing, Items, Combat, Animals, Wild, Wear, Needs, Social, Environment, Waters, Observation):
     """The world and everyone in it, advanced one tick at a time. Each mixin owns one domain."""
 
-    ENCLOSE = ("wood_wall", "stone_wall", "door", "gate")   # what closes a room (shelter)
+    ENCLOSE = ("door", "gate")   # what closes a room (shelter), with the blocks of its walls (two high: sheltered)
     current = None                                      # the action being stepped right now (wait() marks its length on it)
 
     def __init__(self, store: Store | str | Path, seed: int | None = None, event_log: Path | str | None = None):
@@ -89,6 +89,7 @@ class Simulation(Persistence, Sessions, Bodies, Movement, Progress, Spawning, Un
         self.listeners: list = []  # callables(event) for spectators / logs
         self.event_log = open(event_log, "a") if event_log else None
         self.rng = random.Random()
+        self.death_line = None                     # (the last death's line, [pool, i]: the next one is another: death_lines.py)
         self.luck = 1.0                                    # what a creature's chances of leaving a thing are multiplied by (a dev tool: tests)
         self.stats = {"tiles_changed": 0, "actions": 0, "deaths": 0, "chat": 0, "trades": 0, "crafts": 0}
 
@@ -145,7 +146,7 @@ class Simulation(Persistence, Sessions, Bodies, Movement, Progress, Spawning, Un
         info = {"x": x, "y": y, "ground": g, "block": b}
         if by is not None and by.action is not None:
             by.action.tiles.append(info)
-        self.emit("tile", x, y, ground=g, block=b, by=by.name if by else None, cause=cause, col=(runs := self.land_runs(x, y)), mat=self.mat(x, y, runs), **({"ores": self.ores_near(x, y)} if ores or level is not None else {}))
+        self.emit("tile", x, y, ground=g, block=b, by=by.name if by else None, cause=cause, col=(runs := self.land_runs(x, y)), mat=self.mat(x, y, runs), **({"ores": self.ores_near(x, y)} if ores or level is not None else {}), **({"at": at} if (at := self.world.stands(x, y)) != self.world.level(x, y) else {}))   # (a block over a tunnel dug under it: the height it stands at, standing.py)
 
     def add_items(self, x, y, items: dict):
         if not items:
@@ -169,10 +170,12 @@ class Simulation(Persistence, Sessions, Bodies, Movement, Progress, Spawning, Un
 
     def sheltered(self, x, y) -> bool:
         """Inside a room: the area around (x, y) is closed off by walls/doors/gates within 160 tiles
-        (same rule the client uses to draw roofs). Next to 3+ walls also counts, as before. In a cave too."""
+        (same rule the client uses to draw roofs). Next to 3+ walls also counts, as before. In a cave too.
+        Blocks somebody put close it as walls do, two high (#457: one high is a step, not a wall)."""
         if self.world.roof(x, y):                          # (land over it, or a floor, a roof)
             return True
-        if sum(1 for dx, dy in DIRS.values() if BLOCKS[self.world.get(x + dx, y + dy)[1]].wall) >= 3:
+        up = self.world.level(x, y) + 1
+        if sum(1 for dx, dy in DIRS.values() if BLOCKS[self.world.get(x + dx, y + dy)[1]].wall or self.put_at(x + dx, y + dy, up)) >= 3:
             return True
         seen, stack = {(x, y)}, [(x, y)]
         while stack:
@@ -181,7 +184,7 @@ class Simulation(Persistence, Sessions, Bodies, Movement, Progress, Spawning, Un
                 return False
             for dx, dy in DIRS.values():
                 n = (cx + dx, cy + dy)
-                if n not in seen and self.world.block(*n) not in self.ENCLOSE:
+                if n not in seen and self.world.block(*n) not in self.ENCLOSE and not all(self.put_at(*n, self.world.level(cx, cy) + k) for k in (1, 2)):
                     seen.add(n)
                     stack.append(n)
         xs, ys = [p[0] for p in seen], [p[1] for p in seen]
@@ -228,7 +231,7 @@ class Simulation(Persistence, Sessions, Bodies, Movement, Progress, Spawning, Un
         if tool in ("walk", "stop"):                    # where a player's screen turned, or stopped (Movement.follow): kept
             if args.get("cut"):                         # now, were this replaced before it starts (`cut`: it turned
                 self.via_drop(a)                        # back before the tile it had stopped on: not made after all)
-            self.via_add(a, args.get("from" if tool == "walk" else "at"))
+            self.via_add(a, args.get("from" if tool == "walk" else "at"), args.get("jump"))
         act = Action(a, tool, args, fn(a, args), on_done)
         moving = a.action is not None and a.action.tool in MOVES
         if tool in ASIDE:                               # with the hands: a walk goes on (anything else stops for it)

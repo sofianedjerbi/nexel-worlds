@@ -3,6 +3,7 @@ bar, moving before any script has come; its bar never goes back; gone once the i
 screen looks bad, can't you just show the loading and nothing else first so it doesn't look stuck?"; "improve its
 loading speed": the sheets the title never shows (assets.js LATE) are not waited for."""
 
+import json
 import socket
 import subprocess
 import sys
@@ -193,7 +194,11 @@ def test_an_island_that_never_comes_does_not_hold_the_wait_for_ever(browser, ser
     page.evaluate(STILL)
     page.wait_for_function("window.__gone", timeout=30000)
     took = page.evaluate("window.__gone - window.__t0")
-    assert 7000 < took < 15000, took                               # in the page's own time: 8 s after the last thing that came in (on a slow machine the island's parts still come in for a few seconds; timed from the test's side, its round trips counted, 12.7 s)
+    # (the rule itself, as the wait read it when it gave up (index.html BOOT_GAVE_UP): the look before was within 8 s of the last
+    #  new thing, this one past it, the part at 60% or more. It was 7 to 15 s from the page's start: the first load's files, more
+    #  of them with each sheet added, and a slow runner's downloads were inside it, 15197.9 on main's run 46281614130, #522)
+    gave = json.loads(page.evaluate("JSON.stringify(window.BOOT_GAVE_UP || null)"))
+    assert gave and gave["before"] - gave["newAt"] <= 8000 < gave["at"] - gave["newAt"] and gave["want"] >= .6, f"gone after {took} ms; the give-up read {gave}"   # in the page's own time: 8 s after the last thing that came in (on a slow machine the island's parts still come in for a few seconds; timed from the test's side, its round trips counted, 12.7 s)
     assert not page.evaluate("document.body.classList.contains('scene')")   # (gone with no island: the give-up, not the island's end)
     page.close()
 

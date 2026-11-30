@@ -43,8 +43,15 @@ def stage(g, s):
 def changed(g, key, x, y):
     before = set(g.js(SNAP, [x, y]))
     g.press(key, 300)
-    g.wait(f"(() => {{ const s = new Set({list(before)!r}); const n = ({SNAP})([{x}, {y}]); return n.length !== s.size || n.some((k) => !s.has(k)); }})()".replace("'", '"'), 8000)
-    g.wait("!myAction && !Build.S.working", 8000)
+    # (both waits: on the cells and on the work, a frame at a time, capped in frames (waits.until); they were capped at 8000 ms of the wall's
+    #  clock, and a red said nothing: it says what it read, build mode's plans with why one was refused, your action, your place, #470)
+    read = "JSON.stringify({build: Build.on, working: Build.S.working, plans: [...Build.S.plans.values()].map((j) => [j.x, j.y, j.z, j.state, j.why || '']), action: myAction || null, owed: Object.keys(pending), me: myAt, walking})"
+    for what, expr in (("no cell changed", f"(() => {{ const s = new Set({list(before)!r}); const n = ({SNAP})([{x}, {y}]); return n.length !== s.size || n.some((k) => !s.has(k)); }})()".replace("'", '"')),
+                       ("the work did not end", "!myAction && !Build.S.working")):
+        try:
+            g.until(expr, 600)
+        except AssertionError as e:
+            raise AssertionError(f"after {key!r} from {(x, y)}, {what}: {g.js(read)}") from e
     after = set(g.js(SNAP, [x, y]))
     return [tuple(int(v) for v in k.split(",")) for k in (before ^ after)]
 

@@ -14,8 +14,7 @@ permissions:
 
 concurrency:
   # a pull request: only its newest run. main: a run in progress always finishes, and of those waiting only the newest
-  # starts after it (it has every commit before it). (What kept main's full run waiting was runners, not this: a pull
-  # request now takes 4 at most, #47)
+  # starts after it (it has every commit before it). (What kept main's full run waiting was runners, not this, #47)
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -166,9 +165,10 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      # a pull request takes 2 of the 20 runners at most, main its 16: with every pull request's jobs at once, main's
-      # full run waited behind ~110 jobs (#47); at 4 a pull request, still an hour behind ~14 of them
-      max-parallel: ${{ github.event_name == 'pull_request' && 2 || 16 }}
+      # every shard at once (tools/e2e_shards.py RUNNERS, the account's 20), a pull request's like main's: one wave, where 2
+      # at a time made a pull request's 16 shards take ~60 min (#422). (The 2 was for ~10 agents' pull requests at once,
+      # #47/#212; a pull request's older run is cancelled by its newer push, above)
+      max-parallel: 20
       matrix:
         files: ${{ fromJSON(needs.e2e-plan.outputs.shards) }}
     steps:

@@ -21,9 +21,21 @@ Two ways: a phone simulated on this Mac (`tools/phone_sim.py`), and the real pho
 - **The demo itself**: `--url http://127.0.0.1:PORT` plays a page served already (the demo's build:
   `python tools/build_pages.py DIR`, then `python -m http.server PORT` in DIR): its Python server in the page's worker,
   no dev tools, so `title,stand,walk,sprint` only, wherever the new player wakes.
+- **The wait's budget** (#10): `python tools/perf_load.py demo --budget --dist DIR --pyodide PY` plays a first visit
+  (nothing kept) and a returning one (every file kept) into the world, on 4G at CPU x7.5 (the mid phone), and exits 1
+  when one is over `BUDGET` (`perf_load.py`): a returning player in the world in 6 s, a first visit in 12 s, the first
+  screen's bar never still for a second. DIR is a build with Pyodide's files on the measured line
+  (`DEMO_PYODIDE=/pyodide/ python tools/build_pages.py DIR`), PY a folder holding them as the CDN sends them
+  (`pyodide.mjs`, `pyodide.asm.mjs`, `pyodide.asm.wasm`, `pyodide-lock.json`, `python_stdlib.zip`, each with its
+  brotli form beside it as `<file>.br`, asked for with `Accept-Encoding: br`). Without them a first visit reads 4 s
+  too short: Pyodide's 3.6 MB comes from the CDN at the Mac's speed. Run on the Mac, not on CI: a runner is not a phone.
 - **The rate drifts**: on 2026-11-21 this Mac's BENCH was 11 ms (21.9 when `REF` was set), so `low` slowed it x27, twice
   the Geekbench ratio (x12.7), and Chrome's throttle is worse than linear past x10 (a land of 6 chunks: 7 ms at x1,
   61 at x8, 407 at x27). For numbers comparable with older ones, a fixed `--cpu 13`.
+  `REF` stands on this Mac's BENCH unslowed, 12 ms (11 on 2026-11-21, 12.1 to 14.2 on 2026-11-29 with other work
+  running, Chrome 158; 21.9 was read once and never again), times each phone's Geekbench ratio: `mid` 90 ms (x7.5),
+  `low` 152.4 ms (x12.7). The runs of 2026-11-21 to 29 named "mid" stood on 164 ms and were at x12.7 to x14: the low
+  phone (#10). When Chrome or the Mac changes, `--bench --preset none` on an idle Mac gives the new 12.
 - **Place**: `--at 40,40` plays there (a teleport after waking). A new player wakes somewhere else each run, and what
   is round them (trees, water) moved walk's fps from 36 to 55 between two runs of the same code: to compare two versions,
   the same place, a fixed `--cpu` rate, and the runs of the two taken in turn (the Mac is shared: a run alone can be
@@ -33,7 +45,7 @@ Two ways: a phone simulated on this Mac (`tools/phone_sim.py`), and the real pho
   loaded, the first screen, Wake up, until the land is drawn). Each is set up at full speed, then played slowed.
   The title's parts: `title` (the island shown till Wake up), `woke` (from Wake up on), each with fps, long tasks,
   `build_ms` (the land's making) and `hd_ms` (the HD look's script); `land_s` (Wake up to the land drawn, s);
-  `long200` (tasks over 200 ms, s from the island shown: under 0 is the page's load). `went` holds timestamps, not
+  `back` (the most tiles the land made trailed you); `long200` (tasks over 200 ms, s from the island shown: under 0 is the page's load). `went` holds timestamps, not
   durations. `--profile title` profiles the island's frames alone.
 - **A frame**: its gap since the last, the script's ms, the HD look's draws and faces, the GPU's ms (the GPU's own
   clock: `js/gpu_time.js`), long tasks, the heap. `--profile stair,title`: a CPU profile of those, their top

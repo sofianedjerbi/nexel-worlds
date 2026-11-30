@@ -70,9 +70,9 @@ GEN = {
         "                ", "                ", "                ", "       mmm      ", "     mmMMMm     ", "    mMMMMMMm    ",
         "    mMMeMMMm    ", "    mMMMMMMm    ", "     mmMMMm     ", "      mmmeee    ", "          eeH   ", "           He   ",
         "                ", "                ", "                ", "                "],
-    "cooked_meat": [
-        "                ", "                ", "                ", "       ccc      ", "     ccBBBc     ", "    cBBbBBBc    ",
-        "    cBBBBbBc    ", "    cBbBBBBc    ", "     ccBBBc     ", "      ccceee    ", "          eeH   ", "           He   ",
+    "cooked_meat": [      # (#588, the owner's pick: the raw meat's shape, browned, a grill's marks on it: "make cooked meat read clearly")
+        "                ", "                ", "                ", "       zzz      ", "     zzZZZz     ", "    zZZDZZZz    ",
+        "    zZDZZDZz    ", "    zZZZDZZz    ", "     zzZZZz     ", "      zzzeee    ", "          eeH   ", "           He   ",
         "                ", "                ", "                ", "                "],
     "bread": [
         "                ", "                ", "                ", "                ", "     cccccc     ", "   ccBBbBBBcc   ",
@@ -155,14 +155,23 @@ GEN = {
 # The land's ores (ores.py), as items and as the hill's boulder ("ore": iron): the boulder's rock, its specks (a: dark,
 # A: light) in each ore's colours. Ingots: the ingot's bar (h, H, S, d) in each metal's. The tiered tools: the pack's
 # pickaxe (its head's greys 2 to 5), the axe and the sword (h, H, S: the head, the blade) in each tier's.
-ORE_SPECKS = {"ore": ("b07a5a", "e0b896"), "iron_ore": ("b07a5a", "e0b896"), "coal": ("2a2a30", "55555f"),
+ORE_SPECKS = {"ore": ("b07a5a", "e0b896"), "iron_ore": ("b07a5a", "e0b896"),
               "copper_ore": ("c4683a", "6fbf98"), "gold_ore": ("d9a441", "fff1a8"), "titanium_ore": ("7f9fc6", "e2f0ff")}
-METALS = {"copper_ingot": ("a8552e", "d9844f", "f2b27e", "7a3b20"), "titanium_ingot": ("8aa3bf", "c9dcef", "f2f8ff", "5d7690")}
-HEADS = {"wood": ("7a5236", "a0714a", "8a6040", "b88a5c"), "iron": ("8f9a9e", "dfe5e6", "b9c3c6", "cdd5d7"),
+METALS = {"copper_ingot": ("a8552e", "d9844f", "f2b27e", "7a3b20"), "gold_ingot": ("bd9230", "f2cf5c", "fff3b8", "8a6424"),
+          "titanium_ingot": ("8aa3bf", "c9dcef", "f2f8ff", "5d7690")}
+HEADS = {"wood": ("7a5236", "a0714a", "8a6040", "b88a5c"), "copper": ("93502c", "f2b27e", "d9844f", "e09a66"), "iron": ("8f9a9e", "dfe5e6", "b9c3c6", "cdd5d7"),
          "titanium": ("6f8db3", "e6f2ff", "a9c6e6", "c9def4")}
 for _n, (_a, _b) in ORE_SPECKS.items():
     GEN.setdefault(_n, GEN["ore"])
 PAL = {n: {"a": hexc(a), "A": hexc(b)} for n, (a, b) in ORE_SPECKS.items()}
+# Coal (#545, the owner's pick of the mockup: 1, one lump cut in facets): the mined thing itself, not the ore's rock
+# (the ore in the land keeps its look: ore_paint.js). Its darks from the outline (k) up to the facet's glint (w).
+GEN["coal"] = [
+    "                ", "                ", "      kkkk      ", "    kkmlllkk    ",
+    "   kmmllwlmmk   ", "  kdmmlllmmdk   ", "  kdmmmmmmddkk  ", " kddmmmmlmdddk  ",
+    " kddmmmllmmddk  ", " kdddmmmmmmddk  ", " kddddmmmdddk   ", "  kddddddddk    ",
+    "   kkddddkk     ", "     kkkk       ", "                ", "                "]
+PAL["coal"] = {"k": hexc("2b2233"), "d": hexc("3b3546"), "m": hexc("565062"), "l": hexc("7d778a"), "w": hexc("b3adbd")}
 for _n, (h, H, S, d) in METALS.items():
     GEN[_n] = GEN["ingot"]
     PAL[_n] = {"h": hexc(h), "H": hexc(H), "S": hexc(S), "d": hexc(d)}
@@ -171,8 +180,22 @@ for _t, (c4, c3, c2, c5) in HEADS.items():
     PAL[f"{_t}_pickaxe"] = {"4": hexc(c4), "3": hexc(c3), "2": hexc(c2), "5": hexc(c5)}
     GEN[f"{_t}_axe"] = GEN["axe"]
     PAL[f"{_t}_axe"] = {"h": hexc(c4), "H": hexc(c3)}
-GEN["titanium_sword"] = GEN["sword"]
-PAL["titanium_sword"] = {"H": hexc(HEADS["titanium"][0]), "S": hexc(HEADS["titanium"][1])}
+# a sword of each tier (ores.py SWORDS): the iron one is the first sword's own colours; its blade's edge (H) and face (S)
+GEN["iron_sword"] = GEN.pop("sword")
+for _t, (_h, _s) in {"wood": ("7a5236", "b88a5c"), "stone": ("5d6260", "a3a8a0"), "copper": ("93502c", "f2b27e"),
+                     "titanium": HEADS["titanium"][:2]}.items():
+    GEN[f"{_t}_sword"] = GEN["iron_sword"]
+    PAL[f"{_t}_sword"] = {"H": hexc(_h), "S": hexc(_s)}
+# a hide: a pelt stretched out flat, four legs and a tail, a lighter belly (cows and tuskers leave one: leather)
+GEN["hide"] = [
+    "                ", "                ", "   cc      cc   ", "   cBccccccBc   ", "    cBBBBBBBc   ", "   cBBbbbbBBBc  ",
+    "  cBBbbBbbbBBc  ", "  cBbbbbbbBbBc  ", "  cBBbbbbbbBBc  ", "   cBBbBbbbBc   ", "   cBBBBBBBBc   ", "  cBc cccc cBc  ",
+    "  cc        cc  ", "                ", "                ", "                "]
+# wool: a tuft off a sheep's back, three curls of it, cream with a shaded underside (what the wool clothes are made of)
+GEN["wool"] = [
+    "                ", "                ", "                ", "     uuu uuu    ", "    ueeeueeeu   ", "   ueeeeeeeeeu  ",
+    "  ueeeeeeeeeeeu ", "  ueeeeeeeeeeeu ", " ueeeeeeeeeeeeu ", " ueeeeeeeeeeebu ", " ubeeeeeeeeebbu ", "  ubbeeeebbbbu  ",
+    "   uubbbbbbuu   ", "     uuuuuu     ", "     xxxxxxx    ", "                "]
 GEN["gold_coin"] = [
     "                ", "                ", "                ", "      nnnn      ", "    nnNNNNnn    ", "   nNNYYNNNNn   ",
     "   nNYNnnNNNn   ", "  nNNNnNNnNNNn  ", "  nNNNnnnNNNNn  ", "  nNNNNnNNnNNn  ", "   nNNnnnNNNn   ", "   nnNNNNNNnn   ",
@@ -189,6 +212,67 @@ GEN["eclipse_core"] = [
         "  nNNGkkkkkkGn  ", "  nNNGkkkkkkGn  ", "  nNNNGkkkkGGn  ", "  nNNNNGkkGGNn  ", "  nNNNNNGGGNNn  ", "   nNNNNNNNNn   ",
         "    nNNNNNNn    ", "     nnnnnn     ", "            Y   ", "                "]
 
+# The skeleton's drop (sim/skeleton.py): a bone, corner to corner, a knob at each end
+GEN["bone"] = [
+        "                ", "                ", "  ooo           ", " oeeeo          ", " oeeeeo         ", " oeeHeeo        ",
+        "  ooeeHeo       ", "    oeeHeo      ", "     oeeHeo     ", "      oeeHeo    ", "       oeeHeoo  ", "        oeeeeeo ",
+        "         oeeeeo ", "          oHeeo ", "           ooo  ", "                "]
+
+
+# The torch you place (#431, the owner's pick of the mockup: size S): a 2-px stick, its coal head (k, its ember r dark g
+# when unlit), a small flame of two flicker frames; on the floor, or hung on a wall: n the north wall's face (a plank at
+# its foot), s the south wall seen from behind, w the west wall from the side (a short stick out of a 1-px plank), e w
+# mirrored. Each "torch_<side>", "_lit0", "_lit1": the client stands it on its wall (sprites.js TORCH_AT)
+def _torches():
+    flame = (["       y        ", "      yYr       ", "       Yr       "], ["                ", "       y        ", "      yYr       "])
+    side = (["  y             ", "  Yr            "], ["   y            ", "  Yr            "])
+    body = {"floor": ["       kr       "] + ["       oW       "] * 4 + ["       oo       "],
+            "n": ["       kr       "] + ["       oW       "] * 2 + ["      oWWo      ", "      oooo      "],
+            "s": ["       kr       "] + ["       oW       "] * 3 + ["      oWWo      ", "      oooo      "],
+            "w": ["  kr            ", "o oW            ", "ooW             ", "o               "]}
+    for k, b in body.items():
+        f0, f1 = side if k == "w" else flame
+        for tag, rows in (("", [" " * 16] * len(f0) + [r.replace("r", "g") for r in b]), ("_lit0", f0 + b), ("_lit1", f1 + b)):
+            cell = [" " * 16] * (16 - len(rows)) + rows
+            GEN[f"torch_{k}{tag}"] = cell
+            if k == "w":
+                GEN[f"torch_e{tag}"] = [r[::-1] for r in cell]
+
+
+_torches()
+
+# The dishes (#507, the owner's go on the mockup): bowls, pies and plates in the manner of the bread and the cooked
+# meat, with colours of their own (carrot a/A, cream q/Q, eggplant v/V, a roast's browns z/Z, the dark of a grill's marks D).
+DISH = {"a": hexc("d9772e"), "A": hexc("f2a24e"), "q": hexc("efe6c8"), "Q": hexc("d8cba0"), "v": hexc("5e437f"), "V": hexc("8f6cb0"),
+        "z": hexc("7a4a2e"), "Z": hexc("a8683c"), "D": hexc("4f2f1f")}
+E = " " * 16
+
+
+def _bowl(F, f, g):
+    """A steaming bowl: its soup `F`, with bits `f` and `g` in it."""
+    rows = [E, "      e   e     ", "     e   e      ", "      e   e     ", E, "   ooooooooooo  ", "  oFFfFFFFgFFFo ", "  oFgFFFfFFFfFo ",
+            "  owWWWWWWWWWwo ", "   owWWWWWWWwo  ", "    owwwwwwwo   ", "     ooooooo    ", E, E, E, E]
+    return [r.replace("F", F).replace("f", f).replace("g", g) for r in rows]
+
+
+GEN.update({
+    "carrot_soup": _bowl("A", "a", "t"), "cauliflower_soup": _bowl("q", "Q", "t"), "stew": _bowl("Z", "a", "z"),
+    "salad": [E, E, E, "      t  tt     ", "    ttTttTTtt   ", "  oTttrTttTtTto ", "  otTTttTtrtTto ", "  ottTtTTttTtto ",
+              "  owWWWWWWWWWwo ", "   owWWWWWWWwo  ", "    owwwwwwwo   ", "     ooooooo    ", E, E, E, E],
+    "roast_eggplant": [E, E, "           TT   ", "          TtT   ", "        vvTT    ", "      vvVVvv    ", "     vVVVkVv    ", "    vVVkVVvv    ",
+                       "   vVkVVVVv     ", "   vVVVVkv      ", "   vvVkVvv      ", "    vvvvv       ", E, E, E, E],
+    "skewers": [E, E, "             o  ", "            oW  ", "          mMo   ", "         mMMm   ", "        vVmm    ", "       vVVv     ",
+                "      mMvv      ", "     mMMm       ", "    vVmm        ", "   vVVv         ", "  oWvv          ", " oW             ", E, E],
+    "meat_pie": [E, "      e  e      ", "     e  e       ", E, "     cccccc     ", "   ccBbbbbBcc   ", "  cbbbcbbcbbbc  ", "  cbbbbbbbbbbc  ",
+                 "  cmMmmMmmMmmc  ", "  cBBBBBBBBBBc  ", "   cccccccccc   ", E, E, E, E, E],
+    # (#588, the owner's pick of three: tall, a round bun with its seeds, lettuce out of both sides, the meat, the bun's foot;
+    #  it took the place of the roast with carrots: "roast and carrots is ugly, how about classic dishes? burger?")
+    "burger": [E, E, "      cccc      ", "    ccBBBBcc    ", "   cBBeBBBeBc   ", "  cBeBBBBBBBBc  ", "  cBBBBBeBBBBc  ", " tTtTTtTtTTtTtT ",
+               "  tTtttTtttTtt  ", "  zZZZZZZZZZZz  ", "  zzzzzzzzzzzz  ", "  cBbbbbbbbbBc  ", "   cccccccccc   ", E, E, E],
+    "pumpkin_pie": [E, E, E, E, "     cccccc     ", "   ccAAaAAAcc   ", "  cAAaAAAAAaAc  ", "  cAAAAAaAAAAc  ", "  cbBbBbBbBbBc  ", "  cBBBBBBBBBBc  ",
+                    "   cccccccccc   ", E, E, E, E, E],
+})
+PAL.update({n: DISH for n in ("carrot_soup", "cauliflower_soup", "stew", "salad", "roast_eggplant", "skewers", "meat_pie", "burger", "pumpkin_pie", "cooked_meat")})
 
 def gen_sheet():
     """The generated sprites in one strip, 16 px each, and their names in its order (web/assets gen.png, gen.txt)."""

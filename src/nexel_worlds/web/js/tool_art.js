@@ -6,12 +6,43 @@
 // (This file comes before assets.js in the page: after it, a sheet already in the browser's cache could be loaded
 // before this was read, "ToolArt is not defined", and the page never started.)
 
-const ToolArt = (() => {
-  const AXE_ROW = 16, KINDS = ["pickaxe", "sword", "spear"];
+// The colours a tool is drawn in, the pad it is drawn on and the two passes that put it on a frame (ToolRedraw's).
+const ToolInk = (() => {
   const HEAD = new Set(["129,129,129", "183,183,183"]), HANDLE = new Set(["170,121,89", "144,98,93"]);
   const C = {wood: [170, 121, 89], dark: [144, 98, 93], iron: [129, 129, 129], steel: [183, 183, 183], edge: [158, 170, 182], blade: [226, 232, 236], gold: [222, 178, 86]};
   const pad = document.createElement("canvas"); pad.width = pad.height = CELL * 8;
 
+  // The tool drawn `UP` times too big on `big`, onto the frame's pixels `d` (`was`: where the axe was; redraw)
+  function toolOnto(d, was, big, UP) {
+    const px = big.getImageData(0, 0, CELL * UP, CELL * UP).data, PAL = Object.values(C);
+    for (let y = 0; y < CELL; y++) for (let x = 0; x < CELL; x++) {
+      const votes = new Array(PAL.length).fill(0); let n = 0;
+      for (let sy = 0; sy < UP; sy++) for (let sx = 0; sx < UP; sx++) { const j = ((y * UP + sy) * CELL * UP + x * UP + sx) * 4;
+        if (px[j + 3] < 128) continue; n++;
+        let best = 0, bd = 1e9; PAL.forEach((c, q) => { const dd = (c[0] - px[j]) ** 2 + (c[1] - px[j + 1]) ** 2 + (c[2] - px[j + 2]) ** 2; if (dd < bd) { bd = dd; best = q; } });
+        votes[best]++; }
+      if (n < UP * UP * .42) continue;
+      const i = y * CELL + x; if (d[i * 4 + 3] && !was[i]) continue;          // never over the body or the arc: the tool passes behind
+      const c = PAL[votes.indexOf(Math.max(...votes))];
+      d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255; was[i] = 2;
+    }
+  }
+  // The body under where the axe lay, on the frame's pixels `d` (`all`: the axe's pixels; `key`: a pixel's colour; redraw)
+  function bodyThrough(d, was, all, key) {
+    // Where the axe lay over the body and the new tool does not, the body shows through: the commonest colour around.
+    for (let pass = 0; pass < 2; pass++) for (const i of all) {
+      if (was[i] === 2 || d[i * 4 + 3]) continue;
+      const x = i % CELL, y = Math.floor(i / CELL), seen = {}; let n = 0, best = null;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = (y + dy) * CELL + x + dx;
+        if ((dx || dy) && x + dx >= 0 && x + dx < CELL && y + dy >= 0 && y + dy < CELL && d[j * 4 + 3] && was[j] !== 2) { n++; const k = key(j); seen[k] = (seen[k] || 0) + 1; if (!best || seen[k] > seen[best]) best = k; } }
+      if (n >= 5) { const c = best.split(",").map(Number); d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255; }
+    }
+  }
+  return {HEAD, HANDLE, C, pad, toolOnto, bodyThrough};
+})();
+
+const ToolRedraw = (() => {
+  const {HEAD, HANDLE, C, pad, toolOnto, bodyThrough} = ToolInk;
   // One frame (48 x 48 RGBA, changed in place): the axe out, `kind` in.
   function redraw(d, kind) {
     const key = (i) => d[i * 4 + 3] ? d[i * 4] + "," + d[i * 4 + 1] + "," + d[i * 4 + 2] : null;
@@ -62,28 +93,43 @@ const ToolArt = (() => {
       shape([[tip - 3.2, 0], [tip - 2.2, -1.6], [tip + .6, 0], [tip - 2.2, 1.6]], C.steel);
       shape([[tip - 3.2, 0], [tip - 2.2, 1.6], [tip + .6, 0]], C.iron);
     }
-    const px = big.getImageData(0, 0, CELL * UP, CELL * UP).data, PAL = Object.values(C);
-    for (let y = 0; y < CELL; y++) for (let x = 0; x < CELL; x++) {
-      const votes = new Array(PAL.length).fill(0); let n = 0;
-      for (let sy = 0; sy < UP; sy++) for (let sx = 0; sx < UP; sx++) { const j = ((y * UP + sy) * CELL * UP + x * UP + sx) * 4;
-        if (px[j + 3] < 128) continue; n++;
-        let best = 0, bd = 1e9; PAL.forEach((c, q) => { const dd = (c[0] - px[j]) ** 2 + (c[1] - px[j + 1]) ** 2 + (c[2] - px[j + 2]) ** 2; if (dd < bd) { bd = dd; best = q; } });
-        votes[best]++; }
-      if (n < UP * UP * .42) continue;
-      const i = y * CELL + x; if (d[i * 4 + 3] && !was[i]) continue;          // never over the body or the arc: the tool passes behind
-      const c = PAL[votes.indexOf(Math.max(...votes))];
-      d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255; was[i] = 2;
-    }
-    // Where the axe lay over the body and the new tool does not, the body shows through: the commonest colour around.
-    for (let pass = 0; pass < 2; pass++) for (const i of all) {
-      if (was[i] === 2 || d[i * 4 + 3]) continue;
-      const x = i % CELL, y = Math.floor(i / CELL), seen = {}; let n = 0, best = null;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = (y + dy) * CELL + x + dx;
-        if ((dx || dy) && x + dx >= 0 && x + dx < CELL && y + dy >= 0 && y + dy < CELL && d[j * 4 + 3] && was[j] !== 2) { n++; const k = key(j); seen[k] = (seen[k] || 0) + 1; if (!best || seen[k] > seen[best]) best = k; } }
-      if (n >= 5) { const c = best.split(",").map(Number); d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255; }
-    }
+    toolOnto(d, was, big, UP);
+    bodyThrough(d, was, all, key);
   }
+  return redraw;
+})();
 
+const ToolTier = (() => {
+  // A TOOL OF A TIER takes its metal's colours, in the paw and in its swing (#393, the owner's yes): the four greys of a
+  // tool's metal (its head's two, a blade's edge and face) become the tier's; iron keeps them (they are iron's). The same
+  // four on every tool and every swing, held (hold_art.js), cut (swing_art.js) or chopped (the sheet's rows): one rule.
+  const GREY = ["129,129,129", "183,183,183", "158,170,182", "226,232,236"];
+  const METAL = {wood: ["7a5236", "b88a5c", "a0714a", "c99a6e"], stone: ["5d6260", "8a8f8c", "6e7470", "a3a8a0"],
+    copper: ["93502c", "d9844f", "c06a3a", "f2b27e"], titanium: ["6f8db3", "a9c6e6", "7f9fc6", "e6f2ff"]};
+  const rgb = (h) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  // the tier of a tool held: its name's, the plain axe and pickaxe stone's; none for what has no tier (a spear, a hoe)
+  const tierOf = (item) => { const m = /^(wood|stone|copper|iron|titanium)_(?:axe|pickaxe|sword)$/.exec(item || ""); return m ? m[1] : item === "axe" || item === "pickaxe" ? "stone" : null; };
+  const tinted = new WeakMap();
+  // the 48 x 48 cell of `img` at (sx, sy) as `item` shows it: [img, sx, sy] to draw from, the same when its tier is iron's
+  // or it has none. Made once a cell and tier, on a canvas of its own (the sheet itself is never read back: it stays on the GPU)
+  function inTier(img, sx, sy, item) {
+    const t = tierOf(item); if (!img || !METAL[t]) return [img, sx, sy];
+    let m = tinted.get(img); if (!m) tinted.set(img, m = new Map());
+    const key = sx + "," + sy + "," + t;
+    if (!m.has(key)) {
+      const c = document.createElement("canvas"); c.width = c.height = CELL; const g = c.getContext("2d", {willReadFrequently: true});
+      g.drawImage(img, sx, sy, CELL, CELL, 0, 0, CELL, CELL); const f = g.getImageData(0, 0, CELL, CELL), d = f.data, to = METAL[t].map(rgb);
+      for (let i = 0; i < d.length; i += 4) { const k = d[i + 3] ? GREY.indexOf(d[i] + "," + d[i + 1] + "," + d[i + 2]) : -1; if (k >= 0) d.set(to[k], i); }
+      g.putImageData(f, 0, 0); m.set(key, c);
+    }
+    return [m.get(key), 0, 0];
+  }
+  return {tierOf, inTier};
+})();
+
+const ToolArt = (() => {
+  const AXE_ROW = 16, KINDS = ["pickaxe", "sword", "spear"];
+  const redraw = ToolRedraw, {tierOf, inTier} = ToolTier;
   // The sheet with the new rows under it: a canvas that stands in for the image (same width, taller).
   function extend(img) { const g = steps(img); let r; do r = g.next(); while (!r.done); return r.value; }
   // The same, a few frames at a time (assets.js, as the page loads): 8 ms of it, then the page's other work and a frame of the
@@ -113,5 +159,5 @@ const ToolArt = (() => {
     c.complete = true; c.src = img.src;                    // (what the code asks of the image it replaces)
     return c;
   }
-  return {extend, soon, KINDS, redraw};
+  return {extend, soon, KINDS, redraw, tierOf, inTier};
 })();

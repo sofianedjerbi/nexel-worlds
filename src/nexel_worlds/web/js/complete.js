@@ -27,10 +27,12 @@ function matching(list, typed) {
   if (t) starts.sort((a, b) => a.put.length - b.put.length);
   return [...starts, ...has.filter((it) => !starts.includes(it))];
 }
-// Who is near, nearest first: [entity, tiles away]
+// Who is near, nearest first: [entity, tiles away]. Near: on the land made round you (HdLook.box), not on the far land
+// past it to the horizon, whose creatures the page is told of too (#387): a cow 60 rows off was offered to milk
 function nearby(pick) {
   const s = myPos(); if (!s) return [];
-  return [...ents.values()].filter((p) => p.e && !(p.e.kind === "agent" && p.e.id === myId) && pick(p.e))
+  const b = typeof HdLook !== "undefined" && HdLook.live && HdLook.box, on = (p) => !b || (p.x >= b[0] && p.x <= b[2] + 1 && p.y >= b[1] && p.y <= b[3] + 1);
+  return [...ents.values()].filter((p) => p.e && !(p.e.kind === "agent" && p.e.id === myId) && pick(p.e) && on(p))
     .map((p) => [p.e, Math.round(Math.hypot(p.x - s.x, p.y - s.y))]).sort((a, b) => a[1] - b[1]);
 }
 // What an argument can be: [{put, hint}] (none: it is yours to write: a number, a text)
@@ -43,7 +45,7 @@ function valuesOf(cmd, key, what) {
   if ((key === "item" && cmd !== "take") || key === "with")       // what you carry (to eat: what can be eaten)
     return Object.keys(inv).filter((n) => inv[n] > 0 && (cmd !== "eat" || n in RULES.food)).map((n) => ({put: n, hint: "×" + inv[n]}));
   if (key === "target") {
-    const pick = what.startsWith("agent") ? (e) => e.kind === "agent" : what.startsWith("cow") ? (e) => e.kind === "cow" : what.startsWith("animal") ? (e) => e.kind !== "agent" : () => true;
+    const pick = what.startsWith("agent") ? (e) => e.kind === "agent" : what.startsWith("cow") ? (e) => e.kind === "cow" : what.startsWith("sheep") ? (e) => e.kind === "sheep" : what.startsWith("animal") ? (e) => e.kind !== "agent" : () => true;
     return nearby(pick).slice(0, 12).map(([e, d]) => ({put: String(e.id), hint: `${e.name || e.kind}, ${d} ${d === 1 ? "tile" : "tiles"} away`}));
   }
   return [];

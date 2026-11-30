@@ -13,7 +13,7 @@ ASSETS = Path(__file__).parent / "web" / "assets"
 PACK = [
     "water.png", "soil.png", "grass.png", "tilled.png", "stone.png", "hedge.png", "hill1.png", "hill2.png", "hill3.png",
     "cobble.png", "planks.png", "fences.png", "gates.png", "bridge.png", "furniture.png", "house_walls.png",
-    "house_roof.png", "chest.png", "door.png", "trees.png", "nature.png", "workbench.png", "signs.png", "crops.png",
+    "house_roof.png", "chest.png", "door.png", "trees.png", "nature.png", "workbench.png", "furnace.png", "signs.png", "crops.png",
     "items.png", "character.png", "tree_anim.png", "tree_apple.png", "tree_pear.png", "tree_peach.png",
     "tree_orange.png", "water_objects.png", "boats.png", "mailbox.png", "emoji.png", "well.png", "blanket.png",
     "basket.png", "barn.png", "coop.png", "tree_fall.png", "chicken.png", "cow.png", "chicken_brown.png",

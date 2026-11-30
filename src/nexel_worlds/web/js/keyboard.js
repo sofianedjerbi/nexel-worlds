@@ -106,7 +106,7 @@ function facingAny(alt) {
 const facedOnly = (a) => (a && a.it.self ? null : a);      // (E eats what you hold: nothing you face is marked for it, target.js; its row is in the corner)
 function digAhead(q, hs, s) {
   const wall = landSolid(q.x, q.y, hs + 1), z = wall ? hs + 1 : settleNear(q.x, q.y, hs), top = z === topAt(q.x, q.y), g = combAt(q.x, q.y);
-  const elsewhere = wall && floorAt(q.x, q.y) !== z;      // (what stands on it stands elsewhere: on the hill over your tunnel)
+  const elsewhere = wall && thingZ(q.x, q.y) !== z;      // (what stands on it stands elsewhere: on the hill over your tunnel)
   if (z < hs - 2 || entityAt(q) || (top && !elsewhere && !(g && GROUND.has(g) && !":n".includes(g) && !wet(g)))) return null;
   const pick = toolKind(inHand()) === "pickaxe" ? inHand() : null;      // (its name: in a hole there is no hill; under the land the tunnel goes on)
   const text = !wall ? "Dig down" : s && topAt(s.x, s.y) > hs ? "Dig on" : s && inHole(s, q, hs) ? "Dig into the wall" : "Dig into the hill";
@@ -227,7 +227,7 @@ addEventListener("mousemove", (e) => {
   capAt = {x: e.clientX, y: e.clientY};
 });
 function closePanels() {
-  for (const id of ["bag", "mail", "craft"]) $(id).style.display = "none";
+  closeChest(); for (const id of ["bag", "mail", "craft"]) $(id).style.display = "none";
   drawGoals();
 }
 
@@ -260,11 +260,12 @@ addEventListener("keydown", (e) => {
   if (k === "shift") { keys.add("shift"); if (Build.on) return; if (opt("sprint") === "hold") runKey = true; else if (!e.repeat) runKey = !runKey; syncWalk(); return; }      // (the settings' Sprint; in build mode your character walks by itself)
   inputMode = "keys"; document.body.classList.add("bykeys");
   if (k === " ") e.preventDefault();                   // (whatever it does: no scroll, no focused button pressed)
-  if (k === "escape" && Build.on && !isOpen("craft") && !isOpen("bag") && !isOpen("mail")) { Build.onKey(k, e); return; }
-  if (k === "escape") { if (isOpen("bag") && bagKey(k, e)) return; if (isOpen("craft") || isOpen("bag") || isOpen("mail")) closePanels(); else if (!isOpen("ask")) openMenu(); return; }      // (nothing to shut: the menu, menu.js)
+  if (k === "escape" && Build.on && !isOpen("craft") && !isOpen("bag") && !isOpen("mail") && !isOpen("chest")) { Build.onKey(k, e); return; }
+  if (k === "escape") { if (isOpen("bag") && bagKey(k, e)) return; if (isOpen("craft") || isOpen("bag") || isOpen("mail") || isOpen("chest")) closePanels(); else if (!isOpen("ask")) openMenu(); return; }      // (nothing to shut: the menu, menu.js)
   // an open panel takes the arrows, Enter and Space
   const u = usualKey(k);                              // (options.js: the key's action as the settings have it, by its usual key)
   if (isOpen("craft") && (craftKey(k, e) || !BOOK_KEYS.has(u))) { e.preventDefault(); return; }
+  if (isOpen("chest")) { chestKey(k, e); e.preventDefault(); return; }                          // (a chest's window: every key is its own, chest.js)
   if (isOpen("bag") && (bagKey(k, e) || !BOOK_KEYS.has(u))) { e.preventDefault(); return; }      // (the inventory's keys are its own too: bag.js)
   if (Build.onKey(k, e)) { e.preventDefault(); return; }                  // (build mode: the cursor's keys are its own, build.js)
   if (e.altKey && CODEDIR[e.code]) { e.preventDefault(); turn(CODEDIR[e.code]); return; }

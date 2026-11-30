@@ -29,7 +29,7 @@ def test_the_longest_go_first_onto_the_least_loaded_runner():
 
 def test_an_unmeasured_file_counts_as_the_median_and_few_files_take_few_runners():
     assert S.plan(["x", "y"], {"x": 10}) == ["x y"]
-    assert len(S.plan([f"f{i}" for i in range(40)], {"f0": 200})) == S.RUNNERS       # 40 x 200 s: more than 16 runners ask
+    assert len(S.plan([f"f{i}" for i in range(40)], {"f0": 200})) == S.RUNNERS       # 40 x 200 s: more than RUNNERS runners ask
     assert S.plan([], {}) == []
 
 

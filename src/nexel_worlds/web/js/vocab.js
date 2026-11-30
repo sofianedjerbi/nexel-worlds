@@ -22,7 +22,7 @@ const tileOf = (c) => RULES.tiles[c] || {};                 // what the world sa
 // A tool's kind and tier (ores.py TOOLS: a wood, a stone, an iron, a titanium axe or pickaxe): what the world asks of
 // a tool is its kind, any tier; a dig is done with the best of a kind in your pack
 const toolKind = (item) => (item && RULES.tools[item] ? RULES.tools[item][0] : item);
-const toolArt = (item) => item && item.replace(/^(?:wood|iron|titanium)_(?=(?:axe|pickaxe|sword)$)/, "");   // (the picture it is held and swung as: its kind's, any tier: hold_art.js)
+const toolArt = (item) => item && item.replace(/^(?:wood|stone|copper|iron|titanium)_(?=(?:axe|pickaxe|sword)$)/, "");   // (the picture it is held and swung as: its kind's, any tier: hold_art.js)
 const bestTool = (kind) => { const inv = meObs ? meObs.self.inventory : {}; let best = null;
   for (const [t, [k, i]] of Object.entries(RULES.tools)) if (k === kind && inv[t] > 0 && (!best || i > RULES.tools[best][1])) best = t;
   return best; };
@@ -42,7 +42,14 @@ function structAt(x, y) {                 // the anchor of the structure a Z/z t
   return null;
 }
 const wet = (g) => g in DEPTH_OF;                          // water: DEPTH_OF, how many layers down its bottom lies
-const LABEL = {name_tag: "name tag", wood_wall: "wooden wall", wet_tilled: "watered soil", watering_can: "watering can", fruit_tree: "fruit tree", berry_bush: "berry bush", stone_wall: "stone wall", ripe_crop: "ripe wheat", crop: "young wheat",
-  cooked_meat: "cooked meat", deep_water: "deep water", mid_water: "deeper water", abyss: "the deep", picnic_blanket: "picnic blanket", hay_bale: "hay bale", eclipse_core: "Eclipse Core"};
+const LABEL = {seed: "wheat seed", name_tag: "name tag", wet_tilled: "watered soil", watering_can: "watering can", fruit_tree: "fruit tree", berry_bush: "berry bush", ripe_crop: "ripe wheat", crop: "young wheat",
+  cooked_meat: "cooked meat", carrot_soup: "carrot soup", cauliflower_soup: "cauliflower soup", roast_eggplant: "roast eggplant", pumpkin_pie: "pumpkin pie", meat_pie: "meat pie", deep_water: "deep water", mid_water: "deeper water", abyss: "the deep", picnic_blanket: "picnic blanket", hay_bale: "hay bale", eclipse_core: "Eclipse Core"};
 LABEL.stone_block = "stone block";
+for (const n of ["bed_e", "bed_s", "bed_w"]) LABEL[n] = "bed";
+// A BED (#502), by the way its head points: its block's char -> N, E, S or W. Set down with no way said, its head is
+// away from who sets it down (tiles.py bed_block: the same rule), so what is shown before it is put is what is put.
+const BED_FACE = {B: "N", 3: "E", 5: "S", $: "W"};
+const blockAs = (item, x, y) => { if (item !== "bed") return PLACEABLE_BLOCK[item];
+  const p = typeof myPos === "function" && myPos(), dx = p ? x - Math.round(p.x) : 0, dy = p ? y - Math.round(p.y) : 0;
+  return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "3" : "$") : dy > 0 ? "5" : "B"; };
 const label = (n) => LABEL[n] || String(n).replace("_", " ");

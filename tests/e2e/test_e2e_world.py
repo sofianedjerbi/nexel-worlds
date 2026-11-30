@@ -5,6 +5,10 @@ from conftest import SOUNDS
 # (every step waits on what the game shows, not on the machine's time: sleeps and presses slept whole, of 300 to 2600 ms,
 # were #47's audit, rank 4: a three-tile walk timed by a sleep, the server's answers timed by the press)
 PLACED = "!(meObs.self.inventory['{}'] > 0) && !myAction"                          # (put down: gone from the pack)
+# a door: who stands by it (the people of `occupied`, render.js, on it or a tile from it), the sounds heard so far, and its two sounds' files in
+DOOR_BY = "([x, y]) => [...occupied].filter((k) => { const [a, b] = k.split(',').map(Number); return Math.abs(a - x) + Math.abs(b - y) <= 1; })"
+HEARD = "Object.keys(sounds.lastAt).join(' ')"
+DOOR_SOUNDS = "['gate', 'door_close'].every((n) => sounds.manifest.sounds[n].files.every((f) => sounds.buffers.get(f) instanceof AudioBuffer))"
 AT = "(() => {{ const p = myPos(); return !!p && p.x === {} && p.y === {} && !myAction && !walking; }})()"
 
 
@@ -14,16 +18,32 @@ def test_a_house_shelters_you_and_doors_keep_animals_out(game):
     assert game.server()["sheltered"]
     assert "sheltered" in game.js("$('mode').innerText")
     x, y = game.pos()
+    door = f"{x},{y + 2}"                                       # (the door's own place: how far it stands open, 0 shut to 1 wide, is `doors`, structures.js doorFrame)
+    def said(what):
+        return str((what, "door", door, "open", game.js(f"doors.get('{door}')"), "people by it", game.js(DOOR_BY, [x, y + 2]), "you", game.pos(),
+                    "sounds", game.js(HEARD), "voices", game.js("sounds.voices"), "muted", game.js("muted")))
+    if SOUNDS:                                                  # (a new worktree has no sounds built: the house still shelters)
+        # (the door's two sounds are in before you walk: a sound whose file is still coming is skipped that once, audio.js
+        # sfx, and a door says each of its two only as it begins to move. Main's red, run 46264400190: "'door_close' not in
+        # ['rustle', 'place_floor', 'step', 'gate']", after 3 s of a wait that went on in silence)
+        game.wait("sounds.manifest", 20000)
+        game.until(DOOR_SOUNDS, 2400)
     game.js(f"act('move_to', {{x: {x}, y: {y + 3}}})")       # people walk through the door
     game.wait(AT.format(x, y + 3), 8000)
     assert game.pos() == (x, y + 3)
-    if SOUNDS:                                                  # (a new worktree has no sounds built: the house still shelters)
-        game.wait("sounds.manifest", 20000)
-        assert "gate" in game.js("Object.keys(sounds.lastAt)")    # the door was heard opening ("a door that open/close noise")...
-    game.rpc("dev_teleport", x=x, y=y); game.arrive()
+    try:
+        game.until(f"doors.get('{door}') === 1")                # (you by it, on its far sill: it stands wide open)
+    except AssertionError as e:
+        raise AssertionError(said("the door is not wide open with you by it")) from e
     if SOUNDS:
-        game.settle("'door_close' in sounds.lastAt")                # (it shuts a moment after you left: it slept 0.8 s)
-        assert "door_close" in game.js("Object.keys(sounds.lastAt)")   # ...and, nobody by it any more, closing
+        assert "gate" in game.js("Object.keys(sounds.lastAt)"), said("the door opened unheard")    # the door was heard opening ("a door that open/close noise")...
+    game.rpc("dev_teleport", x=x, y=y); game.arrive()
+    try:
+        game.until(f"doors.get('{door}') === 0")                # (it shuts once you left: the door itself shut, whatever the frames it took. It slept 0.8 s, then waited 3 s for the sound and went on)
+    except AssertionError as e:
+        raise AssertionError(said("the door did not shut with nobody by it")) from e
+    if SOUNDS:
+        assert "door_close" in game.js("Object.keys(sounds.lastAt)"), said("the door shut unheard")   # ...and, nobody by it any more, closing
     hen = game.spawn("chicken", 0, 3)
     game.rpc("dev_skip", seconds=40)
     game.tick(2)                                                # (where the hen is now: the world's next word)
@@ -46,14 +66,28 @@ def test_refill_the_can_at_a_well(game):
 
 
 def test_cooking_at_a_campfire(game):
-    game.give(campfire=1, meat=1)
+    """#506: meat cooks over the fire's time, in its window: the meat in, wood under it, and what is cooked taken out.
+    Each step waits for the window's own state (the server's word of the fire), never for time: the cooking is the
+    world's, a frame's length changes nothing of it."""
+    game.give(campfire=1, meat=1, wood=1)
     game.hold_item("campfire")
     game.face(1, 0)
     game.press("e", 0)
     game.wait(PLACED.format("campfire"), 8000)
-    r = game.act("craft", recipe="cooked_meat")
+    game.press("0", 0)
+    game.frames(2)
+    assert "Cook" in game.actions(), game.actions()
+    game.press("e", 0)
+    game.until("isOpen('chest') && !!works && works.kind === 'campfire'")
+    for item in ("meat", "wood"):                        # a click on a thing of yours: it goes where the fire takes it
+        game.js(f"worksAt = {{zone: 'pack', i: chestPack().indexOf('{item}')}}, chestDraw()")
+        game.page.click("#chestpack .cell.cur")
+        game.until(f"!worksBusy && !(meObs.self.inventory.{item} > 0)")
+    game.until("works.out.cooked_meat === 1 && works.left === null", 3000)
+    said = game.js("JSON.stringify({works, at: worksAt, says: $('chestsays').textContent, inv: meObs.self.inventory})")
+    game.page.click("#chestall")
     game.wait("meObs.self.inventory.cooked_meat === 1", 8000)
-    assert r["ok"] and game.inv("cooked_meat") == 1
+    assert game.inv("cooked_meat") == 1 and game.inv("meat") == 0, said
 
 
 def test_signs_say_what_you_wrote(game):

@@ -139,6 +139,30 @@ function* waterSteps(b) {
 // canvas of its own (waterCv) the HD look lays on its water (vox_style_glsl.js): over the land that look draws (rect:
 // art px x, y, w, h; hd.js box), cut to where there is water. (Not the flat view's rectangle: the tilted eye sees
 // further north and south, and past its edge the GPU would stretch the picture's last row: thin vertical lines in the water)
+// A block's glints and its foam, on the water's canvas `g` (X, Y: the block's corner in art px; drawWater)
+function waterGlints(g, w, X, Y, t) {
+  for (const [gx, gy, h] of w.glints) {          // glints of sun, each on its own time (the settings' Water shimmer: its moving light)
+    const s = Math.sin(t * 2.2 + h * 40);
+    if (s < .86) continue;
+    g.globalAlpha = .95;
+    g.fillRect(X + gx, Y + gy, 2, 1);
+    if (s > .95) { g.fillRect(X + gx, Y + gy - 1, 1, 3); g.globalAlpha = .5; g.fillRect(X + gx - 1, Y + gy, 4, 1); }
+  }
+}
+function waterFoam(g, w, X, Y, t) {
+  for (const [lx, ly, side, h] of w.foam) {      // foam along the shore, coming in and going out
+    const wave = Math.sin(t * 1.4 + h * 6.28), inset = wave > .2 ? 2 : 1, px = X + lx * 16, py = Y + ly * 16;
+    const a = 2 + Math.floor(h * 5), len = 16 - a - Math.floor(h * 3);          // not a ruled line: it starts and stops
+    for (const [off, alpha] of [[0, .5 + .35 * wave], [1, .22 + .15 * wave]]) {  // a bright line, a paler one behind it
+      g.globalAlpha = alpha;
+      const i = inset + off * 2;
+      if (side === 0) g.fillRect(px + a + off, py + i - 1, len - off * 2, 1);
+      else if (side === 2) g.fillRect(px + a + off, py + 16 - i, len - off * 2, 1);
+      else if (side === 3) g.fillRect(px + i - 1, py + a + off, 1, len - off * 2);
+      else g.fillRect(px + 16 - i, py + a + off, 1, len - off * 2);
+    }
+  }
+}
 let waterCv = null, waterView = null;                             // (waterView: where waterCv's corner is, in art px, this frame; null: no water in view)
 function drawWater(vis, rect, t) {
   waterView = null;
@@ -183,25 +207,8 @@ function drawWater(vis, rect, t) {
     drift(wavePat, t * 4, Math.sin(t * .6) * 2, WATER.waves[0], x0, y0, bw, bh);         // the surface
     drift(wavePat, 32 - t * 2.5, 21 + Math.cos(t * .5) * 2, WATER.waves[1], x0, y0, bw, bh);
     g.fillStyle = WATER.foam;
-    if (opt("shimmer")) for (const [gx, gy, h] of w.glints) {          // glints of sun, each on its own time (the settings' Water shimmer: its moving light)
-      const s = Math.sin(t * 2.2 + h * 40);
-      if (s < .86) continue;
-      g.globalAlpha = .95;
-      g.fillRect(X + gx, Y + gy, 2, 1);
-      if (s > .95) { g.fillRect(X + gx, Y + gy - 1, 1, 3); g.globalAlpha = .5; g.fillRect(X + gx - 1, Y + gy, 4, 1); }
-    }
-    if (!clear) for (const [lx, ly, side, h] of w.foam) {      // foam along the shore, coming in and going out
-      const wave = Math.sin(t * 1.4 + h * 6.28), inset = wave > .2 ? 2 : 1, px = X + lx * 16, py = Y + ly * 16;
-      const a = 2 + Math.floor(h * 5), len = 16 - a - Math.floor(h * 3);          // not a ruled line: it starts and stops
-      for (const [off, alpha] of [[0, .5 + .35 * wave], [1, .22 + .15 * wave]]) {  // a bright line, a paler one behind it
-        g.globalAlpha = alpha;
-        const i = inset + off * 2;
-        if (side === 0) g.fillRect(px + a + off, py + i - 1, len - off * 2, 1);
-        else if (side === 2) g.fillRect(px + a + off, py + 16 - i, len - off * 2, 1);
-        else if (side === 3) g.fillRect(px + i - 1, py + a + off, 1, len - off * 2);
-        else g.fillRect(px + 16 - i, py + a + off, 1, len - off * 2);
-      }
-    }
+    if (opt("shimmer")) waterGlints(g, w, X, Y, t);
+    if (!clear) waterFoam(g, w, X, Y, t);
     g.restore();
   }
   waterView = {x: ux0, y: uy0};

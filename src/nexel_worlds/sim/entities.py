@@ -52,6 +52,7 @@ class Agent:
     xp: int = 0                # experience (sim/progress.py)
     can: int = 12              # waterings left in the watering can; refill at a well or any water
     worn: dict = field(default_factory=dict)   # what you wear: slot -> item (sim/wear.py)
+    used: dict = field(default_factory=dict)   # item -> how much of the life of the one in use is gone (sim/durability.py)
     race: str = "cat"          # cat, bunny, bear, frog or duck (tiles.RACES): looks only
     sat: float = 5.0           # saturation: food in reserve, unseen (needs.py)
     tired: float = 0.0         # tiredness, 0 to 4 (needs.py)
@@ -78,7 +79,7 @@ class Agent:
 
     def to_json(self) -> dict:
         return {k: getattr(self, k) for k in
-                ("id", "name", "x", "y", "z", "persona", "hp", "hunger", "inventory", "deaths", "stats", "spawn", "sailing", "can", "xp", "worn", "race", "sat", "tired")}
+                ("id", "name", "x", "y", "z", "persona", "hp", "hunger", "inventory", "deaths", "stats", "spawn", "sailing", "can", "xp", "worn", "used", "race", "sat", "tired")}
 
     def count(self, item) -> int:
         return self.inventory.get(item, 0)
@@ -108,13 +109,13 @@ def ref(e) -> dict:
 @dataclass
 class Creature:
     id: int
-    kind: str  # chicken | cow | chick | calf | tusker | pincer | strawman | wisp | wyrm | gustling | grumblestump | snapbloom | mossback | sporeling | nyxwing | hob
+    kind: str  # chicken | cow | sheep | chick | calf | tusker | pincer | strawman | wisp | wyrm | gustling | grumblestump | snapbloom | mossback | sporeling | nyxwing | hob | skeleton | redknee
     x: int
     y: int
     hp: int
     z: int = -99        # the height it stands at, as a person's (sim/bodies.py); -99: nobody has said: the lowest ground
     cooldown: int = 0
-    milked: int = 0     # tick of the last milking (cows)
+    milked: int = 0     # tick of the last milking (cows), of the last shearing (sheep: its fleece is back SHEAR_EVERY later)
     love: int = 0       # fed: shows hearts and (chickens) lays an egg soon, until this tick
     lay: int = 0        # next tick a chicken may lay an egg
     born: int = 0       # tick of birth (chicks and calves grow up)
@@ -148,16 +149,19 @@ class Creature:
 # same thing every time); the last is a rare one, something you would otherwise have to make. The boss's are sure.
 CREATURES = {
     "chicken": {"hp": 2, "drops": (("meat", .6, 1, 1), ("egg", .15, 1, 1), ("heart_charm", .02, 1, 1)), "char": "c"},
-    "cow": {"hp": 6, "drops": (("meat", .8, 1, 2), ("milk", .15, 1, 1), ("leather_boots", .03, 1, 1)), "char": "k"},
+    "cow": {"hp": 6, "drops": (("meat", .8, 1, 2), ("hide", .5, 1, 1), ("milk", .15, 1, 1), ("leather_boots", .03, 1, 1)), "char": "k"},
     "chick": {"hp": 1, "drops": (("meat", .3, 1, 1),), "char": "c", "grows": ("chicken", 300)},
+    "sheep": {"hp": 4, "drops": (("meat", .8, 1, 1), ("wool", .6, 1, 1), ("wool_beanie", .03, 1, 1)), "char": "`"},
     "calf": {"hp": 3, "drops": (("meat", .5, 1, 1),), "char": "k", "grows": ("cow", 360)},
-    "tusker": {"hp": 8, "drops": (("meat", .8, 1, 2), ("leather_vest", .05, 1, 1)), "char": "D", "damage": 3},
+    "tusker": {"hp": 8, "drops": (("meat", .8, 1, 2), ("hide", .7, 1, 2), ("leather_vest", .05, 1, 1)), "char": "D", "damage": 3},
     "pincer": {"hp": 3, "drops": (("meat", .5, 1, 1), ("shell_plate", .05, 1, 1)), "char": "I", "damage": 1},
     "strawman": {"hp": 10, "drops": (("hay", 1, 1, 2), ("straw_hat", .1, 1, 1)), "char": "S", "damage": 2},
     # untouchable: a light, a hand goes through it (sim/combat.py refuses the blow)
     "wisp": {"hp": 1, "drops": (), "char": "i", "untouchable": True},
     "gustling": {"hp": 3, "drops": (("seed", .5, 1, 2), ("leaf_charm", .05, 1, 1)), "char": "j"},   # (and what it stole: its `loot`)
     "grumblestump": {"hp": 14, "drops": (("wood", .9, 2, 4), ("spore_charm", .05, 1, 1)), "char": "N", "damage": 4},
+    "skeleton": {"hp": 12, "drops": (("bone", .9, 1, 3), ("gold_coin", .05, 1, 2)), "char": ">", "damage": 3},     # a night walker: rattles, then swipes (skeleton.py)
+    "redknee": {"hp": 12, "drops": (("fiber", .9, 1, 3), ("red_scarf", .05, 1, 1)), "char": "<", "damage": 3},     # a night tarantula: pounces, pins you in silk (redknee.py)
     "snapbloom": {"hp": 6, "drops": (("seed", .6, 1, 2), ("flower_charm", .05, 1, 1)), "char": "d", "damage": 2},
     "hob": {"hp": 20, "drops": (("stone", 1, 3, 5), ("flame_charm", .1, 1, 1)), "char": "a"},     # an ally (hob.py)
     "wyrm": {"hp": 12, "drops": (("meat", 1, 2, 4), ("frost_charm", .1, 1, 1)), "char": "E", "damage": 3.5},

@@ -15,16 +15,35 @@
 // meanwhile (keyboard.js: "Space Dig into the wall" two levels under the grass). The stair that only LOOKS like a
 // way (cold, past a wall) is dimmed by the land's painter, and warms from where the way joins it (`land`).
 // The finder runs a slice a frame (SLICE ms), again only when your tile, your level or the land changed.
+// What the finder asks of the world (wayout.js `W`): the land, the floors, what can be stood on, dug on and dug down
+const WayWorld = {solid: (x, y, z) => solidAt(x, y, z), top: (x, y) => topAt(x, y), land: (x, y, z) => z > LOW + 2 && landSolid(x, y, z) && !Floors.built(x, y, z),
+  step: (h, x, y, fx, fy) => landAt(h, x, y, fx, fy), ladder: (x, y, z, qx, qy, z2) => Climb.onLadder(x, y, z, qx, qy, z2),
+  enter: (x, y, z) => stand(x, y, z),
+  can: (x, y, h, dx, dy) => topAt(x, y) > h || inHole({x, y}, {x: x + dx, y: y + dy}, h),                 // (where R cuts a step: under the land, in a hole)
+  on: (x, y, z, qx, qy) => GROUND.has(combAt(qx, qy)) || thingZ(qx, qy) !== z + 1,                    // (as keyboard.js offers Space's "Dig on")
+  down: (x, y) => { const c = combAt(x, y); return !!c && GROUND.has(c) && !":n".includes(c); }};       // (...and X's "Dig down")
+// The way from where you stand (s, h), the rest of the one found (res): a step along it, until the new one is found; null: you are not on it
+function wayFrom(res, s, h) {
+  const i = res.path.findIndex((p) => p.x === s.x && p.y === s.y && p.z === h); if (i < 0 || i >= res.path.length - 1) return null;
+  // (the finder's moves to the keys that break them: dig on and dig down are both X's, the break key's: "why do I break rocks with E?")
+  const press = (c) => (c.key === "use" ? {...c, key: "alt", on: true} : c.key === "alt" ? {...c, down: true} : c);
+  const path = res.path.slice(i), solid = (c) => solidAt(c.x, c.y, c.z), digs = path.flatMap((p) => p.digs).filter(solid).map(press), first = path[1].digs.filter(solid).map(press)[0] || null;
+  return {path, digs, next: digs[0] || null, now: first, sky: res.sky - i, trapped: res.trapped};
+}
+// For the land's painter (vox_style.js view.way): the floors of the way from its last block on ("x,y" -> level: they warm), and that floors off it are dimmed (cur: the way shown; genKey: the key of its search. The last one made is kept: `key`, `made`)
+const WayLand = () => { let key = "", made = null; return (cur, genKey) => {
+    if (!cur) return null; const k = genKey + "|" + cur.path.length + "|" + cur.digs.length; if (k === key) return made; key = k;
+    let from = 0; cur.path.forEach((p, i) => { if (p.digs.some((c) => solidAt(c.x, c.y, c.z))) from = i; });
+    const on = new Map(); for (const p of cur.path.slice(from)) if (!p.digs.some((c) => solidAt(c.x, c.y, c.z))) on.set(p.x + "," + p.y, p.z);      // (not a step still to cut: the land was opened on rock there: a black wedge and a thin line on the grass where the way comes out, "a rendering glitch")
+    return (made = {on, dim: cur.trapped ? 1 : 0, key: k});
+}; };
+// The next move is up a step: the jump key's (walk.js jumpKey: walking into it stops you)
+const wayHops = (cur) => !!cur && !cur.now && cur.path.length > 1 && !cur.path[1].down && cur.path[1].z === cur.path[0].z + 1;
 const WayShow = (() => {
   const STILL = 2000, SLICE = 1.5, DX = {N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0]};
-  let gen = null, genKey = "", res = null, posKey = "", stoodAt = 0, cur = null, fno = 0, landOf = null, landKey = "", heading = null, led = false, follow = false, off = false;
+  let gen = null, genKey = "", res = null, posKey = "", stoodAt = 0, cur = null, fno = 0, heading = null, led = false, follow = false, off = false;
+  const W = WayWorld, from = (s, h) => wayFrom(res, s, h), landOf = WayLand();
   const api = {ms: 0, n: 0, runs: 0, get res() { return res; }, get cur() { return fresh(); }, get busy() { return !!gen; }, get led() { return led; }, get stood() { return performance.now() - stoodAt; }};   // (stood: ms you have stood where you are, as the frames count it: STILL of it shows the way)
-  const W = {solid: (x, y, z) => solidAt(x, y, z), top: (x, y) => topAt(x, y), land: (x, y, z) => z > LOW + 2 && landSolid(x, y, z) && !Floors.built(x, y, z),
-    step: (h, x, y, fx, fy) => landAt(h, x, y, fx, fy), ladder: (x, y, z, qx, qy, z2) => Climb.onLadder(x, y, z, qx, qy, z2),
-    enter: (x, y, z) => stand(x, y, z),
-    can: (x, y, h, dx, dy) => topAt(x, y) > h || inHole({x, y}, {x: x + dx, y: y + dy}, h),                 // (where R cuts a step: under the land, in a hole)
-    on: (x, y, z, qx, qy) => GROUND.has(combAt(qx, qy)) || floorAt(qx, qy) !== z + 1,                    // (as keyboard.js offers Space's "Dig on")
-    down: (x, y) => { const c = combAt(x, y); return !!c && GROUND.has(c) && !":n".includes(c); }};       // (...and X's "Dig down")
   function clear() { heading = null; gen = null; genKey = ""; res = null; cur = null; }
   // Once a frame, before the pictures: a slice of the search, then what is shown now (cur), or nothing
   function tick(now) {
@@ -53,14 +72,6 @@ const WayShow = (() => {
     }
     hide(now);
   }
-  // The way from where you stand (s, h), the rest of the one found: a step along it, until the new one is found; null: you are not on it
-  function from(s, h) {
-    const i = res.path.findIndex((p) => p.x === s.x && p.y === s.y && p.z === h); if (i < 0 || i >= res.path.length - 1) return null;
-    // (the finder's moves to the keys that break them: dig on and dig down are both X's, the break key's: "why do I break rocks with E?")
-    const press = (c) => (c.key === "use" ? {...c, key: "alt", on: true} : c.key === "alt" ? {...c, down: true} : c);
-    const path = res.path.slice(i), solid = (c) => solidAt(c.x, c.y, c.z), digs = path.flatMap((p) => p.digs).filter(solid).map(press), first = path[1].digs.filter(solid).map(press)[0] || null;
-    return {path, digs, next: digs[0] || null, now: first, sky: res.sky - i, trapped: res.trapped};
-  }
   // The way shown, as it is from where you stand NOW: a key pressed between two frames (you came down a level, the land changed) acted on the last frame's way: out of your own shaft, R dug
   // at the cell three over your new feet, out of reach, and nothing happened (the way of the level above was still shown till the next frame)
   function fresh() {
@@ -72,18 +83,11 @@ const WayShow = (() => {
   // you face are yours); {}: the next move is a step (no key); {key, text}: the next block's (keyboard.js, digup.js)
   api.offer = () => { const n = fresh() && cur.now, s = myPos(), moved = !!s && s.x + "," + s.y + "," + myZ(s.x, s.y) !== posKey;      // (moved: since the last frame: the way from here is not looked for yet)
     return n ? {key: n.key, text: n.on ? "Dig on" : n.down ? "Dig down" : n.x === s.x && n.y === s.y ? "Dig up" : "Dig a step"} : cur && hops() ? {key: "jump", text: "Jump"} : cur || ((led || follow) && (gen || moved)) ? {} : null; };
-  // The next move is up a step: the jump key's (walk.js jumpKey: walking into it stops you)
-  const hops = () => !!cur && !cur.now && cur.path.length > 1 && !cur.path[1].down && cur.path[1].z === cur.path[0].z + 1;
+  const hops = () => wayHops(cur);
   // A key of your own pressed in a cave you can walk out of: you are at work here: the way is put away until you have walked and stood again
   api.mine = () => { if (cur && !led) { off = true; follow = false; } };
   api.rows = (rows) => rows;      // (hd.js: the keys beside what you face: keyboard.js `wayHides` has taken out what the way replaces)
-  // For the land's painter (vox_style.js view.way): the floors of the way from its last block on ("x,y" -> level: they warm), and that floors off it are dimmed
-  api.land = () => {
-    if (!cur) return null; const k = genKey + "|" + cur.path.length + "|" + cur.digs.length; if (k === landKey) return landOf; landKey = k;
-    let from = 0; cur.path.forEach((p, i) => { if (p.digs.some((c) => solidAt(c.x, c.y, c.z))) from = i; });
-    const on = new Map(); for (const p of cur.path.slice(from)) if (!p.digs.some((c) => solidAt(c.x, c.y, c.z))) on.set(p.x + "," + p.y, p.z);      // (not a step still to cut: the land was opened on rock there: a black wedge and a thin line on the grass where the way comes out, "a rendering glitch")
-    return (landOf = {on, dim: cur.trapped ? 1 : 0, key: k});
-  };
+  api.land = () => landOf(cur, genKey);      // (for the land's painter: WayLand, above)
   const shown = () => ({cur, api, hops, fno});      // (what the picture draws, once a frame: wayshow_draw.js)
   const hide = () => WayDraw.hide(shown());
   api.paint = (g, at, u, now, css, wall) => WayDraw.paint(g, at, u, now, css, wall, shown()); api.tick = tick; api.frame = () => { try { tick(performance.now()); } catch (e) { clear(); } };   // (once a frame, first: render.js frame)

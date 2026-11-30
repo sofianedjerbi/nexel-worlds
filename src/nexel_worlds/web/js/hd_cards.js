@@ -4,7 +4,7 @@
 const HdCards = (S, LEAN) => {
   const {room, pix, solid, cut, push, span, flat} = S;
   // ---- furniture: a card (see the top). CARD: char -> [r0, rS, r2]: its top's first row, its front's first row, the row under its foot. PLAIN: char -> the row under its foot where that is not its last row (a coop's ramp runs on past its legs)
-  const CARD = {B: [10, 28, 32], C: [3, 8, 14], L: [1, 12, 15], "&": [2, 7, 13], e: [1, 8, 15], y: [1, 7, 15], q: [1, 7, 14]}, PLAIN = {J: 42}, cards = new Map();
+  const CARD = {B: [10, 28, 32], 3: [0, 14, 17], 5: [0, 15, 19], $: [0, 14, 17], C: [3, 8, 14], L: [1, 12, 15], "&": [2, 7, 13], 8: [8, 24, 40], 9: [8, 24, 40], e: [1, 8, 15], y: [1, 7, 15], q: [1, 7, 14]}, PLAIN = {J: 42, ...Object.fromEntries(Object.entries(TORCH_AT).map(([c, a]) => [c, a[1]]))}, cards = new Map();
   // -> {canvas, fx, fy, y, lean, b}: its picture where it is on the screen (X: art px right of the middle), the px of it that is its foot's middle, how far south in its tile its foot is (tiles), its bounds in it
   function card(c, x, y, spr, X = 0) {
     const S = CARD[c]; if (!S || !spr || !spr[0] || !spr[0].width) return null;
@@ -27,7 +27,7 @@ const HdCards = (S, LEAN) => {
     const P = pix(spr[0], spr[1], spr[2], spr[3], spr[4]), r2 = foot(c, spr);
     const [c0, c1] = span(P, r2 - 4, r2), tall = P.h >= 40 && !CARD[c] && PLAIN[c] === undefined, w = tall ? 22 : c1 - c0 + 4, d = CARD[c] ? 11 : tall ? 9 : 8, mid = (c0 + c1) / 2;      // (a tree: its crown's, wider than its trunk)
     push(out, {x: Math.round(spr[5] + mid - w / 2), y: spr[6] + r2 - d + 4, z: base + .5, w, d, h: 0, top: oval(w, d), shade: true});
-    if (L !== undefined && c !== "^" && c !== "x") HdSun.thing(out, x, y, L, P, spr[5], spr[6], r2);
+    if (L !== undefined && !Light.fire(c)) HdSun.thing(out, x, y, L, P, spr[5], spr[6], r2);
   }
   // the shadow of what moves (a body, what lies on the ground): boxes for the engine's view.ghosts, w x d px round a point, z px up
   function shadow(w, d, z) { const l = []; push(l, {x: -Math.round(w / 2), y: -Math.round(d / 2), z, w, d, h: 0, top: oval(w, d), shade: true}); return l; }

@@ -62,7 +62,7 @@ class Bodies:
         cell = self.floors.get(x, y, z) if z is not None else None
         if cell is not None:
             return not BLOCKS[B[cell[1]]].solid
-        if z is not None and z != self.world.level(x, y):
+        if z is not None and z != self.world.stands(x, y):   # (a tree over the tunnel dug under it is not in the tunnel: standing.py)
             return True
         g, b = self.world.get(x, y)
         if GROUNDS[g].liquid:
@@ -116,7 +116,10 @@ class Bodies:
         b.x, b.y = x, y
         if land is not None:
             b.z = land
-        return h0 - self.height(b)
+        down = h0 - self.height(b)
+        if down:                                         # (up a step or down a drop: it lands there. Environment.trample)
+            self.trample(b)
+        return down
 
     # ============================================================== reach
 
@@ -147,7 +150,7 @@ class Bodies:
     def near_block(self, a, block: str) -> bool:
         """A workbench, a fire: one within reach (tiles.py REACH station; height counted, as for all that is reached)."""
         r = REACH["station"]
-        return any(self.world.block(x, y) == block and self.near(a, x, y, r, self.world.level(x, y))
+        return any(self.world.block(x, y) == block and self.near(a, x, y, r, self.world.stands(x, y))
                    for y in range(a.y - r, a.y + r + 1) for x in range(a.x - r, a.x + r + 1))
 
     def reach(self, a, x: int, y: int, z: int | None = None, kind: str = "use"):
@@ -169,5 +172,8 @@ class Bodies:
             if d not in DIRS:
                 raise ActionError("bad_args", "aim with dir (N, E, S or W) or with x and y")
             x, y = a.x + DIRS[d][0], a.y + DIRS[d][1]
-        self.reach(a, x, y, z=self.height(a) if flat else None)
+        on = None if flat or self.world.block(x, y) == "none" else self.world.stands(x, y)   # (what stands there is reached at its own height: a chest up on the land
+        self.reach(a, x, y, z=self.height(a) if flat else on)                                 #  was opened from the tunnel dug under it, the tunnel's floor being the ground nearest you, #482)
+        if on is not None and self.land_between(a, x, y, on):
+            raise ActionError("out_of_range", f"the {self.world.block(x, y).replace('_', ' ')} at ({x},{y}) is behind the land: nothing is reached through it", why="behind")
         return x, y

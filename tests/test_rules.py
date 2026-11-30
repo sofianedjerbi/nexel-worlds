@@ -52,7 +52,7 @@ def test_the_table_is_the_servers_own_constants():
     assert by_name["cave_wall"]["tool"] == "pickaxe" and all(by_name[n]["burns"] for n in ("clock", "ladder", "flower"))    # (three that had drifted)
     assert t["fills"]["stone_block"] == t["fills"]["dirt"] and t["fills"]["plank"]["~"] == ":"                               # (and the fourth)
     assert by_name["flower"]["quick"] and by_name["berry_bush"]["quick"] and "quick" not in by_name["tree"]
-    assert "seed" not in t["place"] and t["sown"] == {"seed": "ou"} and t["place"]["roof"] == "roof"
+    assert "seed" not in t["place"] and t["sown"] == {s: "ou" for s in T.SEEDS} and t["place"]["roof"] == "roof"
 
 
 def test_everything_the_client_reads_is_in_the_table_and_everything_in_it_is_read():
@@ -88,7 +88,7 @@ def test_no_rule_table_is_typed_in_the_client_again():
 KEPT = {
     "assets.js LATE": "art: the sheets of the creatures drawn later than the rest",
     "blurbs.js BLURB": "words: what the book says of each thing",
-    "build.js SWAP": "the screen's own help: build mode takes the wall down first, then puts the door (two actions)",
+    "bossbar.js BOSS_NAME": "words: a boss's name, written across the top on its bar",
     "characters.js SWING_ROW": "art: a tool's row in the swing sheet",
     "characters.js AMBLE": "motion: how fast a creature's picture glides between the tiles the world gives it",
     "craft.js RECIPE_GROUPS": "the book's pages: which recipes are shown together",
@@ -96,9 +96,10 @@ KEPT = {
     "effects.js PCOL": "art: the colours of the bits a tile breaks into",
     "effects.js KICK": "art: the dust a step kicks up, by ground",
     "goals.js GOALS": "words: the player's first goals and their icons (kept on the page, localStorage)",
+    "hd_blocks.js STANDS": "art: how much of a level a built block's box stands in the HD look (a roof's shingles none): which neighbour hides a side",
     "hd_cards.js CARD": "art: the things drawn as an upright card",
+    "hold_art.js KINDS": "art: the tools that have a held picture (it stood after `const SS = 4,`, where this look did not see it)",
     "hold_art.js ROW": "art: a tool's row in the held sheet",
-    "hold_art.js LOW": "art: what is held low",
     "hold_art.js SHAPES": "art: the shapes of the held tools",
     "intent.js FILL_TEXT": "words: what a fill is called, by the ground it makes",
     "intent.js FILL_HELP": "words: the help line of each filler",
@@ -108,8 +109,6 @@ KEPT = {
     "sound_of.js BREAK": "sound: a break, by what a thing is made of",
     "sound_of.js STEP": "sound: a footstep, by the ground",
     "sound_of.js VOICE": "sound: an animal's voice",
-    "sprites.js ANIM": "art: the rows of the body's sheet",
-    "swing_art.js STEP": "art: the swings that lunge",
     "tiles.js MARKS": "art: what is drawn on a ground (tilled soil, ash, a floor, a path)",
     "title_cast.js HARD": "the title scene's cast: grounds its actors walk round",
     "title_errands.js WORK": "the title scene's cast: what its actors do in the field and woods",
@@ -126,10 +125,12 @@ KEPT = {
     "target_box.js FACES": "a block's faces", "race_list.js BASE": "a palette's letters", "race_list.js EXTRA": "a palette's letters",
     "wear.js BASE": "a palette's letters", "wear.js BODY": "a palette's letters", "render.js WATCH": "a place: x, y, z",
     "voxpaint.js SLIM": "a shape's letters",
+    "tool_art.js METAL": "art: a tool tier's metal colours, in the paw and its swing (#393)",
 }
-# the kept tables with keys of their own besides the world's (a group's title, a goal's words, a material, a pose): in
+# the kept tables with keys of their own besides the world's (a group's title, a goal's words, a material, a pose, the
+# kind a tiered tool is drawn as: vocab.js toolArt, every sword the "sword"): in
 # every other one, each key is a tile, an item or a creature the world has (a name dropped or changed there fails here)
-MIXED = {"assets.js LATE", "craft.js RECIPE_GROUPS", "effects.js PCOL", "goals.js GOALS", "sound_of.js STRIKE", "sound_of.js BREAK", "sprites.js ANIM",
+MIXED = {"assets.js LATE", "characters.js SWING_ROW", "hold_art.js KINDS", "tool_art.js METAL", "craft.js RECIPE_GROUPS", "effects.js PCOL", "goals.js GOALS", "sound_of.js STRIKE", "sound_of.js BREAK",
          "keyboard.js BOOK_KEYS", "keyboard.js HELD", "mouse.js FACE", "target_box.js FACES", "race_list.js BASE", "wear.js BASE", "render.js WATCH", "voxpaint.js SLIM"}
 
 
@@ -138,8 +139,9 @@ def _client_tables():
     t = rules_table()
     chars = set(t["tiles"])
     names = ({v["name"] for v in t["tiles"].values()} | set(t["place"]) | set(t["food"]) | set(t["tools"]) | set(t["weapons"])
-             | set(t["wear"]) | set(t["crops"]) | set(t["feed"]) | set(t["recipes"]) | {i for r in t["recipes"].values() for i in r["inputs"]})
+             | set(t["wear"]) | set(t["crops"]) | set(t["sown"]) | set(t["feed"]) | set(t["recipes"]) | {i for r in t["recipes"].values() for i in r["inputs"]})
     names |= {d[0] for c in CREATURES.values() for d in c.get("drops", ())}         # (what a creature leaves)
+    names |= {n for table in t["works"].values() for k, w in table.items() for n in (k, w["out"])} | set(t["fuel"])   # (what is smelted, cooked, burnt)
     kinds = set(CREATURES)
     found = {}
     for file, src in SOURCES.items():

@@ -20,8 +20,8 @@ from ..tiles import BLOCKS, DIRS, GROUNDS, PLACEABLE, B
 from .entities import BLOCK_WHY, ActionError
 
 STOREY = 3                                        # a floor is this many layers over the one under it
-RESTS_ON = ("wood_wall", "stone_wall", "door")    # what holds a block up from under, a storey below it
-UPSTAIRS = ("wood_wall", "stone_wall", "door", "fence", "gate", "chair", "table", "bed", "plant", "clock", "rug", "ladder")
+RESTS_ON = ("door",)    # what holds a block up from under, a storey below it
+UPSTAIRS = ("door", "fence", "gate", "chair", "table", "bed", "plant", "clock", "rug", "ladder", "bed_e", "bed_s", "bed_w")
 EARTH = LAND_BLOCKS                               # the pieces that raise the land a layer: a block of earth, of stone
 
 
@@ -67,17 +67,17 @@ class Storeys:
         """...as it is sent: the heights where it changes (cells.col_runs)."""
         return col_runs(self.land_col(x, y))
 
-    def land_roof(self, x, y) -> int:
-        """How far up the land goes over the tile's lowest ground (a cave: 0 under the sky, or under a built floor)."""
-        c = self.land_col(x, y)
-        return col_top(c) - col_floor(c)
+    def top_seen(self, x, y) -> int:
+        """The tile's height seen from outside the caves: its level, or the land's top over a cave floor, once (level
+        plus the land's depth counted the land over a built cell under it twice, #585)."""
+        return max(self.world.level(x, y), col_top(self.land_col(x, y)))
 
     def thing(self, x, y, z) -> str:
         """What stands at height z of the tile: on a built block, what was put on it; on the ground, the tile's own."""
         cell = self.floors.get(x, y, z)
         if cell is not None:
             return cell[1]
-        return self.world.block(x, y) if z == self.world.level(x, y) else "none"
+        return self.world.block(x, y) if z == self.world.stands(x, y) else "none"
 
     def surface(self, a, x, y, z=None) -> int:
         """The height an action of `a` on the tile is about: the one it names, or the ground there nearest its own."""
@@ -147,9 +147,9 @@ class Storeys:
         a.bump("placed")
         return {"z": z}
 
-    def put_on(self, a, x, y, z, item):
-        """Stand a thing of the pack on the built block at (x, y, z)."""
-        block = PLACEABLE.get(item)
+    def put_on(self, a, x, y, z, item, face=None):
+        """Stand a thing of the pack on the built block at (x, y, z) (`face`: the way a bed's head points)."""
+        block = self.faced(a, item, x, y, face)
         if block not in UPSTAIRS:
             raise ActionError("bad_target", f"a {item.replace('_', ' ')} needs the ground under it", why="needs_ground", item=item)
         if not a.count(item):
@@ -188,7 +188,7 @@ class Storeys:
                 raise ActionError("changed", "something changed there")
             for k, n in block.drops.items():
                 a.add(k, n)
-            self.tire(a, "dig")
+            self.worked(a, tool, block)
             self.set_block(x, y, z, kind, by=a, cause="dig")
             a.bump("dug")
             return {"got": dict(block.drops)}
@@ -280,8 +280,8 @@ class Storeys:
                 return None                              # (the ground itself: a floor laid in it, a bridge)
             if "z" in args:
                 return self.lay_block(a, x, y, s, item)
-            return self.lay_block(a, x, y, s + (STOREY if item == "roof" else 1), item)
-        return None if on_land else self.put_on(a, x, y, s, item)
+            return self.lay_block(a, x, y, s + 1, item)          # (shingles as any block: one up, #525)
+        return None if on_land else self.put_on(a, x, y, s, item, args.get("face"))
 
     def dig_up(self, a, args):
         """A `dig` at what is built over the ground: at `z`, or by hand the block in front of you (the highest your

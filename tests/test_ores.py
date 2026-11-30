@@ -9,6 +9,8 @@ import pytest
 from helpers import make, run
 
 from nexel_worlds.ores import ORE_OF, ORES, TOOLS
+from nexel_worlds.sim import sec
+from nexel_worlds.tiles import RECIPES as T_RECIPES
 
 
 def stone_under(sim, a, ore=None):
@@ -67,11 +69,18 @@ def test_a_higher_tier_digs_faster(world):
 
 def test_smelting_takes_an_ore_and_coal_at_a_fire_and_gold_is_coins(world):
     sim, a = world
-    sim.set_tile(a.x + 1, a.y, block="campfire")
-    a.add("iron_ore", 1); a.add("gold_ore", 1); a.add("coal", 2)
-    assert run(sim, a, "craft", {"recipe": "iron_ingot"})["ok"] and a.count("iron_ingot") == 1
+    # (#506: the fire is a furnace's, which smelts over time, a coal for four smelts; the coins are struck from the ingot)
+    sim.set_tile(a.x + 1, a.y, block="furnace"); sim.set_tile(a.x, a.y + 1, block="workbench")
+    a.add("iron_ore", 1); a.add("gold_ore", 1); a.add("coal", 1)
+    for ore, ingot in (("iron_ore", "iron_ingot"), ("gold_ore", "gold_ingot")):
+        assert run(sim, a, "store", {"dir": "E", "item": ore})["ok"]
+        if a.count("coal"):
+            assert run(sim, a, "store", {"dir": "E", "item": "coal"})["ok"]
+        for _ in range(sec(6)):
+            sim.step()
+        assert run(sim, a, "take", {"dir": "E"})["ok"] and a.count(ingot) == 1, ingot
     assert run(sim, a, "craft", {"recipe": "gold_coin"})["ok"] and a.count("gold_coin") == 3
-    assert a.count("coal") == 0 and not run(sim, a, "craft", {"recipe": "copper_ingot"})["ok"]   # (no copper, no coal left)
+    assert a.count("coal") == 0 and "copper_ingot" not in T_RECIPES   # (a coal for both; no ingot is a recipe)
 
 
 def test_an_old_saves_ore_and_ingot_are_the_iron_ones(tmp_path):

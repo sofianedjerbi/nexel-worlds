@@ -30,7 +30,10 @@ def test_a_jump_that_comes_down_against_a_step_goes_on_up_it(game, run):
         game.page.keyboard.press("Space")
         # (on until up on the step and past its edge: it was 900 ms, and a runner whose world came late (the walk waits
         # for it, walk.js LEAD) let go of you on the edge, x + 6)
-        game.wait(f"myAt && myAt.z === 1 && myPos().x > {x + 6}", 5000)
+        # (and DOWN on it, the keys still held: in the air over the step myAt.z is the ground under you, 1 already: keys
+        # let go there, and a landing with no way held goes to its tile's middle, as it
+        # should: "landed at -4.69, put to -5", `h: null` in the landing's own words, #162)
+        game.wait(f"myAt && myAt.z === 1 && myPos().x > {x + 6} && !Leap.on()", 5000)
         for k in reversed(keys):
             game.page.keyboard.up(k)
     # (every landing and what it decided, leap.js land: past, bump, can, up, to, room; shown whole, as JSON, when you
@@ -179,3 +182,52 @@ def test_running_uphill_with_the_jump_key_never_meets_a_step_s_face(game, prof):
     assert game.server()["z"] == prof[-1], (game.server(), prof[-1])
     agree(game)
     assert not game.errors, game.errors
+
+
+# The water of a run poured at (x, y), the pour's tile and the seven north of it: the page's (each tile's cells, height: level;
+# Flow's count of changes) and the world's (your observation's grid: "~" where water runs), as a string
+RUN = """async ([x, y]) => { const o = (await rpc('observe', {})).obs, g = o.grid, R = (g.length - 1) / 2, me = o.self, ds = [0, 1, 2, 3, 4, 5, 6, 7];
+  return "the page's run: " + ds.map((d) => JSON.stringify([...(Flow.col(x, y - d) || [])])).join(" ") + " (Flow.ver " + Flow.ver + "); the world's: "
+    + ds.map((d) => (g[R + y - d - me.y] || "")[R + x - me.x] || "?").join("") + " (you at " + me.x + "," + me.y + ", the page has you at " + JSON.stringify(myPos()) + ")"; }"""
+
+
+def test_a_leap_into_running_water_deep_enough_to_swim_in_shows_no_cost(game):
+    """(#438) Off a ledge six high into poured water eight deep: the world takes no hearts for a fall into water you
+    swim in, running water too (sim/movement.py fell, waters.py wading). The page showed the fall's cost as you landed
+    (leap.js land: hearts gone, the shake) and the world's word put them back: it knew standing water only."""
+    from test_e2e_flow import tidy
+    game.clear_area(14)
+    x, y = game.pos()
+    try:
+        game.give(watering_can=1)
+        poured = game.act("water", dir="E", **{"with": "watering_can", "pour": True})
+        try:
+            game.until(f"Flow.at({x + 1}, {y}, 1) === 8 && Flow.at({x + 1}, {y - 7}, 1) === 1", 2400)      # (all of the run, its thin end too)
+        except AssertionError as e:     # (#565: what the pour was told, the run the page has and the one the world has, to tell a pour refused from water events missed)
+            raise AssertionError(f"{e}; the pour's answer: {json.dumps(poured)}; " + game.js(RUN, [x + 1, y])) from e
+        game.rpc("dev_col", tiles=[[x + i, y + j] for i in range(-3, 1) for j in (-1, 0, 1)], col=[6])
+        game.rpc("dev_col", tiles=[[x + 2, y + j] for j in (-1, 0, 1)], col=[8])       # (a wall past the water: the leap ends on the stream's tile however long a frame carries it)
+        game.rpc("dev_teleport", x=x - 2, y=y, z=6); game.arrive(); game.face(1, 0); game.rest()
+        hp0 = game.js("rpc('observe', {}).then((r) => r.obs.self.hp)")
+        game.js("""(() => { window.__hurt = []; const h = hurtNow; hurtNow = function (n) { __hurt.push(n); return h(n); };
+          window.__lt = []; const o = rpc; rpc = function (op, d) { const r = o(op, d);
+          if (op === 'act' && d.tool === 'leap' && d.args && d.args.land !== undefined) { window.__ll = window.__ll || JSON.stringify(Leap.landed);   // (the landing as it was said, the first: you walk on)
+            r.then((a) => { __lt.push([d.args.land, a.ok]); window.__lw = JSON.stringify(a); }); }
+          return r; }; return 1; })()""")
+        game.page.keyboard.down("d")
+        try:
+            game.until("myAt.z < .5")                           # (down: the key let go as in the pond's test above, the leap not replaced by a walk on)
+        finally:
+            game.page.keyboard.up("d")
+        game.until("__lt.length > 0")                           # (the world's answer to the landing)
+        down = game.until_world(lambda s: s["z"] < .5)
+        said = "landed %s, hurt %s, leap %s (the world's word: %s), water there %s (swims at %s), down the run %s, world z %s" % tuple(str(v) for v in (
+            game.js("__ll"), game.js("__hurt"), game.js("__lt"), game.js("__lw"), game.js(f"Flow.at({x + 1}, {y}, 1)"), game.js("RULES.swim_deep"),
+            game.js(f"[0, 1, 2, 3, 4, 5, 6, 7].map((d) => Flow.at({x + 1}, {y} - d, 1))"), down["z"]))
+        assert game.js("JSON.parse(__ll).tx") == x + 1 and game.js(f"Flow.at({x + 1}, {y}, 1) >= RULES.swim_deep"), said     # down into the deep of it
+        assert game.js("__hurt") == [] and game.js("__lt")[0] == [0, True], said             # no cost shown as you land, and the world has the fall
+        assert game.js("rpc('observe', {}).then((r) => r.obs.self.hp)") == hp0, said        # and the world took none
+        # its thin end is not water you swim in: a fall there costs what the land costs
+        assert game.js(f"softLanding({x + 1}, {y - 1}, 0) && !softLanding({x + 1}, {y - 6}, 0) && !softLanding({x + 2}, {y}, 0)"), said
+    finally:
+        tidy(game, x, y)

@@ -45,8 +45,10 @@ def test_in_a_river_between_cliffs_the_hole_is_whole(browser, server):
     g = hd(browser, server)
     x, y = g.pos()
     # a river three wide from west to east, its face at 2; a cliff north of it, a bank four levels over it south
-    rows = ["." * 31] * 10 + ["~" * 31] * 3 + ["." * 31] * 10
-    g.stamp(-15, -11, rows, levels=["9" * 31] * 10 + ["2" * 31] * 3 + ["6" * 31] * 10)
+    # (shut at both ends by the cliff: open, it ran out over the meadow at 0 for as long as the test lasted, 1,800 tiles of
+    # water come in 240 frames, and the land was never at rest: #365)
+    rows = ["." * 31] * 10 + ["." + "~" * 29 + "."] * 3 + ["." * 31] * 10
+    g.stamp(-15, -11, rows, levels=["9" * 31] * 10 + ["9" + "2" * 29 + "9"] * 3 + ["6" * 31] * 10)
     g.rest()
     g.rpc("dev_teleport", x=x, y=y)
     g.wait("HdLook.cam.pitch === HdLook.steep && !HdLook.busy && HdLook.win.a === 1", timeout=8000)

@@ -2,6 +2,7 @@
 
 import pytest
 import os
+from clock import FRAME_MS
 from conftest import needs_sounds
 
 SHOT = os.environ.get("WILD_SHOTS")
@@ -15,19 +16,30 @@ STATE = """(() => { const p = ents.get('agent' + myId); return {x: p.x, tx: p.tx
   wake: p.wake ? p.wake.length : null, walking: !!walking, race: p.e.race}; })()"""
 
 
-def until(game, done, timeout=8000):
-    """until the page has `done` (of p, you); not met: where you are, in the error"""
-    try:
-        game.wait(f"(() => {{ const p = ents.get('agent' + myId); return {done}; }})()", timeout)
-    except Exception as e:
-        raise AssertionError((done, game.js(STATE))) from e
+# Until `done` (of p, you) holds, looked at once a frame, `n` frames at the most; and the way there, a line each time something
+# of it changes: the frame, where you are (the tile, and x), the body's mode, swimsAt, the water's depth under you, a leap on,
+# the wake's marks, a key's walk on. (A wait of 8000 ms of the wall said only where you ended: "x 44, mode walk", the pond 18 tiles behind, #531)
+WAY = """([done, n]) => new Promise((ok) => { const f = new Function("p", "return (" + done + ")"), way = []; let k = 0, last = "";
+  const look = () => { const p = ents.get("agent" + myId); let v = false, row = "nobody";
+    if (p) { try { v = !!f(p); } catch (x) { v = false; }
+      row = [Math.round(p.x) + "," + Math.round(p.y), BodyPlace.of(p).mode, swimsAt(p, p.e) ? "swims" : "dry", "depth " + depthAt(Math.round(p.x), Math.round(p.y)),
+        Leap.on() ? "leap" : "", wornReady(agentTint(p.e.name), p.e.worn, p.e.race, p.e.bot) ? "" : "no sheet", "wake " + (p.wake ? p.wake.length : "none"), walking ? "walking" : "", "world " + (meObs ? meObs.self.x + "," + meObs.self.y + (meObs.self.swimming ? " swimming" : "") : "?")].join(" "); }
+    if (row !== last) { way.push("f" + k + " x" + (p ? p.x.toFixed(2) : "?") + " " + row); last = row; }
+    if (v) ok(null); else if (++k > n) ok(way.slice(-60).join(" | ")); else requestAnimationFrame(look); }; look(); })"""
 
 
-def swim_until(game, key, done, timeout=8000):
+def until(game, done, frames=1200):
+    """until the page has `done` (of p, you), `frames` frames at the most (a guard, never the measure); not met: the
+    whole way there, in the error (WAY)"""
+    way = game.page.evaluate(WAY, [done, frames])
+    assert way is None, f"not within {frames} frames: {done}; the way: {way}; at the end: " + str(game.js(STATE))
+
+
+def swim_until(game, key, done, frames=1200):
     """`key` held until the page has `done` (of p, you): a way in the water is so many tiles, not so many ms."""
     game.page.keyboard.down(key)
     try:
-        until(game, done, timeout)
+        until(game, done, frames)
     finally:
         game.page.keyboard.up(key)
 
@@ -37,12 +49,12 @@ TRACK = """(() => { window.__sw = []; window.__swOn = true; const f = (now) => {
 
 
 def pace(game):
-    """tiles a second you went, as drawn, in the game's own time since TRACK (a frame is 0.1 s of it at the most,
+    """tiles a second you went, as drawn, in the game's own time since TRACK (a frame is FRAME_MS of it at the most,
     render.js: frames of a runner's 10 a second lost some, and the swim measured 1.8), while the key had you walking
     (not the glide into place and the stop after it), its first 300 ms left out (setting off)"""
     rec = game.js("(() => { __swOn = false; return __sw; })()")
     rec = [r for r in rec if r[2] and r[0] >= rec[0][0] + 300]
-    t = sum(min(100, b[0] - a[0]) for a, b in zip(rec, rec[1:]))
+    t = sum(min(FRAME_MS, b[0] - a[0]) for a, b in zip(rec, rec[1:]))
     return (rec[-1][1] - rec[0][1]) / t * 1000 if len(rec) > 2 and t > 0 else None
 
 
@@ -66,6 +78,10 @@ def test_you_swim_across_water_of_every_depth_and_leave_a_wake(game):
     assert game.js("[depthAt(%d, %d), depthAt(%d, %d), depthAt(%d, %d)]" % (s["x"] + 2, s["y"], s["x"] + 5, s["y"], s["x"] + 9, s["y"])) == [1, 2, 4]
     if SHOT:
         game.page.screenshot(path=f"{SHOT}/water.png")
+    # (the bunny in its hat has a sheet of its own, made between frames, 8 ms at a time (wear.js pump), and a body is drawn once its sheet
+    #  is there: the walk begun before it, the pond was crossed by a body nobody drew, no splash, no wake (#531: a runner's 150 ms frames
+    #  give the sheet one 8 ms step a frame, and the pond is 23 frames wide). The sheet waited for, then the walk)
+    until(game, "!!wornReady(agentTint(p.e.name), p.e.worn, p.e.race, p.e.bot)")
     game.page.keyboard.down("d")                               # into the shallows, a wake behind us (laid as the swimmer is drawn)
     try:
         until(game, f"swimsAt(p, p.e) && p.tx >= {s['x'] + 3} && !!p.wake && p.wake.length >= 2")
@@ -73,6 +89,8 @@ def test_you_swim_across_water_of_every_depth_and_leave_a_wake(game):
         until(game, f"p.tx >= {s['x'] + 6}")                   # and on over the deep (a tile on: the world has you past +5)
     finally:
         game.page.keyboard.up("d")
+    # (the world's word of you follows the page's body: a tile behind it at 16 ms frames, more at a runner's 200 ms. Waited for, not read once)
+    until(game, f"meObs && meObs.self.swimming && meObs.self.x >= {s['x'] + 5}")
     assert game.server()["swimming"] and game.server()["x"] >= s["x"] + 5
     if SHOT:
         game.page.screenshot(path=f"{SHOT}/water_swim.png")
@@ -138,10 +156,10 @@ def test_a_sprint_in_the_water_is_twice_as_fast_and_leaves_a_longer_wake(game):
     dashed, marks = pace(game), gaps(mine(game, "p.wake.filter((w) => w.dash).map((w) => w.t)"))
     game.page.keyboard.up("Shift")
     frame = gaps(game.js("(() => { __frOn = false; return __fr; })()"))
-    # 2.5 tiles a second, then five. (pace() counts a frame as 100 ms at the most, as the game moves a body; on frames longer than
+    # 2.5 tiles a second, then five. (pace() counts a frame as FRAME_MS at the most, as the game moves a body; on frames longer than
     # that the body still keeps up with the server, and the pace reads up to frame / 100 over: a runner's 117 ms frames read
     # a sprint 6.25. The lower bounds stand: the cap only makes it read faster)
-    over = max(1, frame / 100)
+    over = max(1, frame / FRAME_MS)
     assert swum and dashed and 2 <= swum <= 3 * over and 4 <= dashed <= 6 * over and game.js("SWIM_PACE") == 2, (swum, dashed, frame)
     assert ran is True and slow and marks and slow >= 110 and 45 <= marks <= 45 + 1.5 * frame and (marks < slow or frame >= 100), (slow, marks, frame)   # (its wake: a mark every 45 ms, not every 110: the first frame past it, a mark a frame at most. Counted in a second it was the machine's frames a second. A mark is dropped as a frame is drawn: frames as long as the swim's own 110 ms drop both a mark a frame, 123 and 133 ms on a runner's 117 ms frames, and only the frame's own rule says anything)
     assert game.server()["swimming"] and not game.errors
@@ -209,7 +227,7 @@ def test_letting_go_of_the_key_in_the_water_you_swim_on_into_place_not_walk(game
         game.hold(["d"], ms)                                   # (let go at these lengths: the input under test)
         game.still()                                           # (glided into place: not 1.3 s)
         rec = game.js("__sw")
-        glide += [(b[1] - a[1]) / min(.1, (b[0] - a[0]) / 1000) for a, b in zip(rec, rec[1:]) if not a[2] and not b[2] and b[0] > a[0] and b[1] != a[1]]
+        glide += [(b[1] - a[1]) / min(FRAME_MS, b[0] - a[0]) * 1000 for a, b in zip(rec, rec[1:]) if not a[2] and not b[2] and b[0] > a[0] and b[1] != a[1]]
         if len(glide) >= 5:
             break
     assert glide and max(glide) < 2.5 * 1.35, [round(v, 2) for v in glide]                    # (it was 5 to 6.5: the pace on land)

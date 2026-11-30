@@ -7,16 +7,18 @@ function openCraft() { $("craft").style.display = "block"; craftOpened(); }
 // item icons from the sheets: [image name, sx, sy]
 const ICONS = {   // [sheet, x, y, w, h]: the items sheet has seed packets in column 0, produce in column 1, materials in 2-3
   wood: ["items", 32, 48], plank: ["items", 32, 64], stone: ["items", 32, 80], iron_ingot: ["items", 48, 64], fiber: ["gen", "fiber"],
-  ...Object.fromEntries(["iron_ore", "coal", "copper_ore", "gold_ore", "titanium_ore", "copper_ingot", "titanium_ingot", "gold_coin", "wire",      // (the land's ores, their metals and gold's coins; the tiered tools: tools/pixel_art.py)
-    "wood_axe", "wood_pickaxe", "iron_axe", "iron_pickaxe", "titanium_axe", "titanium_pickaxe", "titanium_sword"].map((n) => [n, ["gen", n]])), path: ["cobble", 16, 16], dirt: ["hill1", 16, 32, 14, 14], stone_block: ["hill3", 16, 32, 14, 14], seed: ["items", 0, 128],
-  axe: ["items", 32, 0], pickaxe: ["gen", "pickaxe"], hoe: ["items", 48, 0], watering_can: ["items", 32, 16], spear: ["gen", "spear"], sword: ["gen", "sword"],
+  ...Object.fromEntries(["iron_ore", "coal", "copper_ore", "gold_ore", "titanium_ore", "copper_ingot", "gold_ingot", "titanium_ingot", "gold_coin", "wire", "hide", "wool",      // (the land's ores, their metals and gold's coins; the tiered tools: tools/pixel_art.py)
+    "wood_axe", "wood_pickaxe", "copper_axe", "copper_pickaxe", "iron_axe", "iron_pickaxe", "titanium_axe", "titanium_pickaxe",
+    "wood_sword", "stone_sword", "copper_sword", "iron_sword", "titanium_sword"].map((n) => [n, ["gen", n]])), path: ["cobble", 16, 16], dirt: ["hill1", 16, 32, 14, 14], stone_block: ["hill3", 16, 32, 14, 14], seed: ["items", 0, 128], pumpkin_seed: ["items", 0, 144], cauliflower_seed: ["items", 0, 48], lettuce_seed: ["items", 0, 112], eggplant_seed: ["items", 0, 80], carrot_seed: ["items", 0, 32],   // (each crop's own packet, on its produce's row)
+  axe: ["items", 32, 0], pickaxe: ["gen", "pickaxe"], hoe: ["items", 48, 0], watering_can: ["items", 32, 16], spear: ["gen", "spear"],
   torch: ["gen", "torch"], rope: ["gen", "rope"], name_tag: ["gen", "name_tag"], ladder: ["gen", "ladder"], stairs: ["gen", "stairs"],
   berries: ["items", 32, 160], fruit: ["items", 32, 96], mushroom: ["nature", 16, 0], egg: ["items", 48, 176], milk: ["items", 64, 0],
-  meat: ["gen", "meat"], eclipse_core: ["gen", "eclipse_core"], cooked_meat: ["gen", "cooked_meat"], bread: ["gen", "bread"],
+  meat: ["gen", "meat"], eclipse_core: ["gen", "eclipse_core"], bone: ["gen", "bone"], cooked_meat: ["gen", "cooked_meat"], bread: ["gen", "bread"],
+  ...Object.fromEntries(["carrot_soup", "cauliflower_soup", "roast_eggplant", "salad", "pumpkin_pie", "stew", "skewers", "meat_pie", "burger"].map((n) => [n, ["gen", n]])),      // (the dishes, #507: tools/pixel_art.py)
   wheat: ["items", 16, 128], pumpkin: ["items", 16, 144], cauliflower: ["items", 16, 48], lettuce: ["items", 16, 112],
   eggplant: ["items", 16, 80], carrot: ["items", 16, 32],
-  flower: ["nature", 16, 48], workbench: ["gen", "workbench"], hob: ["hob", 4, 0, 24, 40], campfire: ["gen", "campfire0"], chest: ["chest", 16, 16],
-  boat: ["boats", 8, 36, 32, 24], mailbox: ["mailbox", 0, 16, 16, 32], fence: ["fences", 0, 48], gate: ["gates", 0, 0], wood_wall: ["house_walls", 16, 32], roof: ["house_roof", 16, 16], stone_wall: ["gen", "stone_wall"], door: ["door", 80, 0],
+  flower: ["nature", 16, 48], workbench: ["gen", "workbench"], furnace: ["furnace", 0, 8, P, 32], hob: ["hob", 4, 0, 24, 40], campfire: ["gen", "campfire0"], chest: ["chest", 16, 16],
+  boat: ["boats", 8, 36, 32, 24], mailbox: ["mailbox", 0, 16, 16, 32], fence: ["fences", 0, 48], gate: ["gates", 0, 0], roof: ["house_roof", 16, 16], door: ["door", 80, 0],
   sign: ["signs", 0, 0], flag: ["gen", "flag"], bed: ["furniture", 0, 16, 16, 32], chair: ["furniture", 64, 32],
   table: ["furniture", 48, 48], plant: ["furniture", 48, 0, 16, 32], clock: ["furniture", 96, 48], rug: ["furniture", 0, 80], well: ["well", 0, 0, 32, 32], coop: ["coop", 160, 80, 32, 44], picnic_blanket: ["blanket", 2, 8, 44, 32], basket: ["basket", 0, 0], trough: ["barn", 0, 0], hay: ["barn", 0, 16],
 };
@@ -123,6 +125,7 @@ new ResizeObserver(() => document.documentElement.style.setProperty("--hudh", $(
   const ro = new ResizeObserver(clear); ro.observe($("actions")); ro.observe($("hud")); addEventListener("resize", clear); }
 let slots = JSON.parse(localStorage.getItem("nexel-slots") || "[]");
 function slotOrder(inv) {               // items keep their slot; new items take the first free one, the empty hand's last
+  slots = slots.map((n, i, all) => { const now = RULES.renamed[n]; return !now ? n : all.includes(now) ? null : now; });   // (a slot saved as a wall of before holds the blocks it became, #460: the hand that held walls holds blocks, not whatever lands in the emptied slot)
   slots = slots.map((n) => (n && inv[n] ? n : null));         // (a flower picked with empty hands stays out of them: E picks the next one, not plants it)
   while (slots.length < BAR) slots.push(null);
   const free = () => { const i = slots.findIndex((n, j) => !n && j !== handSlot); return i >= 0 ? i : slots.indexOf(null); };
@@ -150,23 +153,23 @@ function drawHotbar(inv) {
   const can = meObs ? meObs.self.can ?? RULES.can_size : RULES.can_size;
   if (meObs) Held.sync(meObs.self);                  // (in your paw for the others too: held.js)
   if (selected !== hotWas) { if (hotWas !== undefined && selected) heldName(selected); hotWas = selected; }
-  const sig = JSON.stringify(inv) + order.join() + handSlot + can; if (el.dataset.sig === sig) return; el.dataset.sig = sig;
+  const sig = JSON.stringify(inv) + order.join() + handSlot + can + Worn.sig(); if (el.dataset.sig === sig) return; el.dataset.sig = sig;
   el.innerHTML = "";
   order.forEach((name, i) => {
     const d = document.createElement("div"); d.className = "slot" + (i === handSlot ? " sel" : "");
     d.onclick = () => selectSlot(i);                 // (any slot, an empty one too; the one in hand again: it stays in hand)
     if (name) {
-      d.appendChild(slotIcon(name));
+      d.appendChild(Worn.icon(slotIcon(name), name));       // (worn as it is: worn.js, #505)
       const how = RULES.wear[name] ? ` · ${capOf("use")} to wear` : FOODS.includes(name) ? ` · ${capOf("use")} to eat, or feed animals` : name === "watering_can" ? ` · ${can}/${RULES.can_size} water · click a crop; refill at a well or water`
         : placeable(name) ? " · select, click the ground to place" : name === "name_tag" ? " · select, use it on an animal to name it" : "";
-      d.insertAdjacentHTML("beforeend", `<span class="c">${inv[name]}</span><span class="tip">${esc(label(name) + how)}</span>`);
+      d.insertAdjacentHTML("beforeend", `<span class="c">${inv[name]}</span><span class="tip">${esc(label(name) + how + Worn.tip(name))}</span>${Worn.bar(name)}`);
       if (name === "watering_can") d.insertAdjacentHTML("beforeend", `<span class="lvl"><i style="width:${Math.round(can / RULES.can_size * 100)}%"></i></span>`);
       d.ondblclick = () => useSelected(name);
     }
     d.insertAdjacentHTML("beforeend", `<span class="k">${(i + 1) % 10}</span>`);
     el.appendChild(d);
   });
-  drawBag();                                         // (bag.js: the inventory, if it is open)
+  drawBag(); drawChest();                                         // (bag.js: the inventory, if it is open)
 }
 // The slot in hand: two art px bigger each side, lifted, its frame lit (the pack's frame with its middle drawn longer, its
 // wood lighter: whole px, nothing scaled; --slotsel), its icon a screen px bigger an art px if that fits (--i2, hudFit).
@@ -192,60 +195,6 @@ ready.then(() => { const im = IMG.slot; if (!im) return; (() => {   // (the fram
   const q = h.getImageData(0, 0, 30, 30), D = [91, 63, 54];
   for (let y = 0; y < 30; y++) for (let x = 0; x < 30; x++) if (x < 5 || y < 5 || x > 24 || y > 24) { const o = (y * 30 + x) * 4; for (let k = 0; k < 3; k++) q.data[o + k] = Math.round(q.data[o + k] * .45 + D[k] * .55); }
   h.putImageData(q, 0, 0); document.documentElement.style.setProperty("--slotdark", `url(${e.toDataURL()})`); })(); });
-// Hearts and food sit on the hotbar, ten of each, halves allowed: a heart is a tenth of full health, a piece a tenth
-// of full food (state.js: HP_MAX, FOOD_MAX; a part of a half shows as the half). Hearts are the UI pack's small hearts (full,
-// half, empty); food is an apple drawn here in the hearts' own palette (plum outline, rose, glint, a leaf; empty is
-// the bare outline colour, like an empty heart). Pixel-exact: every art pixel is a whole number of device pixels.
-const HEART = [4, 84, 9, 8];                     // full; half and empty are the next 16 px cells along
-const APPLE = ["....sg...", "...sgg...", ".aa.s.aa.", "abbabbbba", "abcbbbbba", "abbbbbbba", "abbbbbbda", ".abbbbda.", "..aaaaa.."];
-const APPLE_COL = {a: "#664165", b: "#c87c86", c: "#e8b5ac", d: "#a8606e", s: "#7a5236", g: "#7fae5a"};
-function pixelCanvas(cv, w, h, k = hudK) {       // sizes a canvas for art w x h at about k CSS px an art pixel
-  const SC = Math.max(1, Math.round(k * (window.devicePixelRatio || 1)));
-  if (cv.width !== w * SC || cv.height !== h * SC) {
-    cv.width = w * SC; cv.height = h * SC;
-    cv.style.width = w * SC / (window.devicePixelRatio || 1) + "px"; cv.style.height = h * SC / (window.devicePixelRatio || 1) + "px";
-  }
-  const g = cv.getContext("2d"); g.imageSmoothingEnabled = false; g.clearRect(0, 0, cv.width, cv.height);
-  return [g, SC];
-}
-function drawIcons(cv, icon, value, gain = 0) {   // gain: food points to preview (what eating would give back)
-  const N = 10, hearts = icon === "heart", iw = hearts ? HEART[2] : APPLE[0].length, ih = hearts ? HEART[3] : APPLE.length;
-  const one = (hearts ? HP_MAX : FOOD_MAX) / N;                // what an icon is worth
-  value = Math.ceil(value / (one / 2) - 1e-9) * (one / 2);
-  const step = iw + 1, sig = [icon, value, gain, window.devicePixelRatio || 1, hudK].join();
-  if (cv.dataset.sig === sig) return;
-  cv.dataset.sig = sig;
-  const [g, SC] = pixelCanvas(cv, step * (N - 1) + iw, 9);
-  for (let i = 0; i < N; i++) {
-    const x = i * step, full = value >= (i + 1) * one, half = !full && value >= i * one + one / 2, top = 9 - ih;
-    if (hearts) {
-      g.drawImage(IMG.hearts, (full ? 0 : half ? 1 : 2) * 16 + HEART[0], HEART[1], iw, ih, x * SC, top * SC, iw * SC, ih * SC);
-      continue;
-    }
-    const after = value + gain, fullA = after >= (i + 1) * one, halfA = !fullA && after >= i * one + one / 2;
-    APPLE.forEach((row, j) => [...row].forEach((c, k) => {
-      if (c === ".") return;
-      const lit = full || (half && k < 5), soon = !lit && (fullA || (halfA && k < 5));
-      g.fillStyle = lit ? APPLE_COL[c] : APPLE_COL.a;
-      g.fillRect((x + k) * SC, (top + j) * SC, SC, SC);
-      if (soon) { g.globalAlpha = .55; g.fillStyle = APPLE_COL[c]; g.fillRect((x + k) * SC, (top + j) * SC, SC, SC); g.globalAlpha = 1; }
-    }));
-  }
-  cv.classList.toggle("low", value <= one * 2.5);
-}
-// Holding food: the apples it would give back blink on the bar (every frame, from render; redrawn only on change).
-function foodPreview() {
-  if (!meObs) return;
-  const h = meObs.self.hunger, gain = selected && RULES.food[selected] && h < FOOD_MAX ? RULES.food[selected] : 0;
-  drawIcons($("foods"), "food", h, gain && Math.floor(performance.now() / 450) % 2 === 0 ? gain : 0);
-}
-function drawVitals(s) {
-  drawIcons($("hearts"), "heart", s.hp);
-  foodPreview();
-  const status = s.hunger <= 0 || (SPRINT_FOOD < 0 && s.hunger < 25) ? `Starving: eat something (${capOf("use")})` : s.hunger <= SPRINT_FOOD ? `Too hungry to sprint: eat something (${capOf("use")})` : "";
-  if (walking && walking.run !== sprinting()) syncWalk();          // (fed again, or not enough any more: the sprint follows)
-  $("status").textContent = status; $("status").style.display = status ? "block" : "none";
-}
 function useSelected(name = selected) {
   if (!name) return toast("Nothing selected.", true);
   if (FOODS.includes(name)) return act("eat", {item: name});

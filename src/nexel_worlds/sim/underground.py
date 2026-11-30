@@ -49,7 +49,7 @@ class Underground:
             if self.world.solid(x, y, z):
                 raise ActionError("cannot_dig", "that is inside the land, with no air beside it: dig to it from next to it", why="enclosed")
             return None
-        if z == self.world.level(x, y):
+        if z == self.world.stands(x, y):
             g, b = self.world.get(x, y)
             if BLOCKS[b].name not in ("none", "flower") or GROUNDS[g].liquid or GROUNDS[g].name in ("cobble", "floor", "bridge"):
                 return None
@@ -132,10 +132,11 @@ class Underground:
                 raise ActionError("occupied", "someone is standing there", on="body")
             if not again:
                 yield from self.wait(a, 0.8 * tool_time(pick) if pick else 2.4)      # (by hand it is slow work; a better pickaxe is quicker: tiles.py TIER_TIME)
-        if z == self.world.level(x, y) and self.world.block(x, y) == "flower":
+        if z == self.world.stands(x, y) and self.world.block(x, y) == "flower":
             a.add("flower")
             self.world.set(x, y, block="none")
         self.tire(a, "dig")
+        self.use(a, pick)
         got = self.take_land(a, x, y, z, keep=not lost)
         if got in ORE_OF and not lost:
             self.gain_xp(a, 2 + 2 * ORE_OF[got].tier, x, y)    # (ore won from the rock: worth more the deeper its kind lies)
@@ -163,5 +164,6 @@ class Underground:
             raise ActionError("changed", "something changed here")
         z = self.height(a)
         lost = self.lost(x, y, z, pick)
+        self.use(a, pick)
         got = self.take_land(a, x, y, z, cause="dig_down", keep=not lost)
         return {"got": {} if lost else {got: 1}, **({"lost": lost} if lost else {}), "level": self.height(a), **self.fell(a, z - self.height(a))}

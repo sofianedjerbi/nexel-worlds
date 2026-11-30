@@ -1,5 +1,6 @@
 """Fighting, damage, death and respawn."""
 
+from .. import death_lines
 from .. import tiles as T
 from ..tiles import DIRS
 from .constants import ATTACK_COOLDOWN, FARM, FLEE_SECONDS, FOOD_MAX, HP_MAX, SAT_START, sec
@@ -56,10 +57,11 @@ class Combat:
             raise ActionError("missed", "target moved away")
         a.swing_ready = self.tick + sec(ATTACK_COOLDOWN)
         dmg = T.WEAPONS.get(weapon, T.FIST_DAMAGE)                 # (in half hearts, from a creature or a person alike)
-        dmg = self.shell(t, dmg) if isinstance(t, Creature) else self.guarded(t, dmg)     # Old Mossback's shell (boss.py), or armor (wear.py)
+        dmg = self.shell(t, dmg) if isinstance(t, Creature) else self.turned(t, dmg)     # Old Mossback's shell (boss.py), or armor (wear.py)
         if isinstance(t, Creature) and t.kind == "gustling":
             dmg = self.gust_struck(t, a, dmg)                        # spinning up, it scatters; otherwise it runs (wild.py)
         self.tire(a, "attack")
+        self.use(a, weapon)
         name = t.name if isinstance(t, Agent) else f"{t.kind}#{t.id}"
         self.emit("attack", a.x, a.y, who=ref(a), whom=ref(t), damage=dmg, weapon=weapon or "fists")
         a.bump("attacks")
@@ -95,23 +97,30 @@ class Combat:
         self.add_items(a.x, a.y, dict(a.inventory))
         dropped = dict(a.inventory)
         a.inventory.clear()
+        # a line on it for everyone, the same for all (death_lines.py): which one, never the last death's
+        kind = who["kind"] if isinstance(who, dict) else None
+        pool, i, item = death_lines.pick(self.rng, self.death_line, code=code, kind=kind,
+                                         held=a.held if a.held in dropped else None, dropped=dropped,
+                                         water=T.GROUNDS[self.world.get(a.x, a.y)[0]].liquid, night=self.is_night(),
+                                         food=T.FOOD, weapons=T.WEAPONS, tools=T.TOOLS)
+        self.death_line = [pool, i]
         a.deaths += 1
         self.stats["deaths"] += 1
         if by:
             by.bump("kills")
         self.emit("death", a.x, a.y, name=a.name, code=code, who=who, by=by.name if by else None,
-                  dropped=dropped)
+                  dropped=dropped, line=[pool, i], item=item)
         if a.action or a.aside:
             self.interrupt(a, "you died")
         if a.sailing:
             self.world.set(a.x, a.y, block="boat")
             a.sailing = False
         bed = a.spawn
-        if bed and len(bed) > 2 and self.thing(*bed) == "bed":        # a bed upstairs: beside it, on its floor
+        if bed and len(bed) > 2 and self.thing(*bed) in T.BED_BLOCKS:        # a bed upstairs: beside it, on its floor
             spots = [(bed[0] + dx, bed[1] + dy) for dx, dy in DIRS.values() if self.thing(bed[0] + dx, bed[1] + dy, bed[2]) == "none"
                      and bed[2] in self.world.surfaces(bed[0] + dx, bed[1] + dy)] or [tuple(bed[:2])]
             a.x, a.y, a.z = *spots[0], bed[2]
-        elif bed and self.world.block(*bed[:2]) == "bed":
+        elif bed and self.world.block(*bed[:2]) in T.BED_BLOCKS:
             spots = [(bed[0] + dx, bed[1] + dy) for dx, dy in DIRS.values() if self.stand(bed[0] + dx, bed[1] + dy)]
             a.x, a.y = spots[0] if spots else self.find_spawn(a.id * 31 + a.deaths)
         else:
@@ -124,6 +133,8 @@ class Combat:
     def kill_creature(self, c: Creature, by: Agent | None):
         self.creatures.pop(c.id, None)
         drops = roll_drops(c.kind, self.rng, self.luck)      # (not the same thing every time: entities.py)
+        if self.shorn(c):
+            drops.pop("wool", None)                          # (a bare sheep has none to leave: animals.py)
         for item, n in c.loot.items():                       # and what it carried (a gustling's snatches: wild.py)
             drops[item] = drops.get(item, 0) + n
         self.add_items(c.x, c.y, drops)

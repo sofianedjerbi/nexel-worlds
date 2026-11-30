@@ -4,6 +4,7 @@ tick heard, frames drawn. tests/e2e/README.md says which to use when."""
 import time
 import warnings
 
+from nexel_worlds.cells import col_runs, runs_col
 from playwright.sync_api import TimeoutError as NotYet
 
 # The land's work, seen from the page: the frame in which a tile changed or a sea was made (the HD look's own work: HdLook.busy).
@@ -130,6 +131,15 @@ class Waits:
         if late:
             warnings.warn(f"the land was not at rest after {timeout} ms: frames, frames since its last piece, tiles to draw, arriving, the eye's way to go, frames nothing faded, the land on the screen all come: {late}", stacklevel=2)
 
+    def known(self, timeout=60000):
+        """Until the land the page holds is the server's: every block the HD look draws from (HdLook.far) is asked for
+        again, as after a resync (state.js), has come, and the land is at rest. (A tile changed before the page watched
+        it, a join's cleared trees past a phone's screen, is told with the block's next coming, 30 s on (tiles.js
+        askFar, #530): its chunks are made in whichever build is then counted, #534's red on main: 12 chunks for a tile.)"""
+        self.js("(() => { const f = farBox(); for (const b of blocks.values()) if (b.bx >= f[0] && b.bx <= f[2] && b.by >= f[1] && b.by <= f[3]) b.at = -1e9; })()")
+        self._until("[...blocks].every(([k, b]) => b.at > -1e9 && !requested.has(k))", timeout)
+        self.rest()
+
     def arrive(self, timeout=8000):
         """After a teleport: until you are drawn where the server has you, and the land there is at rest. It fails when
         you stop getting there: no nearer for `timeout` ms AND 30 frames (#67: once 0.82 of a tile short for 8 s), not
@@ -179,3 +189,23 @@ class Waits:
         if t is None:
             return self.tick(2)
         self.settle(f"clock.tick > {t}")
+
+
+# The columns a dev_col laid, on the page: each tile's column there is the one asked for (as the server keeps and sends
+# it: cells.col_runs), of the tiles in a block the page has. Not there: the tiles still as they were, said in the error
+LAID = """([tiles, col]) => tiles.every(([x, y]) => !blockOf(x, y) || colSame(colAt(x, y), col))"""
+LATE = """([tiles, col]) => { const l = tiles.filter(([x, y]) => blockOf(x, y) && !colSame(colAt(x, y), col)); return `${l.length} of ${tiles.length} tiles not ${JSON.stringify(col)} yet: ${l.slice(0, 6).map(([x, y]) => x + ',' + y + ' is ' + JSON.stringify(colAt(x, y))).join('; ')}; the world's last message ${typeof clock === 'object' ? JSON.stringify(clock) : clock}, the land's tiles to draw ${dirtyTiles.length}`; }"""
+
+
+def laid(game, op, kw, answer):
+    """An rpc's `answer`, given back once the page has what the rpc laid. A dev_col's answer comes before the tiles it
+    changed do (with the world's next message), and a rest begun between the two is the rest of the land before the
+    layout: REST goes on after 1000 ms of the page's time without a message. #551's seam was read on such a land (#583).
+    Not there within 8000 ms of the page's time: a red that names the tiles, never a way on."""
+    if op == "dev_col" and kw.get("tiles"):
+        arg = [[int(a), int(b)] for a, b in kw["tiles"]], col_runs(runs_col([int(v) for v in kw["col"]]))
+        try:
+            game._until(LAID, 8000, arg)
+        except NotYet as e:
+            raise AssertionError(f"dev_col's tiles did not reach the page: {game.js(LATE, arg)}") from e
+    return answer

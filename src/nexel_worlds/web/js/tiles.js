@@ -25,7 +25,7 @@ function tile(x, y) {
 const combAt = (x, y) => { const b = blockOf(x, y); return b ? b.comb[(y - b.by * B) * B + (x - b.bx * B)] : null; };   // (no pair made: asked thousands of times a frame)
 const gndAt = (x, y) => { const b = blockOf(x, y); return b ? b.gnd[(y - b.by * B) * B + (x - b.bx * B)] : null; };
 const dirtyTiles = [];                 // tiles to redraw (x, y), processed within a per-frame budget
-function touch(x, y) { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) dirtyTiles.push(x + dx, y + dy); }
+function touch(x, y) { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) dirtyTiles.push(x + dx, y + dy); HdLook.touch(x, y); }   // (the classic picture draws the tile and the eight round it again; the HD look is told the tile alone: it puts the chunks within six tiles of it out of date itself, and told the eight too, with the two each side a changed height adds, a tile on a chunk's border made 12 chunks again, not 9, #472)
 // picked plants: full -> bare (fruit flies to the picker, RULES.picked); bare -> full when it grows back
 // What a tile is made of, as the world says it (views.py mats and stones, a tile event's `mat`, landblocks.py): "s", "d": the block put on its top (matAt);
 // "": none; then "~" and its highest stone cell, the generator's (stoneAt: for good, whatever is dug: chunks.py)
@@ -39,6 +39,9 @@ function putMat(b, i, m0) {
 function putOres(b, i, m) {   // (a Map by the tile's index, a number in the block: no name sent by the world becomes a property of anything)
   const k = Number(i); if (!Number.isInteger(k) || k < 0 || k >= B * B) return;
   if (m && typeof m === "object" && Object.keys(m).length) (b.ores || (b.ores = new Map())).set(k, m); else if (b.ores) b.ores.delete(k); }
+// The height a tile's block stands at, where it is not the lowest ground (a tree over a tunnel dug under it: standing.py; views.py stood, a tile event's `at`)
+function putStood(b, i, z) { const k = Number(i); if (!Number.isInteger(k) || k < 0 || k >= B * B) return; if (Number.isInteger(z)) (b.stood || (b.stood = new Map())).set(k, z); else if (b.stood) b.stood.delete(k); }
+function stoodAt(x, y, z) { const b = blockOf(x, y); if (b) putStood(b, (y - b.by * B) * B + (x - b.bx * B), z); }
 function oresAt(x, y, m) { const b = blockOf(x, y); if (b) putOres(b, (y - b.by * B) * B + (x - b.bx * B), m); }
 const stonesOf = (d, from) => { const s = new Int16Array(B * B); for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) s[j * B + i] = d.stones[j].charCodeAt(i) - from; return s; };
 function setTile(x, y, comb, gnd, who = null, col = null, mat = null) {    // (col: its column of cells, when sent: cells.js; mat: what it is made of, when sent: putMat)
@@ -87,15 +90,23 @@ function onRegion(d) {
     }
     if (d.stones) old.stone = stonesOf(d, from);
     old.ores = null; for (const i in d.ores || {}) putOres(old, i, d.ores[i]);
+    old.stood = null; for (const i in d.stood || {}) putStood(old, i, d.stood[i]);
     Floors.load(old, d); Flow.load(old, d);
     old.at = performance.now(); return;
   }
+  // (a block held and sent again, never drawn by the classic picture: far land, asked again after a resync. Its tiles that differ are
+  // told as a tile changed is (touch): the HD look keeps a tile's column and its water (waterbed.js) till told: a meadow laid
+  // while the land's events are dropped is the HD look's land too, and the sky's line, read from it, is the meadow's, #530)
+  const moved = []; if (old) for (let i = 0; i < B * B; i++) { const x = bx * B + i % B, y = by * B + (i / B | 0);
+    if (old.comb[i] !== comb[i] || old.gnd[i] !== gnd[i] || !colSame(col && col[i] !== undefined ? col[i] : colSolid(lv[i].charCodeAt(0) - SEA), colAt(x, y))) moved.push(x, y); }
   const b = {bx, by, comb, gnd, lv, col, mat: null, stone: d.stones ? stonesOf(d, from) : null, objs: new Map(), drawn: false, canvas: null, at: performance.now()};   // (no stones: the first screen's island, stoneAt guesses)
   for (const i in d.mats || {}) putMat(b, i, d.mats[i]);
   for (const i in d.ores || {}) putOres(b, i, d.ores[i]);
+  for (const i in d.stood || {}) putStood(b, i, d.stood[i]);
   Floors.load(b, d); Flow.load(b, d);               // (what is built over its land: floors.js; water that runs: flow.js)
   comb.forEach((c, i) => { if (isObject(c)) b.objs.set(i, c); });
   blocks.set(k, b);
+  for (let i = 0; i < moved.length; i += 2) touch(moved[i], moved[i + 1]);
   // neighbours' edge tiles depend on this block for autotiling
   for (let i = 0; i < B; i++) { dirtyTiles.push(bx * B - 1, by * B + i, bx * B + B, by * B + i, bx * B + i, by * B - 1, bx * B + i, by * B + B); }
 }
@@ -104,7 +115,7 @@ function onRegion(d) {
 //  Drawing one tile's ground layers into its block canvas (16 px cell)
 // =====================================================================================
 const isLand = (g) => g !== null && !wet(g) && g !== ":";
-const isObject = (c) => "TFbM*#%+^&?!x\"wtCQ;fBhLpKrgWVXYJmqeyUvl".includes(c) && !GROUND.has(c);
+const isObject = (c) => ("TFbM*#%+^&89?!x\"wtCQ;fBhLpKrgWVXYJmqeyUvl|{]}[".includes(c) || !!BED_FACE[c]) && !GROUND.has(c);
 const AROUND = [0, -1, N_, 1, 0, E_, 0, 1, S_, -1, 0, W_, 1, -1, NE, 1, 1, SE, -1, 1, SW, -1, -1, NW];
 function maskOf(x, y, pred) {
   let m = 0;

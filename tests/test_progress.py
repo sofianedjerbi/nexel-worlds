@@ -77,9 +77,11 @@ def test_every_thing_that_can_be_made_has_a_line_about_it():
     from nexel_worlds.tiles import RECIPES
     text = (Path(__file__).parent.parent / "src/nexel_worlds/web/js/blurbs.js").read_text()
     blurbs = dict(re.findall(r'^  (\w+): "((?:[^"\\]|\\.)*)",$', text, re.M))
-    found = {"wood", "stone", "fiber", "coal", "copper_ore", "iron_ore", "gold_ore", "titanium_ore", "dirt", "stone_block", "seed", "berries", "fruit", "mushroom", "egg", "milk", "meat", "wheat", "pumpkin", "cauliflower", "lettuce",
-             "eggplant", "carrot", "flower", "shell_plate", "eclipse_core"}          # what is not made has its line too (the inventory shows it)
-    assert set(blurbs) == set(RECIPES) | found, (set(RECIPES) | found - set(blurbs), set(blurbs) - set(RECIPES) - found)
+    found = {"wood", "stone", "fiber", "coal", "copper_ore", "iron_ore", "gold_ore", "titanium_ore", "dirt", "stone_block", "seed", "pumpkin_seed", "cauliflower_seed", "lettuce_seed", "eggplant_seed", "carrot_seed", "berries", "fruit", "mushroom", "egg", "milk", "meat", "wheat", "pumpkin", "cauliflower", "lettuce",
+             "eggplant", "carrot", "flower", "shell_plate", "eclipse_core", "hide", "wool"}          # what is not made has its line too (the inventory shows it)
+    from nexel_worlds.works import WORKS
+    made = {w.out for t in WORKS.values() for w in t.values()}      # (smelted, cooked: no recipe, a furnace's or a campfire's work)
+    assert set(blurbs) == set(RECIPES) | made | found, (set(RECIPES) | made | found - set(blurbs), set(blurbs) - set(RECIPES) - made - found)
     assert len(set(blurbs.values())) == len(blurbs)
     assert all(8 <= len(b) <= 50 and b[-1] in ".?!" for b in blurbs.values()), [b for b in blurbs.values() if not 8 <= len(b) <= 50]
 

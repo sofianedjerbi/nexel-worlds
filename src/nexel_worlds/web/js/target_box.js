@@ -2,7 +2,7 @@
 // the key's colour, its faces faintly tinted, dotted when out of reach, a dotted line down to the ground under it. Its
 // colours are the marks' language (target.js, its first lines).
 //   TargetBox.box(P, c, K) -> what is drawn of it; boxRect(Q, c) -> its box on the screen; feet(P, c): X's mark round your feet (unused)
-const TargetBox = (() => {
+const TargetInk = (() => {
   const INK = "#5b3f36", CREAM = "#fff8e8", TAKE = "#ff9d3c", RED = "#e8554a";
   // ---- the painter: P = {g, u: an art px, at(x, y, z) -> px, behind(x, y, z), ex: the eye's x}
   const R = (P, v) => onArt(v);   // (on the land's pixel: state.js)
@@ -34,6 +34,11 @@ const TargetBox = (() => {
   // the six faces of a cell: its corners, and the cell beyond it
   const FACES = {T: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1], 0, 0, 1], B: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], 0, 0, -1], S: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0], 0, 1, 0],
     N: [[0, 0, 1], [1, 0, 1], [1, 0, 0], [0, 0, 0], 0, -1, 0], W: [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0], -1, 0, 0], E: [[1, 0, 1], [1, 1, 1], [1, 1, 0], [1, 0, 0], 1, 0, 0]};
+  return {INK, CREAM, TAKE, RED, R, line, face, CHECK, CW, FACES};
+})();
+
+const TargetShape = (() => {
+  const {INK, line, face, CW, FACES} = TargetInk;
   // The cell's own px: every art px whose middle is in a face of it the eye sees (turned to it on the screen, and no block beside it covers it):
   // the land's own rule (GL fills a px by its middle), so its edge px are the block's edge px. -> {i0, j0, n, m, f: 0 not it, 1 its top, 2 another face; hid: behind land; seen}
   function pxOf(P, c, full, inside) {
@@ -89,6 +94,11 @@ const TargetBox = (() => {
     put(face, col, tint); put(ink, col, tint); put(ink, INK, .45); put(line, col, 1); put(dots, col, 1); g.globalAlpha = 1;
     return {line: line.length / 2, dots: dots.length / 2};
   }
+  return {pxOf, outline};
+})();
+
+const TargetBox = (() => {
+  const {INK, CREAM, TAKE, RED, R, line, face, CHECK} = TargetInk, {pxOf, outline} = TargetShape;
   // One cell, as the box it is. -> what is drawn of it (tests)
   function box(P, c, K) {
     const {x, y, z} = c, h = c.h || 1, z0 = z - h, col = c.ok === false && !c.far ? RED : c.kind === "break" ? TAKE : CREAM;   // (far: can't, not wrong: cream dotted)

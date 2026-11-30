@@ -29,7 +29,7 @@ const VoxStyleFS = (() => {
   float whole(float t, float r) { if (r < 1.05) return floor(t); if (r > 4.) return 3.; float p = floor(t / r + .001), q = floor((LV - t) / r + .001); return q < .5 ? LV - 1. : q < 1.5 && p > .5 ? LV - 2. : min(p, LV - 3.); }
   // ...and its columns seen at a slant (a wall that faces west or east, a far one): one px of paint in each block of k (k: 2, 4, 8, 16: as many px across as the picture has), never a px between
   float pick(float t, float r) { if (r < 1.5) return floor(t); float k = r > 3. ? 16. : exp2(ceil(log2(r))); return min(15., floor(t / k) * k + floor(k * .5)); }   // (past 3 px of paint a px: one column a tile, the face in its courses' bands: it was noise, a tile's 16 columns in 3 px)
-  void main() {
+  void main0() {
     vec2 gx = dFdx(vu), gy = dFdy(vu); highp vec3 wx = dFdx(wp), wy = dFdy(wp);   // (before anything is left out: a px's neighbours must still be there to say how fast its paint runs)
     float kind = va.z, ck = mod(floor(gl_FragCoord.x / 2.) + floor(gl_FragCoord.y / 2.), 2.); vec2 lu = mod(vu, 16.);
     if (!(abs(kind - 7.) < .5) && !(kind > 2.5 && kind < 3.5 && ve > 8.5) && !(kind > 8.5 && kind < 9.5) && (wp.x < cl.x + .001 || wp.x > cl.y - .001 || wp.z < cl.z + .001 || wp.z > cl.w + .001)) discard;   // (cl: the columns and rows of the land asked for: the lists are whole chunks of 8 x 8 tiles (vox_style_land.js), what is outside is left out here; not the far patches, not a ghost)
@@ -98,8 +98,12 @@ const VoxStyleFS = (() => {
       vec3 sea = vec3(.36, .64, .8) * max(l, .6);
       col = mix(sea, wc.rgb, wc.a * .3);
       float hz = .55 * smoothstep(fn, ff, distance(wp, eye)), gz = graze();   // (the haze: the land's own, below)
-      if (wtn[4].a > .5) { int k = int(clamp(ve, 0., 4.)); vec4 tn = wtn[k]; float g = wu > .5 ? 1. : gz, A = mix(tn.a, 1., g);   // (a far patch of the sea (ve 8, 9): the open sea's own, 4: whole)
-       tn.rgb = mix(tn.rgb * tn.a, wtn[5 + k].rgb, g) / A;   // (seen along its face, its bed goes to its sand's colour under it, whole (wtn 5..9): the water over the bed it has, near the horizon too)
+      if (wtn[4].a > .5) { int k = int(clamp(ve, 0., 4.)); vec4 tn = wtn[k], tw = wtn[5 + k]; float g = wu > .5 ? 1. : gz;   // (a far patch of the sea (ve 8, 9): the open sea's own, 4: whole)
+       if (ve < 7.5) { float dv = fract(vu.x) * 10., det = wx.x * wy.z - wx.z * wy.x;   // (its depth here, from its corners' (vox_land_water.js), at the centre of the art px it is in (on a top: its slope over the face; a side keeps its own), in quarter levels: PIXEL BANDS, #347)
+         if (abs(det) > 1e-9) { float ax = gx.x * 10., ay = gy.x * 10.; dv += dot(vec2(ax * wy.z - ay * wx.z, ay * wx.x - ax * wy.x) / det, (floor(wp.xz * 16.) + .5) / 16. - wp.xz); }
+         dv = clamp(floor(dv * 4. + .5) / 4., 1., 4.); int a = int(dv), b = min(a + 1, 4); float f = dv - float(a); tn = mix(wtn[a], wtn[b], f); tw = mix(wtn[5 + a], wtn[5 + b], f); }
+       float A = mix(tn.a, 1., g);
+       tn.rgb = mix(tn.rgb * tn.a, tw.rgb, g) / A;   // (seen along its face, its bed goes to its sand's colour under it, whole (wtn 5..9): the water over the bed it has, near the horizon too)
        col = mix(tn.rgb * max(l, .6), wc.rgb, wc.a * .45); o = vec4(mix(col, fogc, hz), max(A, wc.a * .45)); return; }   // (light.wtint: clear water: a tint and how much of it for water 0..4 levels deep (ve), the bed showing through; the game's picture of the water, its waves and glints, over it)
       o = vec4(mix(col, fogc, hz), wu > .5 ? 1. : mix(wa, 1., gz)); return;   // (the far sea stays blue to the horizon)
     }
@@ -125,6 +129,10 @@ const VoxStyleFS = (() => {
     if (vl > .5) col = c.rgb * max(day * va.y, amb);
     if (pw.x > .5 && pw.x < 1.5 && xr > .5 && (sj == 0. || sj < -2.5) && wn < .5 && kind < 1.5 && kept(gl_FragCoord.xy, vw)) col = c.rgb * .62 * clamp(max(day, amb + (1. - amb) * lan), .8, 1.);   // A: the kept land's last px at a cut's side, its own rock in shade (face rule 5)
     o = vec4(mix(col, fogc, .55 * smoothstep(fn, ff, distance(wp, eye))), bp > .5 ? fa : raw ? .97 : 1.);   // (the haze tints the far land, never more than half: it took it whole to the haze's one colour, the far land's px gone: pale flat slabs)
-  }`;
+  }
+  // the hour's wash (hwash: its colour, how much of it), on each px as it is drawn and not as one more picture the screen's size over the
+  // frame (#399): a px laid whole takes the wash by its own alpha, one blended over what is there (hmix) takes it whole, and what is there
+  // has its own already: the frame is the one a wash laid over all of it at the end gives. No wash (the day): the px as it is
+  uniform vec4 hwash; uniform float hmix; void main() { main0(); o.rgb = mix(o.rgb, hwash.rgb * (hmix > .5 ? 1. : o.a), hwash.a); }`;
   return {FS};
 })();

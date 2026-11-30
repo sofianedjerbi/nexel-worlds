@@ -95,12 +95,12 @@ def test_a_pinch_with_one_finger_on_the_sticks_side_zooms_and_does_not_walk(brow
 
 # What 60 frames ask of the GPU: the largest picture any WebGL draw paints into, the draws of a frame that was drawn, how often something
 # the screen's size was painted on a 2D canvas, how many frames were not drawn at all
-COST = """() => new Promise((done) => { const P = WebGL2RenderingContext.prototype, D = CanvasRenderingContext2D.prototype, C = {gl: 0, calls: 0, big: 0, same: 0, n: 0, draws: 0};
+COST = """() => new Promise((done) => { const P = WebGL2RenderingContext.prototype, D = CanvasRenderingContext2D.prototype, C = {gl: 0, calls: 0, big: 0, same: 0, n: 0, draws: 0, why: {}};   // (why: what made each frame be drawn again, counted (vox_style.js why; '': the land's picture is the last one, the sky's, the sea's or the marks' is new): what a red of the still frames says, #470)
   const keep = [P.drawArrays, D.drawImage, D.fillRect, D.clearRect], area = (g, px) => { const t = g.getTransform(); if (Math.min(px * Math.abs(t.a * t.d), g.canvas.width * g.canvas.height) > 300000) C.big++; };
   P.drawArrays = function (...a) { const v = this.getParameter(this.VIEWPORT); C.gl = Math.max(C.gl, v[2] * v[3]); C.draws++; return keep[0].apply(this, a); };
   D.drawImage = function (...a) { area(this, a.length >= 9 ? a[7] * a[8] : a.length >= 5 ? a[3] * a[4] : a[0].width * a[0].height); return keep[1].apply(this, a); };
   D.fillRect = function (...a) { area(this, a[2] * a[3]); return keep[2].apply(this, a); }; D.clearRect = function (...a) { area(this, a[2] * a[3]); return keep[3].apply(this, a); };
-  const f1 = frame; frame = function (now) { const d0 = C.draws; f1(now); C.n++; if (HdLook.drew) C.calls = Math.max(C.calls, C.draws - d0); else C.same++;
+  const f1 = frame; frame = function (now) { const d0 = C.draws; f1(now); C.n++; if (HdLook.drew) { C.calls = Math.max(C.calls, C.draws - d0); const y = HdLook.why || 'sky, sea or marks'; C.why[y] = (C.why[y] || 0) + 1; } else C.same++;
     if (C.n >= 60) { frame = f1; [P.drawArrays, D.drawImage, D.fillRect, D.clearRect] = keep; done(C); } }; })"""
 
 
@@ -110,7 +110,10 @@ def test_a_frame_costs_a_phone_little_one_small_picture_nothing_the_screens_size
     size; every tile walked made the whole land again."""
     ctx, g = phone(browser, server)
     try:
+        g.hour(.3, still=True)                            # (by day: at dusk and night the hour's light is one draw more a frame, the light's picture: the count is read at a named hour, #397, and the night's below, #399)
         g.wait("HdLook.live && !HdLook.busy && HdView.el")
+        g.known()                                          # (the chunks counted below are the ones this test's tiles make: nothing of the join's land is still to be told, waits.py)
+        g.js("(() => { window.__told = []; const t = HdLook.touch, w = HdLook.wet, bx = HdLook.touchBox; HdLook.touch = (x, y) => { __told.push(x + ',' + y); t(x, y); }; HdLook.wet = (x, y) => { __told.push('water ran at ' + x + ',' + y); w(x, y); }; HdLook.touchBox = (...a) => { __told.push('a block came: ' + a); bx(...a); }; })()")   # (every tile the look is told of, for a red of the chunks' counts)   # (and the two other tellings that take chunks out of its store: water that ran, flow.js, a chunk each; a block come in, render.js: one chunk over the nine of a tile with neither says the chunks' own key moved, hd.js chunkKey, #538)
         assert g.js("[HdView.el.width, HdView.el.height, HdView.el.style.width, HdView.el.nextElementSibling === cv, getComputedStyle(HdView.el).imageRendering]") == [195, 422, "390px", True, "pixelated"]   # ONE canvas for the world, an art px a px, under the game's
         c = max(((g.page.evaluate(COST), g.frames(3))[0] for _ in range(3)), key=lambda c: c["same"])     # (the best of three rounds, README.md rule 6: on a busy machine a frame comes so late that something has always moved since the last: 1 still frame in 60, with two browsers at work. Three frames between two rounds: the count's last frame puts the game's own back)
         assert 0 < c["gl"] <= 195 * 422, c            # no WebGL draw into anything bigger than the art's own picture (the classic sky: 780 x 1688)
@@ -119,11 +122,25 @@ def test_a_frame_costs_a_phone_little_one_small_picture_nothing_the_screens_size
         # and a frame in which nothing moved is not drawn again. (Counted over sixty frames as they come, 3 or more on a free
         # machine; on a busy one a frame comes so late that something has always moved, 0 in three rounds with two browsers at
         # work: there, the same frame asked for twice, README.md rule 2: the second is not drawn)
-        twice = "(() => { const raf = window.requestAnimationFrame, T = performance.now(); window.requestAnimationFrame = () => 0; try { frame(T); frame(T); } finally { window.requestAnimationFrame = raf; } return !HdLook.drew; })()"
-        assert c["same"] >= 3 or any(g.js(twice) for _ in range(3)), c     # (three times: what the look looks for four times a second may fall between the two)
-        b0 = g.js("HdLook.builds"); g.stamp(1, 0, ["%"]); g.wait(f"HdLook.builds > {b0} && !HdLook.busy")
-        assert 1 <= g.js("HdLook.made") <= 9, g.js("HdLook.made")       # a tile changed: its chunk and the ones round it, not the land (some 40 chunks)
+        # (the same frame: the same instant on every clock the game reads, the wall's too, held for the two. Your body's breath is a picture every 140 ms of
+        #  it: between the two frames, 100 ms and more of work apart on a runner, it changed one time in three: "pictures", "sprites", #470)
+        twice = "(() => { const raf = window.requestAnimationFrame, T = performance.now(), clk = performance.now; window.requestAnimationFrame = () => 0; performance.now = () => T; try { frame(T); frame(T); } finally { window.requestAnimationFrame = raf; performance.now = clk; } (window.__twice = window.__twice || []).push(HdLook.drew ? HdLook.why || 'sky, sea or marks' : 'still'); return !HdLook.drew; })()"
+        assert c["same"] >= 3 or any(g.js(twice) for _ in range(3)), f"sixty frames: {c}; the same frame twice, three times: {g.js('JSON.stringify([window.__twice, HdLook.busy, HdLook.builds, HdLook.made, clock.phase])')}"    # (three times: what the look looks for four times a second may fall between the two)
+        READ = "JSON.stringify({builds: HdLook.builds, made: HdLook.made, busy: HdLook.busy, box: HdLook.box, far: HdLook.far, me: [myAt.x, myAt.y], hour: Light.now().dark, things: HdThings.key(), thingsFar: HdThings.key(false), floors: Floors.ver, told: __told.splice(0)})"   # (what a red of the chunks' counts says: the lands made since, the tiles of the land round the eye before and after, #472)
+        was = g.js(READ); b0 = g.js("HdLook.builds"); g.stamp(1, 0, ["%"]); g.wait(f"HdLook.builds > {b0} && !HdLook.busy")
+        assert 1 <= g.js("HdLook.made") <= 9, f"before the tile: {was}, after: {g.js(READ)}"       # a tile changed: its chunk and the ones round it, not the land (some 40 chunks)
+        # and on a chunk's border as anywhere (chunks of 8 tiles: the tile whose x is a multiple of 8): the look is told the changed tile
+        # alone, not the tiles the classic picture draws again round it, which reached a fourth column of chunks from there (12, #472)
+        bx = 8 - g.pos()[0] % 8; was = g.js(READ); b0 = g.js("HdLook.builds"); g.stamp(bx, 0, ["%"]); g.wait(f"HdLook.builds > {b0} && !HdLook.busy")
+        assert 1 <= g.js("HdLook.made") <= 9, f"a tile {bx} east, on a chunk's border: before it: {was}, after: {g.js(READ)}"
         x, y = g.pos(); b0 = g.js("HdLook.builds"); g.page.keyboard.down("a"); g.wait(f"myAt.x <= {x - 1}"); g.page.keyboard.up("a"); g.wait(f"HdLook.builds > {b0} && !HdLook.busy")
-        assert g.js("HdLook.made") <= 16 and g.js("HdLook.catSeen()") > .8, g.js("HdLook.made")   # a tile walked: only the chunks coming into view (a column or a row of them at the most, and where a tile just changed)
+        assert g.js("HdLook.made") <= 16 and g.js("HdLook.catSeen()") > .8, f"from {(x, y)}, seen {g.js('HdLook.catSeen()')}: {g.js(READ)}"   # a tile walked: only the chunks coming into view (a column or a row of them at the most, and where a tile just changed)
+        # and by night no more draws than that: the hour's wash is in the shaders, on each px as it is drawn, and the light's picture
+        # (a lamp on you) is the one draw the night adds (they were two, 11 draws a frame, #399)
+        for phase in (.75, 0):                               # (nightfall, and the night's end: the hours the wash and the lamps are both on)
+            g.hour(phase, still=True); g.wait("!HdLook.busy")
+            assert g.js("(() => { const h = Light.now(); return !!(h.lamps && h.wash[3] > .004); })()"), f"hour {phase}: no wash or no lamp's light, nothing is measured: " + g.js("JSON.stringify(Light.now())")
+            n = max(((g.page.evaluate(COST), g.frames(3))[0] for _ in range(3)), key=lambda c: c["calls"])     # (the costliest of three rounds)
+            assert 0 < n["calls"] <= 10, f"hour {phase}: a night frame's draws: {n}"
     finally:
         ctx.close()

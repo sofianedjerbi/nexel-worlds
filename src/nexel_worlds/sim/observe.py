@@ -60,7 +60,7 @@ class Observation:
         # heights, same window: a digit per tile (0 is low ground), a capital letter (B = 1...) for stairs going south;
         # only sent when there is any relief in view
         inside = self.in_cave(a)            # (outside the caves, their roofs are the ground)
-        heights = ["".join(height_char(self.world.level(x, y) + (0 if inside else self.land_roof(x, y))) for x in range(a.x - R, a.x + R + 1))
+        heights = ["".join(height_char(self.world.level(x, y) if inside else self.top_seen(x, y)) for x in range(a.x - R, a.x + R + 1))
                    for y in range(a.y - R, a.y + R + 1)]
         if all(set(h) <= {"0"} for h in heights):
             heights = None
@@ -87,7 +87,7 @@ class Observation:
             "tick": self.tick,
             "time": self.clock(),
             "self": {"id": a.id, "name": a.name, "x": a.x, "y": a.y, "hp": a.hp, "hunger": a.hunger, "saturation": round(a.sat, 1),
-                     "inventory": dict(sorted(a.inventory.items())), "wearing": dict(a.worn), "armor": self.armor(a), "race": a.race, "swimming": self.swimming(a), "deaths": a.deaths, **({"held": a.held} if a.held else {}),
+                     "inventory": dict(sorted(a.inventory.items())), "wearing": dict(a.worn), "armor": self.armor(a), **({"used": dict(a.used)} if a.used else {}), "race": a.race, "swimming": self.swimming(a), "deaths": a.deaths, **({"held": a.held} if a.held else {}),
                      "action": a.action.tool if a.action else a.aside.tool if a.aside else None,
                      "spawn": a.spawn, "sailing": a.sailing, "can": a.can, "xp": a.xp, "level": level_of(a.xp)[0], "in_cave": self.in_cave(a), "z": self.height(a), "vn": a.via_done,
                      # what you can make now: the stations within reach, and how many times your bag allows each recipe (tiles.py can_craft)

@@ -32,7 +32,7 @@ function joinGame(name) {
     }
     const f = pending[d.id]; if (f) { delete pending[d.id]; f(d); }
   };
-  agentWs.onclose = (e) => { if (me) toast((e && e.reason) || "Disconnected", true); me = null; myId = null; meObs = null; $("mode").textContent = "watching"; ["hud", "craft", "help", "goals", "bag"].forEach((id) => $(id).style.display = "none"); $("joinbox").style.display = "block"; document.body.classList.remove("playing", "tab"); };
+  agentWs.onclose = (e) => { if (me) toast((e && e.reason) || "Disconnected", true); me = null; trail.length = 0; myId = null; meObs = null; $("mode").textContent = "watching"; ["hud", "craft", "help", "goals", "bag"].forEach((id) => $(id).style.display = "none"); $("joinbox").style.display = "block"; document.body.classList.remove("playing", "tab"); };
 }
 function rpc(op, extra) {
   return new Promise((res) => {
@@ -95,22 +95,29 @@ const ERROR_TEXT = {
   out_of_range: (d) => (Object.hasOwn(FAR_WHY, d.why) ? FAR_WHY[d.why] : "Out of reach"), no_path: (d) => (d.why === "far" ? "Too far to walk to" : "No way there"),
   need_station: (d) => `Needs a ${lcLabel(d.station)} nearby`, missing_items: (d) => `Short of ${Object.entries(d.missing).map(([k, n]) => `${n} ${lcLabel(k)}`).join(", ")}`,
   blocked: () => "Something is in the way", cliff_edge: () => "Not on the edge of a hill: build further in", not_food: () => "You can't eat that",
-  no_bed: () => "That's not a bed", no_mailbox: () => "That's not a mailbox", no_chest: () => "That's not a chest", no_sign: () => "No sign to read there",
+  no_bed: () => "That's not a bed", bed_taken: (r) => `${r.name} is in this bed`, no_mailbox: () => "That's not a mailbox", no_chest: () => "That's not a chest", no_sign: () => "No sign to read there",
   not_placeable: () => "That can't be placed", unknown_recipe: () => "No such thing to make", no_target: () => "Nothing there", nothing_here: () => "Nothing to pick up here",
-  already: () => "Already watered", missed: () => "It moved away", failed: () => "Something changed there first", bad_item: () => "A trough takes hay or food",
+  already: () => "Already watered", missed: () => "It moved away", failed: () => "Something changed there first", bad_item: (d) => d.kind ? `A ${d.kind} does not take that` : "A trough takes hay or food", place_taken: (d) => `Take the ${label(d.item)} out first`,
   need_fire: () => "Needs a torch in hand, or a campfire near", name_needed: () => "Pick a name", bad_name: () => "A name is 1 to 24 letters, digits, - or _",
   bad_token: () => "That name is someone else's", login_needed: () => "Log in with your email first", bad_ticket: () => "Log in again",
   accounts_down: () => "The accounts don't answer: try again soon",
   not_wearable: () => "That isn't worn", nothing_worn: () => "Nothing worn there", wont_burn: () => "That won't burn", not_ready: () => "Not ready yet: try again in a while",
   cannot_dig: (d) => (d.what ? `${label(d.what)} can't be dug` : (Object.hasOwn(NO_DIG, d.why) ? NO_DIG[d.why] : "That can't be dug")),
+  // (the world's own refusals, not an action's: each had only the agents' sentence, and rate_limited's was its table, "limits: {'act': (900, 60.0), ...}")
+  rate_limited: () => "Too fast: wait a moment", hello_first: () => "Not in the world yet: wait a moment", banned: () => "You are banned from this world",
+  bad_args: () => "That can't be done that way", bad_json: () => "The world didn't understand that: reload the page", bug: () => "Something went wrong in the game",
+  unknown_op: () => "The world doesn't know that", unknown_tool: () => "The world doesn't know that action", too_soon: () => "Not yet: wait a moment",
+  hands_full: () => "You're eating: you can walk, nothing else until it's eaten", interrupted: () => "Stopped",
 };
+// (said over the bar: words, never a table, a list or a hole: "the messages over the health bar sometimes show JSON", #382)
+const WORDS = (s) => typeof s === "string" && /\w/.test(s) && !/[{}[\]]|\b(undefined|null|NaN)\b|\[object/.test(s);
 const NO_DIG = {deepest: "This is as deep as it goes", enclosed: "Inside the land: dig to it from beside it", not_clear: "Stand on clear ground to dig down"};
 const IN_THE_WAY = {body: "Someone is standing there", you: "You stand where it goes: step aside", thing: "Something is there"};
 const lcLabel = (n) => label(n).toLowerCase();
 const FAR_WHY = {far: "Out of reach", behind: "Behind the land: out of reach", jump_far: "Too far to jump", inside: "Dig into the land from beside it"};
 const TARGET_WHY = {
   not_a_crop: () => "Water a growing crop in tilled soil", not_open_ground: () => "On open ground only", seed_soil: () => "Seeds grow in tilled soil: dig the ground first",
-  wrong_ground: (d) => `${label(d.item)} goes on ${d.goes_on.map(lcLabel).join(" or ")}`, cannot_place_on: (d) => `Not on ${lcLabel(d.ground)}`, boat_water: () => "A boat goes on the water beside you",
+  wrong_ground: (d) => `${label(d.item)} goes on ${d.goes_on.map(lcLabel).join(" or ")}`, cannot_place_on: (d) => `Not on ${lcLabel(d.ground)}`, torch_wall: () => "A torch hangs on a wall", boat_water: () => "A boat goes on the water beside you",
   needs_dry: (d) => `${label(d.item)} needs dry land`, needs_ground: (d) => `${label(d.item)} needs the ground under it`, no_floor: () => "No floor there to stand it on",
   no_lean: () => "A ladder goes against something taller", no_higher: () => "Stairs go up to something higher beside them", no_room: () => "No room there for the stairs",
   ladder_ground: () => "A ladder's foot goes on the ground", nothing_built: () => "Nothing built there", block_on_top: () => "Take the block on top first",
@@ -118,7 +125,12 @@ const TARGET_WHY = {
   self: () => "You can't hit yourself", untouchable: () => "Your hand goes through it", not_kind: (d) => `That is not a ${lcLabel(d.kind)}`, wont_eat: (d) => `A ${lcLabel(d.kind)} doesn't eat that`,
   not_agent: () => "Give to someone, not a creature",
 };
-const errorText = (r) => (Object.hasOwn(ERROR_TEXT, r.error) && (r.data || !ERROR_TEXT[r.error].length) ? ERROR_TEXT[r.error](r.data) : r.detail || r.error);   // (words that need no data, as "changed"'s, need none sent)
+// (its own words, from its data; a code whose words need data and came with none: the agents' sentence if it is words; else a plain no)
+function ownWords(r) {
+  const f = r && Object.hasOwn(ERROR_TEXT, r.error) ? ERROR_TEXT[r.error] : null;
+  try { return f && (r.data || !f.length) ? f(r.data) : null; } catch (e) { return null; }   // (data short of what its words read)
+}
+const errorText = (r, s = ownWords(r)) => (WORDS(s) ? s : r && WORDS(r.detail) ? r.detail[0].toUpperCase() + r.detail.slice(1) : "That can't be done");
 // A dig done with no strike heard: the strike sounds as the frame drawn at its fourth (characters.js), and a frame
 // longer than the swing's first third (a slow device; the tests' fast clock on a runner: 0.47 s of the game a frame)
 // went from before it to the action's end. The axe was silent ("chop" not heard, test_e2e_ui #47). Once, on the tile
@@ -159,14 +171,14 @@ async function act(tool, args, quiet) {
     const p = ents.get("agent" + myId);
     if (Object.keys(gained).length) sfx("collect");
     if (Object.keys(gained).length && p) floats.push({x: p.tx, y: p.ty, text: "+" + fmt(gained), color: "#fff1a8", t: performance.now() / 1000});
-    if (tool === "place") markGoal({workbench: "placedBench", seed: "planted", campfire: "placedFire", mailbox: "placedMail"}[args.item] || "placed");
+    if (tool === "place") markGoal(RULES.sown[args.item] ? "planted" : {workbench: "placedBench", campfire: "placedFire", mailbox: "placedMail"}[args.item] || "placed");
     if (tool === "water") markGoal("watered");
     if (tool === "dig_down") sfx("crumble");
     if (tool === "milk") markGoal("milked");
     if (r.result.text !== undefined) toast(`The sign reads\n**“${r.result.text}”**`);
     if (r.result.named) toast(`Its name is **${r.result.named}**.`);
     if (r.result.took) { if (!Object.keys(r.result.took).length) toast("It's empty."); }   // took it all (the +items float shows)
-    else if (r.result.chest) toast(`Chest: ${fmt(r.result.chest) || "empty"}`);
+    else if (r.result.chest && !quiet) toast(`Chest: ${fmt(r.result.chest) || "empty"}`);
     if (r.result.rows_near_to_far) toast(`You look into the distance: ${r.result.agents.length ? "someone is out there." : "nobody."}`);
   }
   if (tool !== "step" || (r.ok && r.result.changed && r.result.changed.inventory)) refresh();

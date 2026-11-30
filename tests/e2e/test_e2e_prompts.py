@@ -53,8 +53,8 @@ def test_no_row_is_written_on_you_or_on_another_row(game):
         game.wait("!ZOOM.busy")                                    # (the zoom glides there, a level at a time: the rows laid out at it once it is there,
         game.rest()                                                # not 500 ms on, a busy runner still mid-glide: the side row on you)
         assert game.js(hit) == [True, True, False, False, False, False, False], (d, game.js("zoom"), game.js(hit))
-    game.give(wood_wall=4)
-    game.hold_item("wood_wall")
+    game.give(fence=4)
+    game.hold_item("fence")
     game.press("b"); game.until("Build.S.rect")
     for key in ("ArrowRight", "ArrowRight", "ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowDown"):
         game.press(key, 150)

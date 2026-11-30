@@ -19,6 +19,9 @@ def toward(c, a) -> tuple:
     return ((dx > 0) - (dx < 0), 0) if abs(dx) >= abs(dy) else (0, (dy > 0) - (dy < 0))
 
 DAY_TICKS = sec(1200)  # a 20-minute day
+# A stage of a crop (sprout to crop, crop to ripe): a day's light. So two days dry, one day where each stage is
+# watered (#507: "2 days dry, 1 day wet"); through an unlit night it waits (environment.py)
+CROP_STAGE = DAY_TICKS * 3 // 4   # (the day before its night: core.py is_night, the last quarter)
 
 PACE = {"walk": 5, "sprint": 10, "sail": 1 / 0.15}   # tiles a second (Movement.stride; a screen walks at the same: rules.py)
 STEP = sec(1 / PACE["walk"])
@@ -67,7 +70,7 @@ COOP_R = 6           # chickens this close to a coop lay there, twice as often
 
 PICNIC = 1.5         # food is worth more eaten on a picnic blanket
 
-FARM = ("chicken", "cow", "chick", "calf")
+FARM = ("chicken", "cow", "sheep", "chick", "calf")
 
 CROWD_R = 6                # this many farm animals (CROWD_N) this close: hens stop laying,
 
@@ -79,6 +82,8 @@ FLEE_STRIDE = 0.3
 TROUGH_R = 5               # animals this close to a filled trough feed themselves...
 
 TROUGH_EVERY = 30          # ...about this often (seconds)
+SHEAR_EVERY = 300          # a shorn sheep's fleece is back after this long (seconds)
+SHEAR_WOOL = 2             # the wool of one fleece
 
 NAME_MAX = 16              # a creature's name (/name), in characters
 

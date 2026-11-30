@@ -21,7 +21,7 @@ def test_a_cave_winding_back_on_itself_is_opened_to_its_far_ends(browser, server
     g.stamp(-6, -8, ["." * (W + 12)] * 17, levels=["4" * (W + 12)] * 17)          # a meadow at 4
     try:
         g.rest()
-        rows = ["".join("." if (i, j) in CAVE else "|" for i in range(W)) for j in range(-2, 6)]   # ("|" is no tile: left as it is. " " is the
+        rows = ["".join("." if (i, j) in CAVE else "/" for i in range(W)) for j in range(-2, 6)]   # ("/" is no tile, devtools STAMP_SKIP: left as it is. " " is the
         # empty block: it laid the whole box as one room)
         g.stamp(0, -2, rows, levels=["1" * W] * 8, roofs=["3" * W] * 8, heads=["2" * W] * 8)   # under it the cave, its floor at 1, two cells of air
         g.rpc("dev_teleport", x=x, y=y - 2, z=1)                                      # at the west end of its first row

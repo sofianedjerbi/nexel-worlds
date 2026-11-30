@@ -9,7 +9,7 @@ const BuildSays = (S, K) => {
   function hint(p) { const h = says(p); return h.ok === false && Floors.UNHELD.has(h.why) ? {...h, text: "", far: true} : h; }
   function says(p) {
     const it = piece();
-    if (!it) return {text: selected ? "Pick a block to place" : "Pick a piece", key: "1-9", ok: selected ? undefined : false};      // (a pickaxe in hand: you came to break. It said "Not a building piece" in red, the cursor red)
+    if (!it) return {text: selected ? "Pick a block to place" : "Pick a piece", key: "1-9", ok: selected ? undefined : false, none: true};      // (a pickaxe in hand: you came to break. It said "Not a building piece" in red, the cursor red)
     if (FOOT[PLACEABLE_BLOCK[it]]) return {text: "Put by hand: leave with B", ok: false, ghost: it};
     const have = meObs.self.inventory[it], used = todo().filter((j) => j.item === it).length, t = tile(p.x, p.y);
     const L = level(p), on = onIt(p, L), c = FLOORS ? Floors.get(p.x, p.y, L) : null, what = Floors.thingAt(p.x, p.y, L);
@@ -25,7 +25,7 @@ const BuildSays = (S, K) => {
       return why ? Floors.no(why, {ghost: it, z, ...at}) : {text: `Place ${label(it)}`, ok: true, ghost: it, z, ...at};
     }
     if (BLOCK(it) && (FLOORS || it === "roof") && !(it === "plank" && on && !c && t && FILLS.plank[t[1]] && GROUND.has(t[0]))) {     // a block, for a cell
-      const z = !on ? L : it === "roof" ? L + Floors.STOREY : L + 1, why = S.plans.has(key(p, z)) ? "planned" : Floors.fits(p.x, p.y, z, planned);
+      const z = !on ? L : L + 1, why = S.plans.has(key(p, z)) ? "planned" : Floors.fits(p.x, p.y, z, planned);
       return why ? Floors.no(why, {ghost: it, z}) : {text: `Place ${label(it)}${on && it === "plank" ? " on top" : ""}`, ok: true, ghost: it, z};
     }
     if (S.plans.has(key(p, L))) return {text: "Planned", ok: false, ghost: it};

@@ -15,11 +15,18 @@ function biteIcon(name, bites) {
   const key = name + bites;
   if (biteIcons.has(key)) return biteIcons.get(key);
   const big = fullIcon(name).getContext("2d").getImageData(0, 0, 16, 16).data;
+  // The pack's icons are stickers: a light rim round each, for the bag's slots, and not part of the thing (#408). The light
+  // px reached from outside the icon through light px are that rim, left out here; a light px inside the thing's own
+  // outline (an egg's shell) is not reached and stays.
+  const I = 16, light = (x, y) => { const i = (y * I + x) * 4; return big[i + 3] > 128 && Math.min(big[i], big[i + 1], big[i + 2]) > 225; }, out = new Uint8Array(I * I), todo = [];
+  for (let y = 0; y < I; y++) for (let x = 0; x < I; x++) if (big[(y * I + x) * 4 + 3] <= 128 || ((x % (I - 1) === 0 || y % (I - 1) === 0) && light(x, y))) { out[y * I + x] = 1; todo.push([x, y]); }
+  while (todo.length) { const [x, y] = todo.pop(); for (const [X, Y] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) if (X >= 0 && Y >= 0 && X < I && Y < I && !out[Y * I + X] && light(X, Y)) { out[Y * I + X] = 1; todo.push([X, Y]); } }
+  const rim = (x, y) => out[y * I + x] === 1 && light(x, y);
   const c = document.createElement("canvas"); c.width = c.height = 8; const g = c.getContext("2d"), img = g.createImageData(8, 8);
   let left = 0;
   for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
     let best = -1;
-    for (const [dx, dy] of [[1, 1], [0, 0], [1, 0], [0, 1]]) { const i = ((y * 2 + dy) * 16 + x * 2 + dx) * 4; if (big[i + 3] > 128) { best = i; break; } }
+    for (const [dx, dy] of [[1, 1], [0, 0], [1, 0], [0, 1]]) { const i = ((y * 2 + dy) * I + x * 2 + dx) * 4; if (big[i + 3] > 128 && !rim(x * 2 + dx, y * 2 + dy)) { best = i; break; } }
     if (best < 0 || BITE_AT.slice(0, bites).some(([bx, by, r]) => (x - bx) ** 2 + (y - by) ** 2 < r * r)) continue;
     img.data.set(big.slice(best, best + 4), (y * 8 + x) * 4); left++;
   }
@@ -49,6 +56,27 @@ function lookAt(p, c, now) {
   const want = ax > ay ? [Math.sign(dx), 0] : ay > ax ? [0, Math.sign(dy)] : cur[0] === Math.sign(dx) && !cur[1] || cur[1] === Math.sign(dy) && !cur[0] ? cur : [Math.sign(dx), 0];
   if ((want[0] !== cur[0] || want[1] !== cur[1]) && now - (p.turnT || 0) >= 150) { p.lookD = want; p.turnT = now; }
   return p.lookD;
+}
+// WHO SLEEPS in the bed at (x, y), if someone does; and that bed's picture with their head on its pillow (#502: a bed
+// whose head is not to the north. Its sleeper is in its picture, not drawn as a body beside it: a body stands on its
+// own tile, behind a bed to its south and under the ground where that bed lies). One picture a bed, a blanket, a
+// sleeper's sheet and a breath, kept: the HD look knows a picture by the canvas it is (hd_sheet.js pix).
+function sleeperIn(x, y) {
+  for (const p of ents.values()) { const e = p.e; if (!e || e.kind !== "agent") continue;
+    const a = me && e.id === myId ? myAction : e.doing === "sleep" ? e : null, d = a && (a.tool || a.doing) === "sleep" && DIRV[a.dir];
+    if (d && Math.round(p.tx) + d[0] === x && Math.round(p.ty) + d[1] === y) return p; }
+  return null;
+}
+const SLEPT = new WeakMap();
+function sleptIn(c, v, p, t) {
+  const e = p.e, sheet = wornReady(agentTint(e.name), e.worn, e.race, e.bot); if (!sheet) return null;
+  const [s, bx, by, w, h, , , vx, vy, hx, hy, over] = BED_AT[c], f = Math.floor(t * 2.5) % 2, k = c + v + f, X = bx + v * vx, Y = by + v * vy;
+  let m = SLEPT.get(sheet); if (!m) SLEPT.set(sheet, m = new Map());
+  let cv = m.get(k); if (cv) return cv;
+  cv = document.createElement("canvas"); cv.width = w; cv.height = h; const g = cv.getContext("2d"); g.imageSmoothingEnabled = false;
+  g.drawImage(IMG[s], X, Y, w, h, 0, 0, w, h); g.drawImage(sheet, f * 48 + 17, 16, 14, 9, hx, hy, 14, 9);      // (their head: the sheet's first two frames, breathing)
+  g.drawImage(IMG[s], X, Y + over, w, h - over, 0, over, w, h - over);                                        // (the bed's board and rail, over their chin)
+  m.set(k, cv); return cv;
 }
 function drawBody(p, sx, sy, S, t, now) {
   const e = p.e, z = zoom;
@@ -112,7 +140,7 @@ function drawBody(p, sx, sy, S, t, now) {
       if (frame >= 3 && frame <= 6 && p.lastDrop !== n) { p.lastDrop = n; const [tx, ty] = action.at || [Math.round(p.tx) + p.fx, Math.round(p.ty) + p.fy];
         parts.push({x: tx + .3 + Math.random() * .4, y: ty - .1, vx: (Math.random() - .5) * .6, vy: 1.5, g: 9, life: .35, age: 0, c: "#8fd3f4", s: 1});
         if (n % 3 === 0) sfx("pour", tx, ty); }
-    } else if (tool === "milk" || tool === "feed" || tool === "sleep") {
+    } else if (tool === "milk" || tool === "shear" || tool === "feed" || tool === "sleep") {
       bob = tool === "sleep" ? 0 : Math.round(Math.abs(Math.sin(k * 8)) * 2) * z;
       if (tool === "sleep" && !emotes.has(e.name)) emote(e.name, "sleep");
     } else if (tool === "eat") {                      // three bites (see eatPose): a small nod on each, crumbs fall
@@ -165,6 +193,7 @@ function drawBody(p, sx, sy, S, t, now) {
         ctx.drawImage(bed[0], bed[1], bed[2] + 14, 16, 18, px0, py0 + (bed[6] + 14) * z, 16 * z, 18 * z);
         return;
       }
+      if (BED_AT[combAt(bx, by)]) return;             // (a bed turned another way: their head is in the bed's own picture, sleptIn)
     }
     if (pl.mode === "swim") { drawSwimmer(p, e, sheetImg, x, y, z, now, sx, sy); return; }      // (swim.js; still in the air of a fall over water: not swimming yet: the swimmer lay on the water at once, its name still coming down from the rim)
     BodyPlace.state(p).swam = false;
@@ -186,10 +215,10 @@ function drawBody(p, sx, sy, S, t, now) {
     const cellX = x - 16 * z - p.fx * (kb - lunge), cellY = y - 18 * z - bob - p.fy * (kb - lunge), fi = syy / 48 * 8 + frame; p.fi = fi;   // (fi: the frame drawn, tests)
     wearFx("back", e, sheetImg, fi, cellX, cellY, z, now, moving, [-p.fx, -p.fy]);      // a charm's effect (wear_items.js)
     // the weapon of a cut or a thrust: in front of the body, behind it when they face away
-    const arm = () => blow && ctx.drawImage(SwingArt.sheetFor(blow[0], sheetImg), blow[1] * 48, DIR_ROW(p) * 48, 48, 48, cellX, cellY, 48 * z, 48 * z);
+    const arm = () => blow && ctx.drawImage(...ToolArt.inTier(SwingArt.sheetFor(blow[0], sheetImg), blow[1] * 48, DIR_ROW(p) * 48, action.with), 48, 48, cellX, cellY, 48 * z, 48 * z);   // (in its tier's metal: tool_art.js)
     const inPaw = (ANIM[anim] <= ANIM.run || anim === "jump" || anim === "aim") && !blow && tool !== "eat" && tool !== "sleep" && !(cl && cl.on) ? mine ? selected : e.held : null, hand = Held.art(inPaw);   // what is in the paw (held.js)
     if (DIR_ROW(p) === 1) { arm(); if (hand) Held.draw(hand, p, cellX, cellY, z, sheetImg, sxx, syy, inPaw); }
-    ctx.drawImage(sheetImg, sxx, syy, 48, 48, cellX, cellY, 48 * z, 48 * z);   // feet at frame y 32
+    ctx.drawImage(...(blow || ANIM[anim] <= ANIM.run || !action || !action.with ? [sheetImg, sxx, syy] : ToolArt.inTier(sheetImg, sxx, syy, action.with)), 48, 48, cellX, cellY, 48 * z, 48 * z);   // feet at frame y 32 (a chop's tool in its tier's metal)
     wearFx("front", e, sheetImg, fi, cellX, cellY, z, now, moving, [-p.fx, -p.fy]);
     if (DIR_ROW(p) !== 1) { arm(); if (hand) Held.draw(hand, p, cellX, cellY, z, sheetImg, sxx, syy, inPaw); }
     if (tool === "eat" && action.item && p.fy >= 0) {   // the food, half size and crisp, held up to the mouth
@@ -203,7 +232,7 @@ function drawBody(p, sx, sy, S, t, now) {
     }
     if (hitK < .12) { ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = .7; ctx.drawImage(sheetImg, sxx, syy, 48, 48, cellX, cellY, 48 * z, 48 * z); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }   // (over the body where it is drawn: at its feet's place, a hurt landing drew a second, white body under the jump's, 15 px off)
   } else if (ANIMALS[e.kind]) {
-    const A = ANIMALS[e.kind], img = animalSheet(e.kind, e.id), fw = A.fw, big = fw === 32;
+    const A = ANIMALS[e.kind], img = e.shorn ? IMG.sheep_shorn : animalSheet(e.kind, e.id), fw = A.fw, big = fw === 32;
     const moving = now - p.moved < 350 || Math.abs(p.x - p.tx) + Math.abs(p.y - p.ty) > .05;
     let st;
     if (moving) st = A.walk;
@@ -237,7 +266,7 @@ function drawNameplate(p, sx, sy, S) {
   if (e.kind === "agent" && e.hp < HP_MAX) { ctx.fillStyle = "#5b3f36"; ctx.fillRect(x - 16, y + 4, 32, 5); ctx.fillStyle = e.hp > .4 * HP_MAX ? "#6aa66f" : "#d9473a"; ctx.fillRect(x - 15, y + 5, 30 * e.hp / HP_MAX, 3); }
   ctx.textAlign = "start";
 }
-const AMBLE = {chicken: 1.6, chick: 1.4, cow: 1.2, calf: 1.3, tusker: 1.2, pincer: 4, strawman: 1.2, wisp: 3.3, wyrm: 2.5, mossback: .9, sporeling: 2.2, nyxwing: 7};   // tiles per second
+const AMBLE = {chicken: 1.6, chick: 1.4, cow: 1.2, sheep: 1.2, calf: 1.3, tusker: 1.2, pincer: 4, strawman: 1.2, wisp: 3.3, wyrm: 2.5, mossback: .9, sporeling: 2.2, nyxwing: 7, skeleton: 1.6, redknee: 2.2};   // tiles per second
 function drawProgress(sx, sy, S) {
   if (!progress || !me) return;
   const p = ents.get("agent" + myId); if (!p) return;

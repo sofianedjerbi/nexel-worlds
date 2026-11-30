@@ -16,7 +16,7 @@ const FILL_HELP = {dirt: "Dirt fills holes and shallow water", stone_block: "Sto
 const HARVEST = {t: "Dig up stump", U: "Chop tree", v: "Cut bush", e: "Take down trough", y: "Take hay bale", Y: "Take down well", J: "Take down coop", m: "Roll up blanket", q: "Take basket", X: "Take down mailbox", V: "Take boat", W: "Take down wall", l: "Take ladder", f: "Pick flower", B: "Take down bed", h: "Take down chair", L: "Take down table", p: "Take plant",
   K: "Take down clock", r: "Roll up rug", g: "Take down gate", F: "Pick fruit", ";": "Uproot sprout", T: "Chop tree", b: "Pick berries", M: "Mine rock", R: "Mine rock wall", "*": "Mine ore", H: "Cut thicket", Q: "Pick mushroom",
   w: "Harvest wheat", "\"": "Uproot young wheat", "#": "Take down fence", "%": "Take down wall", "+": "Take down door",
-  "^": "Take down campfire", "&": "Take down workbench", "?": "Take down sign", "!": "Take down flag", C: "Break chest open", x: "Fire!"};
+  "^": "Take down campfire", "&": "Take down workbench", 8: "Take down furnace", 9: "Take down furnace", "?": "Take down sign", "!": "Take down flag", C: "Break chest open", x: "Fire!"};
 const inHand = () => (selected && meObs && meObs.self.inventory[selected] ? selected : null);   // what's in your hand
 // The creature or person at a tile: where it stands, or where it is drawn right now (moving animals stay clickable).
 function entityAt(p) {                        // (who stands there, near your own height: a tusker on the mountain over your tunnel, twenty layers up, was on your tile: "Punch tusker", "i shouldn't be able to select the tusker here !". As far as a hand or a bite goes: sim/wild.py BITE_HIGH)
@@ -26,6 +26,17 @@ function entityAt(p) {                        // (who stands there, near your ow
 // What the pointer means at a tile. A tree's crown hangs over the tiles above its trunk (a round tree's almost two
 // tiles, a thin one's one): pointing there means the tree, unless you hold something meant for that ground tile.
 const TALL = "TFU";
+// A block somebody put is the cell: a built one, or land whose top is a block of a pack (as the server's put_at, sim/building.py)
+const putAt = (x, y, z) => solidAt(x, y, z) && (!!Floors.get(x, y, z) || "sd".includes(matAt(x, y)[0] || "-"));
+// Where a torch hangs on the wall at w: the open tile beside it nearest you (s), and the side of that tile the wall is on.
+// (wall: a wall stands at w; else blocks put there, #457: they hold a torch where one of them stands beside the open tile)
+function torchSpot(w, s, wall) {
+  let best = null;
+  for (const [d, [dx, dy]] of Object.entries(DIRV)) { const x = w.x - dx, y = w.y - dy, t = tile(x, y);
+    if (!t || !(GROUND.has(t[0]) || t[0] === "f") || !WALKABLE_GROUND.has(t[1]) || !(wall || putAt(w.x, w.y, floorAt(x, y) + 1))) continue;
+    const far = (x - s.x) ** 2 + (y - s.y) ** 2; if (!best || far < best.far) best = {x, y, wall: d, far}; }
+  return best;
+}
 function aimAt(p, brk) {
   if (!GROUND.has(combAt(p.x, p.y)) || entityAt(p)) return p;
   // someone's head and shoulders are drawn over the lower half of the tile above theirs: pointing there means them
@@ -52,7 +63,7 @@ function intent(p, brk) {
   const [c, g] = t, flower = c === "f", ent = entityAt(p);
   const res = intent0(p, brk, t, c, g, flower, ent, s);
   if (res && foot && !res.foot && !res.walk && !res.here) res.foot = foot;
-  if (res && !res.ent && res.z === undefined && !res.walk && !res.here) res.at = floorAt(p.x, p.y);   // (what is on a tile lies on its lowest ground: its height, for your reach. Not the tile's ground nearest you: "Pick flower" from a stair 24 layers over the flower)
+  if (res && !res.ent && res.z === undefined && !res.walk && !res.here) res.at = thingZ(p.x, p.y);   // (what is on a tile lies on its lowest ground: its height, for your reach. Not the tile's ground nearest you: "Pick flower" from a stair 24 layers over the flower)
   return res;
 }
 // Two verbs, as in Minecraft ("Why do I break rocks with E?"): brk (X, a left click) takes apart what it is on: mines,
@@ -74,12 +85,15 @@ function intent0(p, brk, t, c, g, flower, ent, s) {
       return {ent, text: `Give to ${ent.e.name}`, reach: "give", uses: "faced", run: (d) => act("give", {target: ent.e.id, item: selected, n: 1})};
     if (!brk) {                                        // E: the peaceful thing
       if (ent.e.kind === "cow") return {ent, text: "Milk cow", reach: "animal", diag: true, run: () => act("milk", {target: ent.e.id})};
+      if (ent.e.kind === "sheep" && !ent.e.shorn) return {ent, text: "Shear sheep", reach: "animal", diag: true, run: () => act("shear", {target: ent.e.id})};
       if (ent.e.kind === "agent") return {ent, text: `${ent.e.name}: hold a thing to give it`, info: true};
-      return {ent, text: {chicken: "Chicken: feed it for eggs", chick: "A chick", calf: "A calf",
+      return {ent, text: {chicken: "Chicken: feed it for eggs", chick: "A chick", calf: "A calf", sheep: "A sheep: its wool is growing back",
         tusker: "A tusker: it charges, step aside", pincer: "A pincer: it snaps up close",
         strawman: "A strawman: it fears firelight", wisp: "A wisp",
         wyrm: "A wyrm: stay out of its line", gustling: "A gustling: it snatches what you hold",
         grumblestump: "A grumblestump: back off when its arms go up", snapbloom: "A snapbloom: step aside when it rears",
+        skeleton: "A skeleton: step back when it rattles",
+        redknee: "A redknee: step off your tile when it rears up",
         hob: "A hob: it keeps wild things off",
         mossback: "Old Mossback: hit the neck", sporeling: "A sporeling: one hit", nyxwing: "Nyxwing: hit it between its moves"}[ent.e.kind] || who, info: true};
     }
@@ -95,13 +109,21 @@ function intent0(p, brk, t, c, g, flower, ent, s) {
   // placing the selected item
   if (selected && !brk) {
     const it = selected, block = PLACEABLE_BLOCK[it];
-    if (placeable(it) && rimAt(p.x, p.y)) return {text: "Nothing stays on the edge of a hill", ghost: it, ok: false};
+    if (worksOf(c) && it !== "torch") return worksOffer(p);      // (a furnace, a campfire: what goes in is chosen in its window)
     // containers first: clicking a chest, basket or trough with anything selected puts it in (`uses`: what you hold
     // goes there, so E does not eat it: keyboard.js facingNow; `uses` "faced": only the one you face)
     if (c === "e" && it !== "torch") return FEEDS.includes(it) ? {text: "Fill trough", uses: true, run: (d) => act("store", {dir: d, item: it, n: meObs.self.inventory[it] || 1})}
                                                      : {text: "Troughs take hay, grain or greens", ok: false};
     if ((c === "C" || c === "q") && it !== "torch") return {text: `Store in ${c === "q" ? "basket" : "chest"}`, uses: "faced", run: (d) => act("store", {dir: d, item: it, n: meObs.self.inventory[it] || 1})};
     const free = !hasBlock && WALKABLE_GROUND.has(g);
+    if (it === "torch") {            // a torch: hung on the wall you point at, on its face toward you; else on open ground; else it sets on fire what burns
+      const wall = c === "W" || c === "%", h = wall || !hasBlock ? torchSpot(p, s, wall) : null;
+      if (wall || h) {
+        return h ? {text: "Hang torch", ghost: it, ok: true, own: h, run: (d) => act("place", {dir: d, item: it, wall: h.wall})} : {text: "No room by that wall", ok: false}; }
+      if (free) return {text: "Place torch", ghost: it, ok: true, run: (d) => act("place", {dir: d, item: it})};
+      return tileOf(GROUND.has(c) ? g : c).burns ? {text: "Set on fire", ok: true, run: (d) => act("ignite", {dir: d, with: "torch"})}
+                                                 : {text: "That won't burn", ok: false};
+    }
     if (FOOT[block]) {
       const f = footprint(block, p.x, p.y, s.x, s.y);
       const bad = f.tiles.filter((q) => { const tq = tile(q.x, q.y);
@@ -120,17 +142,13 @@ function intent0(p, brk, t, c, g, flower, ent, s) {
                               run: (d) => (it === "sign" || it === "flag" ? placeWritten(d, it) : act("place", {dir: d, item: it}))}      // (a sign is written as it goes up: ask.js)
                            : {text: `Can't place ${label(it)} here`, ghost: it, ok: false};
     if (RULES.sown[it]) {
-      if (!hasBlock && RULES.sown[it].includes(g)) return {text: "Plant seed", ghost: it, ok: true, run: (d) => act("place", {dir: d, item: it})};
+      if (!hasBlock && RULES.sown[it].includes(g)) return {text: "Plant " + label(it), ghost: it, ok: true, run: (d) => act("place", {dir: d, item: it})};
       return {text: "Seeds need tilled soil", ghost: it, ok: false};
     }
     if (FILLS[it]) {
       const res = !hasBlock && FILLS[it][g];
       return res ? {text: FILL_TEXT[res], ghost: it, ghostGround: res, ok: true, run: (d) => act("place", {dir: d, item: it})}
                  : {text: FILL_HELP[it], ghost: it, ghostGround: Object.values(FILLS[it])[0], ok: false};
-    }
-    if (it === "torch") {
-      return tileOf(GROUND.has(c) ? g : c).burns ? {text: "Set on fire", ok: true, run: (d) => act("ignite", {dir: d, with: "torch"})}
-                      : {text: "That won't burn", ok: false};
     }
     if (it === "hoe" && !hasBlock && (g === "." || g === ","))                  // the hoe in hand: Space/click tills
       return {text: "Till soil", run: (d) => act("dig", {dir: d, with: "hoe"})};
@@ -149,7 +167,7 @@ function intent0(p, brk, t, c, g, flower, ent, s) {
   if (!sailing && !hasBlock && wet(g) && !placingItem()) return {text: "Swim here", walk: true, run: () => act("move_to", {x: p.x, y: p.y})};
   if (sailing && !hasBlock && WALKABLE_GROUND.has(g)) return {text: "Go ashore", walk: true, run: () => act("move_to", {x: p.x, y: p.y})};
   if (hasBlock) {
-    if ((c === "C" || c === "q") && !brk) return {text: c === "q" ? "Open basket" : "Open chest", run: (d) => act("take", {dir: d})};
+    if ((c === "C" || c === "q") && !brk) return {text: c === "q" ? "Open basket" : "Open chest", run: () => openChest(actTarget || p)};      // (its window: chest.js)
     if (c === "e" && !brk) return {text: troughAt.has(p.x + "," + p.y) ? "Trough: feeds animals nearby" : "Empty trough: fill it with hay",
       run: (d) => act("take", {dir: d})};
     if (c === "Y" && !brk) return {text: "Well: fills watering cans", info: true};
@@ -157,10 +175,11 @@ function intent0(p, brk, t, c, g, flower, ent, s) {
     if (c === "m" && !brk) return {text: "Picnic blanket: food fills you more", info: true};
     if ((c === "?" || c === "!") && !brk) return {text: "Read", run: (d) => act("read_sign", {dir: d})};
     if (c === "X" && !brk) return {text: mailAt.has(p.x + "," + p.y) ? "Read mail" : "Mailbox", run: () => openMailPanel(actTarget)};
-    if (c === "B" && !brk) return {text: "Sleep", run: (d) => act("sleep", {dir: d})};
-    if ((c === "&" || c === "^") && !brk) return {text: c === "&" ? "Craft" : "Cook", run: () => openCraft()};
+    if (BED_FACE[c] && !brk) return {text: "Sleep", run: sleepIn};
+    if (worksOf(c) && !brk) return worksOffer(p);      // (a furnace, a campfire: its window, works.js)
+    if (c === "&" && !brk) return {text: "Craft", run: () => openCraft()};
     const crop = cropSpecies(p.x, p.y);
-    const text = c === "w" ? `Harvest ${crop}` : c === '"' ? `Uproot ${crop}` : c === ";" ? `Uproot ${crop} sprout` : HARVEST[c] || label(CH[c]);
+    const text = c === "w" ? `Harvest ${crop}` : c === '"' ? `Uproot ${crop}` : c === ";" ? `Uproot ${crop} sprout` : HARVEST[c] || (TORCH_AT[c] ? "Take down torch" : label(CH[c]));
     if (brk === GATHER.includes(c)) return {text: label(CH[c]), info: true, quiet: true};      // (E takes nothing apart; what is picked is E's, not X's)
     const tool = TOOL_FOR[c], w = inHand(), k = toolKind(w);      // (k: what the tool in hand is, any tier of it: vocab.js)
     const needs = tileOf(c).needs, Name = label(CH[c]).replace(/^./, (l) => l.toUpperCase());      // (what cannot be dug by hand at all: ore)

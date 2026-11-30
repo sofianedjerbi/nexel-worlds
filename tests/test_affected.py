@@ -33,7 +33,8 @@ def test_a_part_of_a_split_file_asks_for_the_tests_of_the_whole(tmp_path):
                         "tests/e2e/test_e2e_nyx.py": 'def test_a(g):\n    g.wait("Nyx.owns")\n',
                         "tests/e2e/test_e2e_one.py": 'def test_o(g):\n    g.wait("OneUser")\n'})
     assert A.affected(["src/nexel_worlds/web/js/nyxwing_sky.js"], r)[0] == ["tests/e2e/test_e2e_nyx.py"]
-    assert A.affected(["src/nexel_worlds/web/js/shared.js"], r)[0] == []          # (used by two files: a part of neither)
+    # (used by two files: a part of neither. No test names it: what the files that use it select, #563; it selected none)
+    assert A.affected(["src/nexel_worlds/web/js/shared.js"], r)[0] == ["tests/e2e/test_e2e_one.py"]
 
 
 def test_a_js_change_asks_for_the_tests_that_use_its_globals_not_those_that_only_say_the_word(tmp_path):
@@ -45,7 +46,22 @@ def test_a_js_change_asks_for_the_tests_that_use_its_globals_not_those_that_only
     e2e, unit, quick = A.affected(["src/nexel_worlds/web/js/wayshow.js"], r)
     assert e2e == ["tests/e2e/test_e2e_file.py", "tests/e2e/test_e2e_way.py"] and unit == [] and not quick
     r2 = repo(tmp_path, {"src/nexel_worlds/web/js/game.js": "const gameThing = 1;\n"})
-    assert A.affected(["src/nexel_worlds/web/js/game.js"], r2)[0] == []          # (game.js("..."): the test's method, not the file)
+    # (game.js("..."): the test's method, not the file. No test names game.js then, and it asks for every one, #563: none
+    # is picked as naming it)
+    why = {}
+    assert len(A.affected(["src/nexel_worlds/web/js/game.js"], r2, why)[0]) == 4 and all("every one" in w for w in why.values()), why
+
+
+def test_a_script_named_in_a_test_s_words_asks_for_that_test(tmp_path):
+    """(#563: tool_art.js makes ToolArt alone, which no test calls; the tests of its swings name the file in their
+    docstrings, and its change ran no browser test)"""
+    r = repo(tmp_path, {"src/nexel_worlds/web/js/tool_art.js": "const ToolArt = {};\n",
+                        "tests/e2e/test_e2e_swings.py": 'def test_a(game):\n    """tool_art.js draws each on the axe\'s frames"""\n    game.js("1")\n',
+                        "tests/e2e/test_e2e_note.py": 'def test_b(game):\n    game.js("1")     # (the pickaxe: tool_art.js)\n',
+                        "tests/e2e/test_e2e_word.py": '"""ToolArt and the art of tools"""\ndef test_c(game):\n    game.js("1")\n'})
+    assert A.affected(["src/nexel_worlds/web/js/tool_art.js"], r)[0] == ["tests/e2e/test_e2e_note.py", "tests/e2e/test_e2e_swings.py"]
+    real = A.affected(["src/nexel_worlds/web/js/tool_art.js"], ROOT)[0]
+    assert "tests/e2e/test_e2e_races.py" in real and "tests/e2e/test_e2e_gear_tiers.py" in real, real
 
 
 def test_the_hd_look_css_python_and_test_files_fall_back_to_their_sets(tmp_path):
@@ -125,3 +141,34 @@ def test_a_comment_naming_a_part_is_no_use_of_it(tmp_path):
 def test_a_change_to_how_you_move_runs_the_movement_suite_whole():
     e2e, _, _ = A.affected(["src/nexel_worlds/web/js/leap.js"])
     assert set(A.MOVE_SET) <= {Path(t).name for t in e2e}, sorted(e2e)
+
+
+def test_a_script_no_test_names_asks_for_what_its_users_select_and_with_none_for_every_browser_test(tmp_path):
+    """(#563: a change to race_list.js, which no test names, ran no browser test at all)"""
+    r = repo(tmp_path, {"src/nexel_worlds/web/js/list.js": "const ListOfThem = [];\n",
+                        "src/nexel_worlds/web/js/art.js": "const ArtOfThem = () => ListOfThem;\n",
+                        "src/nexel_worlds/web/js/sheet.js": "const SheetOfThem = () => ListOfThem.map(ArtOfThem);\n",
+                        "src/nexel_worlds/web/js/alone.js": "const NobodyUsesThis = 1;\n",
+                        "src/nexel_worlds/web/js/ping.js": "const PingThing = () => PongThing;\n",
+                        "src/nexel_worlds/web/js/pong.js": "const PongThing = () => PingThing;\n",
+                        "tests/e2e/test_e2e_sheet.py": 'def test_s(g):\n    g.wait("SheetOfThem")\n',
+                        "tests/e2e/test_e2e_other.py": 'def test_o(g):\n    g.wait("ready")\n'})
+    every, why = ["tests/e2e/test_e2e_other.py", "tests/e2e/test_e2e_sheet.py"], {}
+    # used by two scripts, one a part of the other, whose test names neither: that test
+    assert A.affected(["src/nexel_worlds/web/js/list.js"], r, why)[0] == ["tests/e2e/test_e2e_sheet.py"], why
+    assert "no test names it" in why["tests/e2e/test_e2e_sheet.py"], why
+    # used by nothing, named by nothing: every browser test, and it says why
+    why = {}
+    assert A.affected(["src/nexel_worlds/web/js/alone.js"], r, why)[0] == every, why
+    assert all("every one" in w for w in why.values()), why
+    # two that use each other, no test for either: every browser test (and the question ends)
+    assert A.affected(["src/nexel_worlds/web/js/ping.js"], r)[0] == every
+    # a script that is gone (deleted in the change): every browser test
+    assert A.affected(["src/nexel_worlds/web/js/gone.js"], r)[0] == every
+
+
+def test_on_the_real_repo_no_script_of_the_page_is_left_without_a_browser_test():
+    """(every file under web/js asks for at least one browser test; race_list.js for the races', through race_art.js)"""
+    none = [p.name for p in sorted((ROOT / A.JS).glob("*.js")) if not A.affected([A.JS + p.name], ROOT)[0]]
+    assert not none, f"scripts whose change runs no browser test: {none}"
+    assert "tests/e2e/test_e2e_races.py" in A.affected([A.JS + "race_list.js"], ROOT)[0]

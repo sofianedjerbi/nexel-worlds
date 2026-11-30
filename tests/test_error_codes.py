@@ -31,8 +31,8 @@ def test_what_is_in_the_way_is_said_by_what_it_is(world):
     sim, a = world
     bob = sim.login("Bob", "tok2")
     bob.x, bob.y = a.x + 1, a.y
-    a.add("wood_wall", 1)
-    r = run(sim, a, "place", {"dir": "E", "item": "wood_wall"})
+    a.add("fence", 1)                                        # (a wall, when there were walls: #457)
+    r = run(sim, a, "place", {"dir": "E", "item": "fence"})
     assert (r["error"], r["data"]) == ("occupied", {"on": "body"}), r
 
 

@@ -2,7 +2,8 @@
 
 from .. import tiles as T
 from ..tiles import BLOCKS, GROUNDS, PLACEABLE, RECIPES
-from .constants import MAX_TEXT, sec
+from ..works import WORKERS
+from .constants import CROP_STAGE, MAX_TEXT, sec
 from .entities import ActionError
 from .progress import XP_CRAFT, XP_DIG
 
@@ -42,18 +43,19 @@ class Building:
         g, b = self.world.get(x, y)
         block, ground = BLOCKS[b], GROUNDS[g]
         z = self.height(a) + 1                             # the cell in front of you, at your body's height
-        bare = block.name == "none" or self.world.level(x, y) != z      # (what stands on the tile is not on this cell: up on the hill over your tunnel, a tree was chopped for the wall)
+        bare = block.name == "none" or self.world.stands(x, y) != z     # (what stands on the tile is not on this cell: up on the hill over your tunnel, a tree was chopped for the wall)
         pick = self.pickaxe(a, args)
         if bare and self.world.solid(x, y, z) and pick:
             yield from self.wait(a, 1.0 * T.tool_time(pick))   # into a wall: that cell goes (a step cut down, or a tunnel)
             if not self.world.solid(x, y, z) or self.height(a) + 1 != z:
                 raise ActionError("changed", "something changed there")
+            self.use(a, pick)
             lost = self.lost(x, y, z, pick)                # (ore under too low a pickaxe crumbles: underground.py)
             got = self.take_land(a, x, y, z, keep=not lost)   # (the block itself, earth or stone: underground.py)
             return {"got": {} if lost else {got: 1}, **({"lost": lost} if lost else {}), "cell": [x, y, z]}
-        self.reach(a, x, y, z=self.world.level(x, y))      # (anything else is on the tile's ground, its lowest: too high up, or down, is out of reach. It was the
+        self.reach(a, x, y, z=self.world.stands(x, y))     # (anything else is on the tile's ground, its lowest: too high up, or down, is out of reach. It was the
                                                            #  ground there nearest your own height: a flower was picked from a stair 24 layers over it)
-        if block.name != "none" and self.land_between(a, x, y, self.world.level(x, y)):
+        if block.name != "none" and self.land_between(a, x, y, self.world.stands(x, y)):
             raise ActionError("out_of_range", f"the {block.name.replace('_', ' ')} at ({x},{y}) is behind the land: nothing is reached through it", why="behind")
         if block.name == "none" and ground.liquid:           # the bottom of the water: a layer deeper
             return (yield from self.deepen(a, x, y))
@@ -76,6 +78,11 @@ class Building:
             if self.world.block(x, y) != "none":
                 raise ActionError("changed", "something was placed there")
             self.set_tile(x, y, ground="tilled", by=a, cause="dig")
+            self.use(a, T.TILL_TOOL)
+            if ground.name == "grass" and self.rng.random() < T.TILL_SEED:      # (a seed in the turned grass, of any crop)
+                found = self.rng.choice(sorted(T.SEEDS))
+                a.add(found)
+                return {"got": {found: 1}}
             return {}
         if block.hardness <= 0:
             raise ActionError("cannot_dig", f"{block.name} cannot be dug", what=block.name)
@@ -93,11 +100,16 @@ class Building:
         yield from self.wait(a, seconds)
         if self.world.get(x, y)[1] != b:
             raise ActionError("changed", "the block changed while digging")
+        if tool and kind in (block.tool, block.needs_tool) and not block.quick:
+            self.use(a, tool)                        # (the tool that did the work: not one held while a flower is picked)
         drops = dict(block.drops)
-        if block.name == "ripe_crop":
-            drops = {T.crop_species(x, y): 3, "seed": 2}
+        if block.name in ("sprout", "crop", "ripe_crop"):   # (its own seed back; ripe, its produce and a seed more)
+            kind = self.world.crop(x, y)
+            drops = {kind: 3, T.SEED_OF[kind]: 2} if block.name == "ripe_crop" else {T.SEED_OF[kind]: 1}
         if block.name in ("chest", "basket", "trough"):
             drops = self._merge(drops, self.world.meta.get((x, y), {}).get("items", {}))
+        if block.name in WORKERS:                    # (a furnace, a campfire: what was in it, burning or made: working.py)
+            drops = self._merge(drops, self.work_left(x, y))
         for k, n in drops.items():
             a.add(k, n)
         self.gain_xp(a, XP_DIG.get(block.name, 0), x, y)
@@ -133,8 +145,6 @@ class Building:
             return (yield from up)
         x, y = self.target(a, args)
         item = str(args.get("item", ""))
-        if self.world.rim(x, y):
-            raise ActionError("cliff_edge", "nothing stays on the edge of a hill: build further in")
         if not a.count(item):
             raise ActionError("missing_item", f"you have no {item}", item=item, have=0)
         if item == "hob":                                  # a hob set down is lit: a creature, and yours (hob.py)
@@ -161,7 +171,7 @@ class Building:
         if item not in PLACEABLE:
             raise ActionError("not_placeable", f"{item} cannot be placed. Placeable: "
                               f"{', '.join(sorted(PLACEABLE) + sorted(T.FILLERS))}")
-        block = PLACEABLE[item]
+        block = self._torch(x, y, args.get("wall")) if item == "torch" else self.faced(a, item, x, y, args.get("face"))
         if block in T.FOOTPRINT:
             return (yield from self._place_structure(a, item, block, x, y))
         if b != "none":
@@ -171,7 +181,7 @@ class Building:
                 raise ActionError("bad_target", "boats go on water next to you", why="boat_water")
         elif not GROUNDS[T.G[g]].walkable:
             raise ActionError("bad_target", f"cannot place on {g}", why="cannot_place_on", ground=g)
-        if item == "seed" and g not in T.SEED_GROUNDS:
+        if item in T.SEEDS and g not in T.SEED_GROUNDS:
             raise ActionError("bad_target", "seeds only grow in tilled soil (dig the ground first)", why="seed_soil")
         if BLOCKS[T.B[block]].solid and self.entity_at(x, y):
             raise ActionError("occupied", "someone is standing there", on="body")
@@ -185,7 +195,8 @@ class Building:
         a.add(item, -1)
         self.set_tile(x, y, block=block, by=a, cause="place")
         if block == "sprout":
-            self.timers[(x, y)] = [self.tick + sec(150), "ripen"]
+            self.world.set_meta(x, y, {"crop": T.SEEDS[item]})
+            self.timers[(x, y)] = [self.tick + CROP_STAGE, "ripen"]
         if block == "mailbox":
             self.world.set_meta(x, y, {"owner": a.name, "letters": []})
         if block == "flag" or (block == "sign" and str(args.get("text") or "").strip()):     # ("Signs = write when placing")
@@ -193,6 +204,34 @@ class Building:
             self.world.set_meta(x, y, {"text": text, "by": a.name})
         a.bump("placed")
         return {}
+
+    def put_at(self, x, y, z) -> bool:
+        """The cell is a block somebody put: a built one, or land whose top is a block of a pack (what a screen is
+        told of it, core.py mat; web/js intent.js putAt reads the same). What a torch hangs on and what closes a room."""
+        return self.world.solid(x, y, z) and (self.floors.get(x, y, z) is not None or bool(self.placed.mat(x, y, self.land_runs(x, y))))
+
+    def faced(self, a, item, x, y, face=None):
+        """The block an item is set down as at (x, y): its own, and a bed's by the way its head points (`face`: N, E,
+        S or W; none said: away from you)."""
+        if item != "bed":
+            return PLACEABLE.get(item)
+        block = T.bed_block(face, x - a.x, y - a.y)
+        if not block:
+            raise ActionError("bad_args", "face is N, E, S or W: the way the bed's head points")
+        return block
+
+    def _torch(self, x, y, wall):
+        """A torch's block: on the floor, or hung on the wall on that side of its tile (wall: N, E, S or W): a block
+        somebody put standing beside it (#457: what is built is built of blocks, there is no wall piece)."""
+        if not wall:
+            return T.TORCHES[None]
+        if wall not in T.DIRS:
+            raise ActionError("bad_args", "wall is N, E, S or W: the side of the tile its wall is on")
+        dx, dy = T.DIRS[wall]
+        on = self.world.block(x + dx, y + dy)
+        if not self.put_at(x + dx, y + dy, self.world.level(x, y) + 1):
+            raise ActionError("bad_target", f"a torch hangs on a block put beside it (plank, stone_block), not on {on}", why="torch_wall", on=on)
+        return T.TORCHES[wall]
 
     def _structure_spot(self, a, block, x, y):
         anchor, tiles = T.footprint(block, x, y, a.x, a.y)

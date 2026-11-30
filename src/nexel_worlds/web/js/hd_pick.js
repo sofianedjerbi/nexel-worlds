@@ -3,21 +3,23 @@
 const HdPick = (K) => {
   const api = K.api;
   // the px a tile's boxes take on the screen (hd_things.js: a wall, a fence, a door): {x, y, w, h}, or null
-  function boxed(x, y, lo) {   // (lo: only the boxes of the storey that starts at that height, px: the aim's corners went round a wall, the wall over it and the roof: two pairs of brackets a storey apart)
+  function boxed(x, y, lo, one) {   // (lo: only the boxes of the storey that starts at that height, px: the aim's corners went round a wall, the wall over it and the roof: two pairs of brackets a storey apart)
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-    for (const b of HdThings.at(x, y) || []) if (!b.shade && (lo === undefined || (b.z < lo + 20 && b.z + b.h > lo - 2))) for (let n = 0; n < 8; n++) { const p = api.screenOf(x + (b.x + (n & 1) * b.w) / 16, y + (b.y + (n >> 1 & 1) * b.d) / 16, (b.z + (n >> 2) * b.h) / RELIEF_STEP); if (p) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); } }
+    // (one: the one block whose foot is at lo, a level of the wall: the aim takes one block, its corners go round that block, #535)
+    for (const b of HdThings.at(x, y) || []) if (!b.shade && (lo === undefined || (one ? b.z >= lo - 1 && b.z < lo + RELIEF_STEP - 1 : b.z < lo + 20 && b.z + b.h > lo - 2))) for (let n = 0; n < 8; n++) { const p = api.screenOf(x + (b.x + (n & 1) * b.w) / 16, y + (b.y + (n >> 1 & 1) * b.d) / 16, (b.z + (n >> 2) * b.h) / RELIEF_STEP); if (p) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); } }
     return x1 > x0 ? {x: x0, y: y0, w: x1 - x0, h: y1 - y0} : null;
   }
   // -> the tile under the pointer: what the window shows first (your space's floors, the fronts of the walls north of them: the land over them is not drawn, so it is not pointed at); then from the K.south (the nearest) north, the first whose K.south front or whose top is under it (a front: face, down: levels under its top, as mouse.js). zf: its height, if not the land's as shown (build mode)
   api.pick = (mx, my, zf) => {
     if (!K.eng || !K.seen) return null;
+    const u = artPx(); mx = (Math.floor(mx / u) + .5) * u; my = (Math.floor(my / u) + .5) * u;   // (the middle of the art px under the pointer: the picture is whole art px, each land or sky as its middle is (hd_view.js); asked at the pointer's own px, a cliff's rim named the cliff for a px or two of sky beside it: #379)
     const inq = (P, q) => { let s = 0; for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4], c = (b[0] - a[0]) * (P[1] - a[1]) - (b[1] - a[1]) * (P[0] - a[0]); if (c && s && Math.sign(c) !== s) return false; if (c) s = Math.sign(c); } return true; };
     const wmp = K.winMap(), flr = (x, y) => { const b = wmp.get(x + "," + y), t = K.topAt(x, y); return b ? Math.min(t, b[0]) : t; }, zo = (x, y) => (zf ? zf(x, y) : Models.up(x, y) ? liftAt(x, y) / zoom / RELIEF_STEP : flr(x, y)), part = (q) => Math.max(0, Math.min(.999, (my - Math.min(q[0][1], q[1][1])) / Math.max(1, Math.max(q[2][1], q[3][1]) - Math.min(q[0][1], q[1][1]))));
     if (!zf && wmp.size) for (const [x, y, lo, hi] of K.eng.win.tiles.slice().sort((a, b) => b[1] - a[1])) { const q = [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]].map(([a, b]) => api.screenOf(a, b, lo)); if (q.every((v) => v) && inq([mx, my], q)) return {x, y, fy: part(q)};
       if (!wmp.has(x + "," + (y - 1)) && K.topAt(x, y - 1) > lo) { const f = [[x, y, Math.min(hi, K.topAt(x, y - 1))], [x + 1, y, Math.min(hi, K.topAt(x, y - 1))], [x + 1, y, lo], [x, y, lo]].map((v) => api.screenOf(...v)); if (f.every((v) => v) && inq([mx, my], f)) return {x, y: y - 1, fy: .999, face: true, down: Math.floor(part(f) * (Math.min(hi, K.topAt(x, y - 1)) - lo))}; } }
     const [bx0, by0, bx1, by1] = api.box || [K.seen.tx - K.R, K.seen.ty - K.R, K.seen.tx + K.R, K.seen.ty + K.south];   // (the land the look has made: its one extent, hd.js box, not 24 tiles each way whatever is shown)
     for (let y = by1; y >= by0; y--) for (let x = bx0; x <= bx1; x++) {
-      if (!zf) { const c0 = combAt(x, y), pb = c0 && "W%+#g".includes(c0) && HdThings.is(c0, x, y) ? boxed(x, y) : null; if (pb && mx >= pb.x && mx <= pb.x + pb.w && my >= pb.y && my <= pb.y + pb.h) return {x, y, fy: .5}; }   // (a wall, a fence: what stands as boxes is pointed at where it is drawn: the pointer on a wall's front named the ground behind it)
+      if (!zf) { const c0 = combAt(x, y), pb = (c0 && "W%+#g".includes(c0) && HdThings.is(c0, x, y)) || Floors.wall(x, y) ? boxed(x, y) : null; if (pb && mx >= pb.x && mx <= pb.x + pb.w && my >= pb.y && my <= pb.y + pb.h) return {x, y, fy: .5}; }   // (a wall, a fence, a wall of blocks (#457): what stands as boxes is pointed at where it is drawn: the pointer on a wall's front named the ground behind it)
       const z = zo(x, y), zs = zf ? z : zo(x, y + 1);
       if (zs < z) { const q = [[x, y + 1, z], [x + 1, y + 1, z], [x + 1, y + 1, zs], [x, y + 1, zs]].map((v) => api.screenOf(...v)); if (q.every((v) => v) && inq([mx, my], q)) return {x, y, fy: .999, face: true, down: Math.floor(part(q) * (z - zs))}; }
       const q = [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]].map(([a, b]) => api.screenOf(a, b, z));

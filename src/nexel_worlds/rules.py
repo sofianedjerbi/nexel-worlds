@@ -14,17 +14,23 @@ from pathlib import Path
 
 from . import tiles as T
 from .cells import HIGH, LOW, SEA
+from .death_lines import LINES as DEATH_LINES
 from .chunks import EARTH, STONE_FROM
 from .floors import KINDS
 from .landblocks import LAND_BLOCKS
 from .sim import constants as C
 from .sim.climbing import CLIMB, RISE
+from .sim.durability import LIFE
 from .sim.entities import CREATURES
 from .sim.leaping import LEAP_G, LEAP_TOP
+from .sim.persistence import WALLS
 from .sim.progress import LEVEL
+from .sim.waters import SWIM_DEEP
 from .sim.storeys import RESTS_ON, STOREY, UPSTAIRS
 from .sim.wear import SLOTS
 from .sim.wild import BITE_HIGH
+from .works import FUEL, WORKERS, WORKS
+
 
 FILE = Path(__file__).parent / "web" / "js" / "rules.js"
 
@@ -55,8 +61,9 @@ def rules_table() -> dict:
         "fills": {item: {char(g): char(to) for g, to in fill.items()} for item, fill in T.FILLERS.items()},
         "picked": {char(full): char(bare) for full, (bare, _) in T.PICKED.items()},     # (a plant picked: what is left of it, until it grows back)
         "land_blocks": list(LAND_BLOCKS),
+        "renamed": dict(WALLS),     # (an item of before and what it is now: a bar slot saved under the old name keeps its place, ui.js slotOrder, #460)
         "food": T.FOOD, "feed": T.FEED, "weapons": T.WEAPONS, "tools": {k: list(v) for k, v in T.TOOLS.items()}, "crops": T.CROPS,
-        "wear": T.WEAR, "slots": list(SLOTS),
+        "wear": T.WEAR, "slots": list(SLOTS), "life": LIFE,
         "hp_max": C.HP_MAX, "food_max": C.FOOD_MAX, "sprint_food": C.SPRINT_FOOD, "can_size": C.CAN_SIZE,
         "pace": C.PACE, "swim_pace": C.SWIM_PACE, "eat_pace": C.EAT_PACE, "flee_stride": C.FLEE_STRIDE, "spring_s": C.SPRING_S,
         "aside": list(C.ASIDE), "meanwhile": list(C.MEANWHILE),
@@ -64,8 +71,11 @@ def rules_table() -> dict:
         "stone": {"from": STONE_FROM, "earth": EARTH},     # (what the land is made of: chunks.py, world.py made_of; web/js cells.js stoneAt)
         "climb": {"max": CLIMB, "rise": list(RISE), "s": C.CLIMB_S},
         "reach": T.REACH, "long": T.LONG, "wide": {k: v["wide"] for k, v in CREATURES.items() if "wide" in v}, "layer": C.LAYER,
-        "leap": {"g": LEAP_G, "top": LEAP_TOP}, "fall_safe": C.FALL_SAFE, "fall_hp": C.FALL_HP, "bite_high": BITE_HIGH,
+        "leap": {"g": LEAP_G, "top": LEAP_TOP}, "fall_safe": C.FALL_SAFE, "fall_hp": C.FALL_HP, "swim_deep": SWIM_DEEP, "bite_high": BITE_HIGH,
         "level": list(LEVEL),
+        "death_lines": DEATH_LINES,     # (a death's line, the server's pick: death_lines.py; the page fills it in, death.js)
+        # what works over time, and what burns under it (works.py; a screen's window: web/js/works.js)
+        "works": {kind: {k: {"n": w.n, "out": w.out, "s": w.s} for k, w in t.items()} for kind, t in WORKS.items()}, "fuel": FUEL, "workers": WORKERS,
         "recipes": {k: {"inputs": r.inputs, "output": r.output, "station": r.station} for k, r in T.RECIPES.items()},
     }
 

@@ -5,10 +5,15 @@
 Changed files: those given, or `git diff --name-only main...HEAD` plus the working tree's changes and new files.
 Printed: the e2e test files to run (and the unit test files), one a line. The map is static, built each time:
 - a web/js file: the e2e tests whose text names one of the globals it makes (top-level const/let/var/function/class,
-  window.X =; names of 4 letters or more, or a module's of 3: Nyx) or the file itself ("hd_sun.js"); an hd*.js or vox_*.js file: and every
+  window.X =; names of 4 letters or more, or a module's of 3: Nyx) or the file itself ("hd_sun.js": in its code or in its
+  words, a docstring's "tool_art.js draws each" is the test saying whose work it checks, #563); an hd*.js or vox_*.js file: and every
   test_e2e_hd*.py; and the unit tests naming the file (a vox_* file: those naming vox_, test_vox_layer.py); a part of
   another (its globals used by that one file alone: hd_cards.js's HdCards by hd_things.js, build_do.js's by build.js):
-  and what that file selects (the tests name the whole: a part's change ran none of them);
+  and what that file selects (the tests name the whole: a part's change ran none of them); a script that all of this
+  gives no browser test (race_list.js: no test names it or RaceList, and races.js, wear.js and others use it): what the
+  scripts that use its globals select, and with none of those either, every e2e test (#563: a change to it ran none);
+- web/index.html, web/scripts.txt, web_bundle.py (how every script of the page is named and loaded): every e2e test; and
+  web/scripts.txt test_web.py, test_bundle.py;
 - a .css file: the ui, menu, title and phone tests; web/index.html: those and the e2e tests naming an id it has changed (not
   read: all of the ui set);
 - a python file of the game (src/nexel_worlds/**.py, not web/): the unit tests that name its module, all of them if
@@ -46,6 +51,8 @@ AIM_SET = ("test_e2e_aim.py", "test_e2e_build_face.py", "test_e2e_buildghost.py"
            "test_e2e_target_px.py", "test_e2e_place_air.py")
 AUDIO_JS = JS + "audio.js"                       # what plays it: its globals name the tests that play sound
 SOUND_PIPELINE = ("tools/build_audio.py", ".github/workflows/ci.yml")                # (and music/**)
+# how every script of the page is named and loaded: a change to it runs every browser test (as ci.yml does for how they are dealt out)
+PAGE_LOAD = ("src/nexel_worlds/web/index.html", "src/nexel_worlds/web/scripts.txt", "src/nexel_worlds/web_bundle.py")
 TOP = re.compile(r"^(?:const|let|var)\s+([A-Za-z_$][\w$]*)|^(?:async\s+)?function\*?\s+([A-Za-z_$][\w$]*)|^class\s+([A-Za-z_$][\w$]*)"
                  r"|^window\.([A-Za-z_$][\w$]*)\s*=|^(?:const|let|var)\s+\{([^}]*)\}\s*=", re.M)
 
@@ -63,7 +70,7 @@ def globals_of(text: str) -> set[str]:
 
 
 def mentions(text: str, names) -> list[str]:
-    return [n for n in names if re.search(r"(?<![\w$])" + re.escape(n) + r"(?![\w$])", text)]
+    return [n for n in names if n in text and re.search(r"(?<![\w$])" + re.escape(n) + r"(?![\w$])", text)]   # (in it at all, first: the quick look)
 
 
 def named(text: str, filename: str) -> bool:
@@ -71,10 +78,23 @@ def named(text: str, filename: str) -> bool:
     return re.search(r"(?<![\w$])" + re.escape(filename) + r"(?![\w$(])", text) is not None
 
 
+READ: dict = {}
+
+
+def read(p: Path, how=None) -> str:
+    """A file's text (through `how`: code, code_js), kept while the file is as it is (a question a script of the page reads them all)."""
+    st = p.stat()
+    k = (str(p), how, st.st_mtime_ns, st.st_size)
+    if k not in READ:
+        text = p.read_text(errors="replace")
+        READ[k] = how(text) if how else text
+    return READ[k]
+
+
 def tests(root: Path, kind="e2e") -> dict[str, str]:
     """test file (repo path) -> its text"""
     pat = (root / E2E).glob("test_e2e_*.py") if kind == "e2e" else (root / "tests").glob("test_*.py")
-    return {str(p.relative_to(root)): code(p.read_text(errors="replace")) for p in sorted(pat)}
+    return {str(p.relative_to(root)): read(p, code) for p in sorted(pat)}
 
 
 DOC = re.compile(r'^[ \t]*[rbu]?("""|\'\'\')[\s\S]*?\1', re.M)       # a docstring: a triple-quoted string that is a statement
@@ -125,16 +145,23 @@ def code(text: str) -> str:
     return NOTE.sub("", DOC.sub("", text))
 
 
-def affected(changed, root: Path = ROOT, why=None):
-    """(e2e test files, unit test files, quick: bool) for the changed files (repo paths)."""
-    e2e, unit, quick = set(), set(), False
+def affected(changed, root: Path = ROOT, why=None, within=frozenset()):
+    """(e2e test files, unit test files, quick: bool) for the changed files (repo paths). `within`: the scripts being asked
+    about already (two that use each other's globals do not ask for each other for ever)."""
+    e2e, unit, quick, picked = set(), set(), False, []
     why = {} if why is None else why
     E, U = tests(root, "e2e"), tests(root, "unit")
+    said = {t: read(root / t) for t in E}      # an e2e test's whole text, its docstrings and comments too
 
     def add(s, f, reason):
         s.add(f)
+        if s is e2e:
+            picked.append(f)
         why.setdefault(f, reason)
     for f in changed:
+        if f in PAGE_LOAD:                                          # (the page's scripts, how they are named and loaded: every test)
+            for t in E:
+                add(e2e, t, f"{Path(f).name}: how the page loads every script")
         if f in SOUND_PIPELINE or f.startswith("music/"):        # (the sounds made again: every test that plays them)
             for t in affected([AUDIO_JS], root)[0]:
                 add(e2e, t, f"{Path(f).name}: the game's sounds")
@@ -156,6 +183,7 @@ def affected(changed, root: Path = ROOT, why=None):
                 add(unit, f, "changed")
             continue
         if f.startswith(JS) and name.endswith(".js"):
+            at = len(picked)
             if name in MOVE_JS:
                 for t in MOVE_SET:
                     if E2E + t in E:
@@ -164,27 +192,38 @@ def affected(changed, root: Path = ROOT, why=None):
                 for t in AIM_SET:
                     if E2E + t in E:
                         add(e2e, E2E + t, f"{name}: what the pointer names")
-            names = globals_of((root / f).read_text(errors="replace")) if (root / f).exists() else set()
+            names = globals_of(read(root / f)) if (root / f).exists() else set()
             for t, text in E.items():
-                hit = mentions(text, names) or ([name] if named(text, name) else [])
+                hit = mentions(text, names) or ([name] if named(said[t], name) else [])   # (its file's name, in the test's words too)
                 if hit:
                     add(e2e, t, f"{name}: {hit[0]}")
             for t, text in U.items():
                 if named(text, name) or (name.startswith("vox_") and "vox_" in text):
                     add(unit, t, f"{name}: named")
-            whole = [j for j in (root / JS).glob("*.js") if j.name != name and mentions(code_js(j.read_text(errors="replace")), names)]   # (in its code: a comment naming it, "split out of TitleCast", is no use of it)
+            whole = [j for j in (root / JS).glob("*.js") if j.name != name and mentions(read(j, code_js), names)]   # (in its code: a comment naming it, "split out of TitleCast", is no use of it)
             if len(whole) == 1:
-                for t in affected([JS + whole[0].name], root)[0]:
+                for t in affected([JS + whole[0].name], root, None, within | {name})[0] if whole[0].name not in within else ():
                     add(e2e, t, f"{name}: a part of {whole[0].name}")
             if name.startswith(("hd", "vox_")):
                 for t in E:
                     if Path(t).name.startswith("test_e2e_hd"):
                         add(e2e, t, f"{name}: the HD look")
+            if len(picked) == at:                              # (no test names it: what the scripts that use it select)
+                for j in sorted(whole):
+                    for t in affected([JS + j.name], root, None, within | {name})[0] if j.name not in within else ():
+                        add(e2e, t, f"{name}: no test names it; {j.name} uses it")
+            if len(picked) == at and not within:               # (nor them: every browser test, never none, #563)
+                for t in E:
+                    add(e2e, t, f"{name}: no browser test names it or what uses it: every one")
             continue
-        if name.endswith(".css") or (f.startswith("src/nexel_worlds/web/") and name.endswith(".html")):
+        if name.endswith(".css") or (f.startswith("src/nexel_worlds/web/") and name.endswith(".html")) or f == "src/nexel_worlds/web/scripts.txt":
             for t in E:
-                if Path(t).name in UI_SET:
-                    add(e2e, t, f"{name}: the screen's layout")
+                if Path(t).name in UI_SET or (name == "scripts.txt" and Path(t).name in ("test_e2e_bundle.py", "test_e2e_loading.py")):
+                    add(e2e, t, f"{name}: the screen's layout" if Path(t).name in UI_SET else f"{name}: the page's scripts, their order")
+            if name == "scripts.txt":
+                for t in U:
+                    if Path(t).name in ("test_web.py", "test_bundle.py"):
+                        add(unit, t, f"{name}: the page's scripts, their order")
             continue
         if f.startswith("src/nexel_worlds/") and name.endswith(".py") and "/web/" not in f:
             mod = p.stem

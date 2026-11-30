@@ -9,7 +9,7 @@ function sfxPlaced(block, ground, x, y) {
 }
 
 // The material a tile char is made of: picks the strike and break sounds.
-const WOOD_CHARS = "TUtH#+&CBhLKgWVXJeqy?!rmFpz", STONE_CHARS = "M*%Y^Z", PLANT_CHARS = "bvfQ;\"wo";
+const WOOD_CHARS = "TUtH#+&CBhLKgWVXJeqy?!rmFpz35$", STONE_CHARS = "M*%Y^Z89", PLANT_CHARS = "bvfQ;\"wo";
 function material(c) {
   return WOOD_CHARS.includes(c) ? "wood" : STONE_CHARS.includes(c) ? "stone" : PLANT_CHARS.includes(c) ? "plant" : "soil";
 }
@@ -21,5 +21,5 @@ function strikeSound(target, held) {
   return !held && (mat === "wood" || mat === "stone") ? "punch" : STRIKE[mat];
 }
 const STEP = {n: "tock", ":": "tock", _: "click", "~": "wade", "(": "wade", "=": "wade", ")": "wade"};                  // ground char under the feet -> footstep (default: step)
-const VOICE = {cow: "moo", calf: "moo", chicken: "cluck", chick: "chirp"};       // an animal's ordinary voice
+const VOICE = {cow: "moo", calf: "moo", sheep: "baa", chicken: "cluck", chick: "chirp"};       // an animal's ordinary voice
 const animalVoice = (kind) => VOICE[kind] || "cluck";

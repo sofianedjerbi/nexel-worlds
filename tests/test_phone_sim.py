@@ -32,9 +32,10 @@ def test_top_names_a_canvas_call_by_its_caller_and_leaves_idle_out():
 
 def test_a_scenarios_row():
     import phone_sim
-    r = {"f": [[0, 16.7, 50], [16.7, 40, 52], [56, 16.6, 60]], "hd": [[0, 5, 8, 2000, 1, 3]] * 3, "gpu": [], "long": [[1, 60]], "went": None}
+    r = {"f": [[0, 16.7, 50], [16.7, 40, 52], [56, 16.6, 60]], "hd": [[0, 5, 8, 2000, 1, 3, 2], [0, 5, 8, 2000, 1, 3, 6], [0, 5, 8, 2000, 1, 3, 4]], "gpu": [], "long": [[1, 60]], "went": None}
     s = phone_sim.stats(r)
     assert s["over16"] == 1 and s["over33"] == 1 and s["gpu"] == "n/a" and s["long"] == [1, 60, 60] and s["heap_mb"] == [50, 60]
+    assert s["back"] == 6, s                                   # (the most tiles the land made trailed you, HdLook.back)
     assert "n/a" in phone_sim.table({"stand": s})
 
 
@@ -81,3 +82,12 @@ def test_no_timer_no_numbers():
     r = subprocess.run([NODE, "-e", NO_TIMER, str(ROOT / "src/nexel_worlds/web/js/gpu_time.js")], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     assert json.loads(r.stdout) == [False, None, []]
+
+
+def test_the_waits_budget_is_refused_without_pyodide_on_the_line():
+    """`perf_load.py demo --budget` measures a first visit: with Pyodide left on the CDN it reads 4 s too short, so it
+    is refused before a browser is started (#10)."""
+    r = subprocess.run([sys.executable, str(ROOT / "tools/perf_load.py"), "demo", "--budget"], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 2 and "--pyodide DIR" in r.stderr, (r.returncode, r.stderr)
+    r = subprocess.run([sys.executable, str(ROOT / "tools/perf_load.py"), "local", "--budget", "--pyodide", "x"], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 2 and "--pyodide DIR" in r.stderr, (r.returncode, r.stderr)

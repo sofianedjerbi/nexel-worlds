@@ -12,13 +12,14 @@ const BuildCursor = (S, K) => {
   const onIt = (p, L) => solidAt(p.x, p.y, L) && !solidAt(p.x, p.y, L + 1);        // the cursor is on something there (not in the air, not inside it)
   const key = (p, z = level(p)) => p.x + "," + p.y + "," + z;
   // E, Q: the cursor to the next height it can be at on its tile, up or down: in the ground a layer at a time, or what
-  // is under it (a floor, a cave's floor, a pit's); on the ground; in the air, a storey at a time
+  // is under it (a floor, a cave's floor, a pit's); on the ground; in the air, a storey at a time (a level at a time with a block in hand, or with nothing to place)
   function stops(p) {
     const s = myPos(), me = myZ(s.x, s.y), r = ride(p), out = [];
     for (let t = Math.max(LOWEST, me - DEEPEST); t < r; t++) { const z = under(p, t); if (z < r && out[out.length - 1] !== z) out.push(z); }
     out.push(r);
-    const one = LAND_BLOCKS.has(piece());      // (earth, stone in hand: a level a press, the ghost goes up by one block, not a storey: no wall is two high)
-    for (let z = r + 1; z <= me + UPMOST; z++) if (landSolid(p.x, p.y, z) || (FLOORS && (one ? z > r + 1 : (z - r) % Floors.STOREY === 0) && !landSolid(p.x, p.y, z + 1))) out.push(z);   // (over it: in the ground a layer at a time, as under it: a tunnel's roof, the block over that; in the air a storey at a time, where there is room over it. Never a storey at a time through the rock: E from a tunnel's floor would go three layers up into it, "going up in tunnel really isn't intuitive")
+    const it = piece(), laid = it === "plank" && !Floors.get(p.x, p.y, r);      // (planks on the ground are a floor laid in it, not a block: build_says.js; on a built block they are the block on top of it)
+    const top = laid ? 0 : !it ? 1 : (LAND_BLOCKS.has(it) || it === "plank" || it === "roof" || it === "glass" ? 1 : null);      // (a block in hand, earth, stone, planks, shingles: a level a press, the ghost goes up by one block, not a storey, #457: the next cell is the one over the cell the cursor on the ground puts it in. Shingles go one up as the others, #525. null: not a block. Nothing to place in hand, a tool, a stone: a level a press too, #460: the cursor looks at the cells a block would go in, it does not jump a storey over them)
+    for (let z = r + 1; z <= me + UPMOST; z++) if (landSolid(p.x, p.y, z) || (FLOORS && (top !== null ? z > r + top : (z - r) % Floors.STOREY === 0) && !landSolid(p.x, p.y, z + 1))) out.push(z);   // (over it: in the ground a layer at a time, as under it: a tunnel's roof, the block over that; in the air a level at a time with a block in hand, a storey at a time with what stands on a floor, where there is room over it. Never a storey at a time through the rock: E from a tunnel's floor would go three layers up into it, "going up in tunnel really isn't intuitive")
     return out;
   }
   function lift(d) {

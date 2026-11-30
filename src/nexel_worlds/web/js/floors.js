@@ -70,12 +70,15 @@ const Floors = (() => {
 
   // What is over your head: with a block over you, the lowest one over your height on your tile or the next (on the
   // steps, the floor you are climbing to), and every tile that goes on from yours with a block that high or higher
+  // Whose window it is, the cell the view opens for: your body's; in build mode the cursor's cell (#465: "the block
+  // selection becomes the player's x-ray"), so in the open nothing is cut and under a roof the room opened is the cursor's
+  const eye = () => { if (Build.on && Build.S.at) return {x: Build.S.at.x, y: Build.S.at.y, z: Build.level()}; const P = HdLevel.place; return P && !P.free ? {x: P.tx, y: P.ty, z: P.L} : null; };
   function mine() {
-    const P = HdLevel.place, s = P && !P.free ? {x: P.tx, y: P.ty, z: P.L} : null, key = s ? [s.x, s.y, s.z, ver].join() : "";   // (where your body is: hd_level.js place)
+    const s = eye(), key = s ? [s.x, s.y, s.z, ver].join() : "";   // (where your body is: hd_level.js place)
     if (key === over.key) return over;
     const zs = (x, y) => { const c = colOf(x, y); return c ? [...c.keys()] : []; }, tiles = new Set();
     let z = 99;
-    if (s && zs(s.x, s.y).some((v) => v > s.z)) for (const [dx, dy] of [[0, 0], ...Object.values(DIRV)]) for (const v of zs(s.x + dx, s.y + dy)) if (v > s.z && v < z) z = v;
+    if (s && zs(s.x, s.y).some((v) => v > s.z)) for (const [dx, dy] of [[0, 0], ...Object.values(DIRV)]) for (const v of zs(s.x + dx, s.y + dy)) if (v > s.z && v < z && !((dx || dy) && stands(s.x + dx, s.y + dy, v, s.z))) z = v;   // (a wall of blocks beside you is not over your head: it stands on your floor, #457)
     const line = z < 99 ? [[s.x, s.y]] : [];
     if (line.length) tiles.add(s.x + "," + s.y);
     for (let i = 0; i < line.length && i < 900; i++) for (const [dx, dy] of Object.values(DIRV)) {
@@ -86,7 +89,7 @@ const Floors = (() => {
   }
   // How much of what is at height z of the tile is drawn: over you, or over the cursor's floor, as the view has it
   // (cut away: none of it)
-  const alpha = (x, y, z) => ((mine().tiles.has(x + "," + y) && z >= over.z) || (Build.on && z > Build.level()) ? 0 : 1);
+  const alpha = (x, y, z) => (mine().tiles.has(x + "," + y) && z >= over.z ? 0 : 1);      // (in build mode too: the cursor's level alone cuts nothing, #465)
   // A step of a flight, painted (climbing.js: its own picture). Planks and a roof are data the land's painter lays: hd_things.js block
   // (drawn with the land, not on a 2D canvas here)
   function cell(kind, x, y, z, sx, sy, S, a) { return Climb.drawStep(x, y, z, sx(x), syUp(sy, y, shOf(z) * zoom), a); }
@@ -94,7 +97,11 @@ const Floors = (() => {
   // (intent.js asks first): said in a few words, with what does it. Nothing: the ground's own (intent.js goes on)
   function intent(p, shift) {
     const s = myPos(), it = selected && !shift ? selected : null, isMe = s.x === p.x && s.y === p.y;
-    const z = settleNear(p.x, p.y, myZ(s.x, s.y)), c = FLOORS ? get(p.x, p.y, z) : null, on = c ? c[1] : "", zArg = (zz) => (FLOORS ? {z: zz} : {});
+    // (a block the room's cut leaves undrawn from where you stand, the roof on the wall you face from inside (hd_room.js), is not aimed at, as it is
+    // not seen: the aim is the highest block under it that is drawn, #535: "Take the roof block" on a wall whose roof is cut)
+    const unseen = (zz) => FLOORS && typeof HdLook !== "undefined" && HdLook.live && !!get(p.x, p.y, zz) && HdThings.hid(p.x, p.y, zz);
+    let z = settleNear(p.x, p.y, myZ(s.x, s.y)); while (unseen(z) && get(p.x, p.y, z - 1)) z--;
+    const c = FLOORS ? get(p.x, p.y, z) : null, on = c ? c[1] : "", zArg = (zz) => (FLOORS ? {z: zz} : {});
     const place = (zz, text) => ({text, ghost: it, ok: true, z: zz, run: (d) => act("place", {dir: d, item: it, ...zArg(zz)})});
     const h = myZ(s.x, s.y);
     // A block of the land in hand, aimed over ground lower than your own (past a cliff's edge, over a hole): it goes at your own level, the
@@ -114,14 +121,18 @@ const Floors = (() => {
       const zz = z + (it === "roof" ? STOREY : 1), why = fits(p.x, p.y, zz);
       return why ? no(why, {ghost: it, z: zz}) : place(zz, it === "roof" ? "Lay roof" : "Put planks on top");
     }
-    if (!c || isMe) return null;
+    if (it === "glass" && !isMe) { const zz = z + 1, why = fits(p.x, p.y, zz); return why ? no(why, {ghost: it, z: zz}) : place(zz, "Place glass"); }      // glass: a block on what you face, the ground or a block (#135)
+    if (!c || isMe || (TORCH_AT[PLACEABLE_BLOCK[it]] && get(p.x, p.y, h + 1))) return null;      // (a torch aimed at the face of a block before you hangs on it, as on a wall: intent.js torchSpot)
     if (it && PLACEABLE_BLOCK[it] && c[0] === "stairs") return {text: "Not on a step", ghost: it, ok: false, z};
     if (it && PLACEABLE_BLOCK[it]) return on ? {text: "Something is there", ghost: it, ok: false, z} : tileOf(PLACEABLE_BLOCK[it]).upstairs ? place(z, `Place ${label(it)}`) : {text: "It needs the ground", ghost: it, ok: false, z};
-    if (on === "B" && !shift) return {text: "Sleep", z, run: (d) => act("sleep", {dir: d})};
+    if (BED_FACE[on] && !shift) return {text: "Sleep", z, run: sleepIn};
     if (on && !shift) return {text: label(CH[on]), info: true, quiet: true, z};      // (shift: X's verb, intent.js: E takes nothing down)
     if (on) { const tool = TOOL_FOR[on], w = inHand(); return {text: (HARVEST[on] || "Take down " + label(CH[on])) + (tool && toolKind(w) !== tool ? " (slow)" : ""), z, run: (d) => act("dig", {dir: d, z, ...(w ? {with: w} : {})})}; }
-    if (shift) return {text: c[0] === "roof" ? "Take the roof block" : c[0] === "stairs" ? "Take up the step" : "Take up the planks", z, ground: true, run: (d) => act("dig", {dir: d, z})};
+    if (shift) return {text: c[0] === "roof" ? "Take the roof block" : c[0] === "stairs" ? "Take up the step" : c[0] === "glass" ? "Take the glass" : "Take up the planks", z, ground: Math.abs(z - h) <= 1 || !get(p.x, p.y, z - 1), run: (d) => act("dig", {dir: d, z})};
     return {text: "Walk here", walk: true, run: () => act("move_to", {x: p.x, y: p.y, z})};
   }
-  return {STOREY, K, WHY, UNHELD, no, any: (x, y) => !!colOf(x, y), get, set, load, cells, built, thingAt, fits, standOf, between, rise, alpha, cell, intent, get ver() { return ver; }};
+  // a wall of blocks (#457): the blocks that stand on the floor at L, one on the other, up to z, of any kind (shingles as planks: #525, a roof is a block as the others) but a step, which is walked up; wall: one on the tile's own ground, two high or more
+  const stands = (x, y, z, L) => { for (let v = L + 1; v <= z; v++) { const c = get(x, y, v); if (!c || c[0] === "stairs") return false; } return true; };
+  const wall = (x, y) => { const L = floorAt(x, y); return stands(x, y, L + 2, L); };
+  return {STOREY, K, WHY, UNHELD, no, stands, wall, any: (x, y) => !!colOf(x, y), get, set, load, cells, built, thingAt, fits, standOf, between, rise, alpha, eye, cell, intent, get ver() { return ver; }};
 })();

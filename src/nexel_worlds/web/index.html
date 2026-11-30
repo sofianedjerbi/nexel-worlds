@@ -42,7 +42,7 @@
 // for the island's 0.8 s.)
 (() => {
   const el = document.getElementById("boot"), fill = document.getElementById("bootfill"), say = document.getElementById("bootsay");
-  let shown = 0, cols = -1, watched = false, movedAt = performance.now(), lastWant = 0, wantAt = performance.now(), slid = 0, ending = false;
+  let shown = 0, cols = -1, watched = false, movedAt = performance.now(), lastWant = 0, wantAt = performance.now(), slid = 0, ending = false, lookAt = wantAt; const news = [];      // (lookAt: the look before this one; news: when each new thing came and the part it made, [ms, part]. Both for BOOT_GAVE_UP, what the give-up read: a test's, #522)
   el.style.setProperty("--tipd", -Math.floor(Math.random() * 8) * 3.5 + "s");      // (the lines under it start at one of them, not always the first)
   const part = () => {
     const P = window.ASSET_PACK, of = window.ASSETS_OF || 0, dec = of ? (window.ASSETS_IN || 0) / of : 0;
@@ -56,7 +56,7 @@
     if (Math.floor(shown * 100) !== was) movedAt = t;
     paint(t);
     if (!watched && typeof ready === "object" && ready.catch) { watched = true; ready.catch(end); }      // (the pictures could not come: the page as it is, not a wait for ever)
-    if (want > lastWant + .001) { lastWant = want; wantAt = t; } else if (want >= .6 && t - wantAt > 8000) end();   // ("still stuck at 76%": the island never drawn, the GPU stuck: after 8 s of nothing new, the page as it is)
+    if (want > lastWant + .001) { lastWant = want; wantAt = t; news.push([Math.round(t), +want.toFixed(3)]); } else if (want >= .6 && t - wantAt > 8000) { window.BOOT_GAVE_UP = window.BOOT_GAVE_UP || {newAt: wantAt, before: lookAt, at: t, want, news}; end(); } lookAt = t;   // ("still stuck at 76%": the island never drawn, the GPU stuck: after 8 s of nothing new, the page as it is)
   };
   const paint = (t) => {
     const n = Math.floor(shown * 62);      // (the fill slides in, an art px at a time, in the tenth of a second till the next look: the compositor's, so a long task does not hold it)
@@ -116,7 +116,7 @@ const TITLE_DY = 4 * Math.sin(1);
 <div id="help"></div>
 <div id="menu"></div>
 <div id="goals"><div class="gh"><b>Goals</b><span id="goalcount"></span><span class="gf" id="goalhide"><kbd>G</kbd>hide</span><span class="gf" id="goalhelp"><kbd>H</kbd>help</span></div><div id="goallist"></div></div>
-<div id="goalhint"><kbd>G</kbd>goals<span id="goalhintn"></span></div>
+<div id="goalhint"><kbd>G</kbd>goals<span id="goalhintn"></span></div><canvas id="bossbar"></canvas>
 <div id="bag"><div class="b paper" id="bagclose" title="Esc">x</div>
   <div class="bhead"><b>Inventory</b><span>Worn</span><div id="bagwear"></div></div>
   <div class="blabel" id="bagpage">Pack</div><div class="well bgrid" id="bagpack"></div>
@@ -134,7 +134,7 @@ const TITLE_DY = 4 * Math.sin(1);
 <div id="hud">
   <div id="heldname"></div>
   <div id="status"></div>
-  <div id="vitals"><canvas id="hearts"></canvas><canvas id="foods"></canvas></div>
+  <div id="vitals"><span id="heartbox"><canvas id="armor"></canvas><canvas id="hearts"></canvas></span><canvas id="foods"></canvas></div>
   <div id="xpwrap"><canvas id="xpbar"></canvas><span id="xplevel"></span></div>
   <div class="hudrow"><div id="hotbar"></div></div>
 </div>
@@ -151,150 +151,11 @@ const TITLE_DY = 4 * Math.sin(1);
 <div class="panel" id="banner"><div class="in"><div class="t" id="bannert"></div><div id="bannerd"></div></div></div>
 <div id="deathveil"></div>
 <div class="panel" id="death"><div class="in"><canvas id="deathskull" width="32" height="32"></canvas><div class="dt">You fell</div>
-  <div id="deathcause"></div><div id="deathloot"></div><div id="deathleft"></div><div id="deathwake"></div>
+  <div id="deathcause"></div><div id="deathquip"></div><div id="deathloot"></div><div id="deathleft"></div><div id="deathwake"></div>
   <div class="dbar"><i id="deathbar"></i></div><div class="dhint">any key to get up</div></div></div>
 <div class="panel" id="toast"><div class="in" id="toastt"></div></div>
 <div class="panel" id="nogl"><div class="in">This browser can't draw the game (WebGL 2 is missing)</div></div>
 
-<script src="js/options.js"></script>
-<script src="js/rules.js"></script>
-<script src="js/art.js"></script>
-<script src="js/vocab.js"></script>
-<script src="js/tool_art.js"></script>
-<script src="js/jump_art.js"></script>
-<script src="js/aim_art.js"></script>
-<script src="js/assets.js"></script>
-<script src="js/swing_art.js"></script>
-<script src="js/tiles.js"></script>
-<script src="js/pavement.js"></script>
-<script src="js/furrows.js"></script>
-<script src="js/bridge.js"></script>
-<script src="js/models.js"></script>
-<script src="js/bridge_model.js"></script>
-<script src="js/cells.js"></script>
-<script src="js/sprites.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/sound_of.js"></script>
-<script src="js/babble.js"></script>
-<script src="js/robot_voice.js"></script>
-<script src="js/effects.js"></script>
-<script src="js/cube_icons.js"></script>
-<script src="js/loot.js"></script>
-<script src="js/xp.js"></script>
-<script src="js/world_decor.js"></script>
-<script src="js/structures.js"></script>
-<script src="js/floors.js"></script>
-<script src="js/flow.js"></script>
-<script src="js/climbing.js"></script>
-<script src="js/relief.js"></script>
-<script src="js/caves.js"></script>
-<script src="js/death.js"></script>
-<script src="js/state.js"></script>
-<script src="js/zoom.js"></script>
-<script src="js/boss.js"></script>
-<script src="js/nyxwing_art.js"></script>
-<script src="js/nyxwing_body.js"></script>
-<script src="js/nyxwing_death.js"></script>
-<script src="js/nyxwing_sky.js"></script>
-<script src="js/nyxwing_deeds.js"></script>
-<script src="js/nyxwing.js"></script>
-<script src="js/jump.js"></script>
-<script src="js/leap.js"></script>
-<script src="js/body_place.js"></script>
-<script src="js/characters.js"></script>
-<script src="js/hold_art.js"></script>
-<script src="js/held.js"></script>
-<script src="js/bubbles.js"></script>
-<script src="js/sunland.js"></script>
-<script src="js/gpu_time.js"></script>
-<script src="js/vox_gl.js"></script>
-<script src="js/vox_curve.js"></script>
-<script src="js/vox_sky.js"></script>
-<script src="js/vox_mesh.js"></script>
-<script src="js/vox_style_glsl.js"></script>
-<script src="js/vox_style_fs.js"></script>
-<script src="js/vox_style_win.js"></script>
-<script src="js/ore_paint.js"></script>
-<script src="js/vox_land_water.js"></script><script src="js/vox_land_model.js"></script><script src="js/vox_land_far.js"></script><script src="js/vox_land_space.js"></script>
-<script src="js/vox_style_land.js"></script>
-<script src="js/vox_style_sprites.js"></script>
-<script src="js/vox_style_glow.js"></script>
-<script src="js/vox_style.js"></script>
-<script src="js/voxpaint.js"></script>
-<script src="js/curve.js"></script>
-<script src="js/waterbed.js"></script>
-<script src="js/voxels.js"></script>
-<script src="js/render.js"></script>
-<script src="js/daylight.js"></script>
-<script src="js/f3.js"></script>
-<script src="js/panels.js"></script>
-<script src="js/mouse.js"></script>
-<script src="js/agent.js"></script>
-<script src="js/intent.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/blurbs.js"></script>
-<script src="js/craft.js"></script>
-<script src="js/race_list.js"></script><script src="js/race_art.js"></script><script src="js/races.js"></script><script src="js/race_pick.js"></script>
-<script src="js/wear.js"></script>
-<script src="js/wear_items.js"></script>
-<script src="js/swim.js"></script>
-<script src="js/who.js"></script>
-<script src="js/bag.js"></script>
-<script src="js/water.js"></script>
-<script src="js/goals.js"></script>
-<script src="js/keyboard.js"></script>
-<script src="js/digup.js"></script>
-<script src="js/buildghost.js"></script>
-<script src="js/target_box.js"></script>
-<script src="js/target.js"></script>
-<script src="js/build_cursor.js"></script>
-<script src="js/build_plans.js"></script>
-<script src="js/build_says.js"></script>
-<script src="js/build_work.js"></script>
-<script src="js/build_do.js"></script>
-<script src="js/build_keys.js"></script>
-<script src="js/build.js"></script>
-<script src="js/keyhole.js"></script>
-<script src="js/prompts.js"></script>
-<script src="js/debug.js"></script>
-<script src="js/walk.js"></script>
-<script src="js/wayout.js"></script>
-<script src="js/wayshow_draw.js"></script>
-<script src="js/wayshow.js"></script>
-<script src="js/hd_sun.js"></script>
-<script src="js/hd_sheet.js"></script>
-<script src="js/hd_cards.js"></script>
-<script src="js/hd_walls.js"></script>
-<script src="js/hd_fences.js"></script>
-<script src="js/hd_thickets.js"></script>
-<script src="js/hd_room.js"></script>
-<script src="js/hd_blocks.js"></script>
-<script src="js/hd_things.js"></script>
-<script src="js/hd_view.js"></script>
-<script src="js/hd_level.js"></script>
-<script src="js/hd_ease.js"></script>
-<script src="js/hd_fx.js"></script>
-<script src="js/view.js"></script>
-<script src="js/hd_eye.js"></script>
-<script src="js/hd_lamps.js"></script>
-<script src="js/hd_pick.js"></script>
-<script src="js/hd_marks.js"></script>
-<script src="js/hd_stands.js"></script>
-<script src="js/hd.js"></script>
-<script src="js/touch.js"></script>
-<script src="js/commands.js"></script>
-<script src="js/complete.js"></script>
-<script src="js/ask.js"></script>
-<script src="js/main.js"></script>
-<script src="js/help.js"></script>
-<script src="js/menu.js"></script>
-<script src="js/splash.js"></script>
-<script src="js/account.js"></script>
-<script src="js/title.js"></script>
-<script src="js/title_map.js"></script>
-<script src="js/title_talk.js"></script>
-<script src="js/title_errands.js"></script>
-<script src="js/title_cast.js"></script>
-<script src="js/title_scene.js"></script>
+<!-- scripts.txt -->
 </body>
 </html>

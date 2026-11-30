@@ -28,7 +28,7 @@ class Views:
                  **({"worn": a.worn} if a.worn else {}), **({"race": a.race} if a.race != "cat" else {}), **({"bot": True} if a.bot else {}), **({"swim": True} if self.sim.swimming(a) else {}), **({"vn": a.via_done} if a.via_done else {}),
                  **({"eats": a.aside.args.get("item")} if a.aside else {}), **({"held": a.held} if a.held and a.count(a.held) else {})}       # (what their hands are doing meanwhile)
                 for a in self.sim.agents.values() if a.online and x <= a.x < x + w and y <= a.y < y + h]
-        ents += [{"kind": c.kind, "id": c.id, "x": c.x, "y": c.y, "z": self.sim.height(c), "hp": c.hp, "love": c.love > self.sim.tick, "scared": c.scared > self.sim.tick,
+        ents += [{"kind": c.kind, "id": c.id, "x": c.x, "y": c.y, "z": self.sim.height(c), "hp": c.hp, "love": c.love > self.sim.tick, "scared": c.scared > self.sim.tick, **({"shorn": True} if self.sim.shorn(c) else {}),
                   **({"act": c.mode, "dir": list(c.dir), "run": c.mode == "charge"} if c.kind in WILD else {}), **({"angry": True} if c.angry > self.sim.tick else {}), **({"name": c.name} if c.name else {}),
                   **({"came": round((self.sim.tick - c.came) / TICK_HZ, 2)} if c.kind == "nyxwing" else {})}   # (seconds since its entrance began: a player who comes late sees it, and hears its song, where they are: nyxwing.js)
                  for c in self.sim.creatures.values() if x <= c.x < x + w and y <= c.y < y + h]
@@ -50,6 +50,11 @@ class Views:
         """Troughs with feed in them (the client draws hay in the box)."""
         return [[tx, ty] for (tx, ty), m in self.sim.world.meta.items()
                 if m.get("items") and x <= tx < x + w and y <= ty < y + h and self.sim.world.block(tx, ty) == "trough"]
+
+    def crops_in(self, x, y, w, h) -> list:
+        """What grows on each planted tile (the client draws that crop: world_decor.js cropSpecies)."""
+        return [[cx, cy, m["crop"]] for (cx, cy), m in self.sim.world.meta.items()
+                if m.get("crop") and x <= cx < x + w and y <= cy < y + h]
 
     def items_in(self, x, y, w, h) -> list:
         return [[ix, iy, pile] for (ix, iy), pile in self.sim.items.items() if pile and x <= ix < x + w and y <= iy < y + h]
@@ -88,8 +93,10 @@ class Views:
         ores = {str((j - y) * w + i - x): {str(z): o for z, o in sh.items()} for j in range(y, y + h) for i in range(x, x + w) if (sh := self.sim.shown_ores(i, j))}
         # what is built over the land (sim/storeys.py): [tile's index, height, kind, the char of what stands on it]
         floors = [[(j - y) * w + i - x, z, kind, BLOCKS[B[thing]].char] for i, j, z, kind, thing in self.sim.floors.within(x, y, w, h)]
+        # the blocks that stand over open land dug under them (standing.py): {tile's index: the height}
+        stood = {str((j - y) * w + i - x): z for (i, j), z in world.stood.items() if x <= i < x + w and y <= j < y + h and z == world.stands(i, j) != world.level(i, j)}
         water = [[(j - y) * w + i - x, z, v] for i, j, z, v in self.sim.water.within(x, y, w, h)]       # (water that runs, and what was poured: [tile's index, height, level], flow.py)
-        return {**({"cols": cols} if cols else {}), **({"mats": mats} if mats else {}), **({"floors": floors} if floors else {}), **({"water": water} if water else {}), **({"ores": ores} if ores else {}), "sea": SEA, "x": x, "y": y, "w": w, "h": h, "rows": rows, "ground": ground, "stones": stones, "levels": levels, "entities": self.entities_in(x, y, w, h), "tick": self.sim.tick, "time": self.sim.clock(),
+        return {**({"cols": cols} if cols else {}), **({"mats": mats} if mats else {}), **({"floors": floors} if floors else {}), **({"water": water} if water else {}), **({"ores": ores} if ores else {}), **({"stood": stood} if stood else {}), "sea": SEA, "x": x, "y": y, "w": w, "h": h, "rows": rows, "ground": ground, "stones": stones, "levels": levels, "entities": self.entities_in(x, y, w, h), "tick": self.sim.tick, "time": self.sim.clock(),
                 "night": self.sim.is_night(), "phase": round(self.sim.time_of_day(), 4)}
 
     # ----------------------------------------------------------- what they are sent, as it happens
@@ -141,7 +148,7 @@ class Views:
                 q.put_nowait(json.dumps({**head, "entities": [], "items": [], "mail": [], "troughs": [], "fires": []}, separators=(",", ":")))
             elif rect is not None and q.qsize() < QUEUE_MAX:
                 q.put_nowait(json.dumps({**head, "entities": self.entities_in(*rect), "items": self.items_in(*rect),
-                                         "mail": self.mail_in(*rect), "troughs": self.troughs_in(*rect),
+                                         "mail": self.mail_in(*rect), "troughs": self.troughs_in(*rect), "crops": self.crops_in(*rect),
                                          "fires": [[fx, fy] for fx, fy in self.sim.fires
                                                    if rect[0] <= fx < rect[0] + rect[2] and rect[1] <= fy < rect[1] + rect[3]]},
                                         separators=(",", ":")))

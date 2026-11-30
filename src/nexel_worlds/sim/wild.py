@@ -7,17 +7,19 @@ only if you are still there. The tusker's blow is a charge in a straight line: s
 a tree, and stands stunned.
 """
 
-from ..tiles import DEPTH, DIRS
+from ..tiles import DEPTH, DIRS, TORCHES
 from .constants import cheb, sec, toward
 from .boss import Boss
 from .nyxwing import Nyxwing
 from .gust import Gust
 from .hob import Hob
+from .skeleton import Skeleton
+from .redknee import Redknee
 from .stump import Bloom, Stump
 from .entities import CREATURES, ref
 
 WILD = ("tusker", "pincer", "strawman", "wisp", "wyrm", "gustling", "grumblestump", "snapbloom", "mossback", "sporeling",
-        "nyxwing", "hob")       # (mossback and sporeling: boss.py; nyxwing: nyxwing.py; the hob is no enemy, an ally: hob.py)
+        "nyxwing", "hob", "skeleton", "redknee")   # (mossback and sporeling: boss.py; nyxwing: nyxwing.py; the hob is no enemy, an ally: hob.py; skeleton: skeleton.py; redknee: redknee.py)
 TUSKER_SEES, TUSKER_WINDUP, TUSKER_RUN = 4, 0.7, 8        # tiles; seconds pawing the ground; tiles it charges
 TUSKER_STUN, TUSKER_REST = 2.5, 3.0                       # seconds stunned after ramming something; between charges
 # A tusker that is hit is angry for a while (it only went on as before: a charge, a long rest, whoever was nearest).
@@ -34,15 +36,15 @@ PINCER_SEES, PINCER_WINDUP, PINCER_REST = 3, 0.6, 1.2
 STRAW_SEES, STRAW_WINDUP, STRAW_REST, STRAW_STEP = 14, 0.5, 1.5, 0.9
 WISP_SEES, WISP_LEAD, WISP_CALL = 9, 4, 6.0               # tiles; it keeps this far ahead of you; seconds between calls
 WYRM_SEES, WYRM_REACH, WYRM_WINDUP, WYRM_REST = 7, 2, 0.5, 2.0
-LIGHT, LIGHT_R = ("campfire", "fire"), 6
+LIGHT, LIGHT_R = ("campfire", "fire", "furnace_lit", *TORCHES.values()), 6
 
 
 BITE_HIGH = 4            # layers: how far up or down a bite reaches (two tiles: as far as your own hand, next to it)
 SEES_HIGH = 4            # layers: who is further over it or under it than that is not seen, nor gone for
 
 
-class Wild(Gust, Stump, Bloom, Hob, Boss, Nyxwing):
-    """Simulation mixin: how the wild enemies behave (and, from Boss, Old Mossback and its sporelings; and the gustling, the grumblestump, the snapbloom and the hob from theirs)."""
+class Wild(Gust, Stump, Bloom, Hob, Boss, Nyxwing, Skeleton, Redknee):
+    """Simulation mixin: how the wild enemies behave (and, from Boss, Old Mossback and its sporelings; and the gustling, the grumblestump, the snapbloom, the hob, the skeleton and the redknee from theirs)."""
 
     def step_wild(self, c, online):
         getattr(self, "_step_" + c.kind)(c, online)
@@ -59,7 +61,7 @@ class Wild(Gust, Stump, Bloom, Hob, Boss, Nyxwing):
     def bite(self, c, prey, dmg=None):
         if abs(self.height(prey) - self.height(c)) > BITE_HIGH:
             return                                             # (up on a ledge, down a drop: out of its reach, as it is out of yours)
-        dmg = self.guarded(prey, dmg or CREATURES[c.kind]["damage"])     # (armor: wear.py)
+        dmg = self.turned(prey, dmg or CREATURES[c.kind]["damage"])     # (armor: wear.py)
         self.emit("attack", c.x, c.y, who=ref(c), whom=ref(prey), damage=dmg, id=c.id)
         self.damage(prey, dmg, "bitten", who=c)
 

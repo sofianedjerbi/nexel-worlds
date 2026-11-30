@@ -1,7 +1,10 @@
 """Developer tools for QA (only with --dev): time travel, teleport, items, damage, painting tiles."""
 
 from .sim import DAY_TICKS, TICK_HZ
+from .sim.persistence import WALLS
 from .tiles import BLOCKS, GROUNDS
+
+STAMP_SKIP = "/"     # in a stamp's rows: this tile is left as it is. No tile's letter and no body's (tests/test_torch.py)
 
 
 def dev_op(sim, agent, op: str, msg: dict) -> dict:
@@ -43,6 +46,9 @@ def dev_op(sim, agent, op: str, msg: dict) -> dict:
                 hd = int(heads[j][i]) if j < len(heads) and i < len(heads[j]) else None
                 if ch in gch:
                     sim.set_tile(x0 + i, y0 + j, ground=gch[ch], block="none", level=lv, roof=rf, head=hd)
+                elif bch.get(ch) in WALLS:        # (a wall's char: the two blocks a wall is, #457. There is no wall piece)
+                    sim.set_tile(x0 + i, y0 + j, ground="grass", block="none", level=lv, roof=rf, head=hd)
+                    sim.wall_of_blocks(x0 + i, y0 + j, lv, WALLS[bch[ch]], tell=True)
                 elif ch in bch:
                     sim.set_tile(x0 + i, y0 + j, ground="grass", block=bch[ch], level=lv, roof=rf, head=hd)
         return {}
@@ -96,8 +102,11 @@ def dev_op(sim, agent, op: str, msg: dict) -> dict:
         if not agent.bot:
             sim.admins.op(agent.name)
         return {"admin": sim.admins.is_admin(agent)}
+    if op == "dev_used":      # what is gone of the things in use (the tests' worn tools: sim/durability.py)
+        agent.used.update({str(k): int(n) for k, n in dict(msg.get("items") or {}).items()})
+        return {"used": agent.used}
     if op == "dev_give":
         for k, n in dict(msg.get("items") or {}).items():
             agent.add(str(k), int(n))
         return {"inventory": agent.inventory}
-    return {"ok": False, "error": "unknown_op", "detail": "dev ops: dev_time, dev_pace, dev_seed, dev_skip, dev_teleport, dev_damage, dev_stamp, dev_col, dev_give, dev_creatures, dev_needs, dev_race, dev_luck"}
+    return {"ok": False, "error": "unknown_op", "detail": "dev ops: dev_time, dev_pace, dev_seed, dev_skip, dev_teleport, dev_damage, dev_stamp, dev_col, dev_give, dev_used, dev_creatures, dev_needs, dev_race, dev_luck"}

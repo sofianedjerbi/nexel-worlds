@@ -20,14 +20,44 @@
 
 const PERF_BUDGET = {paint: 1500, world: 6000, frame: 33};
 
+// a list's value k of the way up it, sorted (.5 its median, .95 its p95)
+const f3At = (l, k) => { if (!l.length) return 0; const s = l.slice().sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(s.length * k))]; };
+// (S: F3's own counts of the frames, below; emptied once read)
+// what the frames cost since the last time the text was written
+const F3Frames = (S) => () => {
+  const g = S.gaps, n = S.js.length, secs = g.reduce((a, b) => a + b, 0) / 1000;
+  const r = [`${secs ? Math.round(g.length / secs) : "-"} fps  frame ${f3At(g, .5).toFixed(1)} / ${f3At(g, .95).toFixed(1)} ms (median / p95)`,
+    `script ${f3At(S.js, .5).toFixed(1)} / ${f3At(S.js, .95).toFixed(1)} ms  land ${(n ? S.land / n : 0).toFixed(1)} ms`,
+    GpuTime.ms === null ? `GPU n/a${GpuTime.ok ? " (waiting)" : "  (no timer on this GPU)"}` : `GPU ${GpuTime.ms.toFixed(1)} ms a frame (mean, ${GpuTime.contexts} canvases)`];
+  S.gaps = []; S.js = []; S.land = 0; S.n = 0;
+  return r;
+};
+// The visit's budget (the first lines' paint, world, frame): its steps' times, their report and the section's lines (S: F3's own counts, below)
+const F3Visit = (S) => {
+  const L = {title: null, wake: null, world: null};       // (L: ms from the visit's start to each step of it)
+  // the first screen usable: shown (`scene`) and done waiting on the world (`booting` gone)
+  const usable = () => { if (L.title === null && document.body.classList.contains("scene") && !document.body.classList.contains("booting")) { L.title = performance.now(); seen.disconnect(); } };
+  const seen = new MutationObserver(usable); seen.observe(document.body, {attributes: true, attributeFilter: ["class"]}); usable();
+  // the steps of the visit: Wake up pressed (agent.js joinGame), and each frame (debug.js perfFrame, F3 on or off) the land drawn round you
+  function woke() { if (L.wake === null) L.wake = performance.now(); }
+  function arrived(now) { if (L.wake !== null && L.world === null && meObs && myPos() && (!HdLook.on || HdLook.faces > 500)) L.world = now; }
+  function report() {
+    const fcp = performance.getEntriesByType("paint").find((e) => e.name === "first-contentful-paint"), m = S.moved;
+    const world = L.world === null ? null : L.world - (L.title !== null && L.wake > L.title ? L.wake - L.title : 0);
+    return {paint: fcp ? fcp.startTime : null, title: L.title, wake: L.wake, world, moved: m.length, frame: m.length ? f3At(m, .95) : null, over: m.filter((g) => g > PERF_BUDGET.frame).length};
+  }
+  const lines = () => {
+    const r = report(), s = (v) => (v === null ? "-" : (v / 1000).toFixed(1)), over = (v, k) => (v !== null && v > PERF_BUDGET[k] ? " OVER" : "");
+    return [`load: paint ${s(r.paint)} s${over(r.paint, "paint")}, in the world ${s(r.world)} s${over(r.world, "world")} (budget ${PERF_BUDGET.paint / 1000} / ${PERF_BUDGET.world / 1000} s)`,
+      `moving: frame p95 ${r.frame === null ? "-" : r.frame.toFixed(1) + " ms"}${over(r.frame, "frame")}, ${r.over}/${r.moved} over ${PERF_BUDGET.frame} ms (budget p95 ${PERF_BUDGET.frame})`];
+  };
+  return {woke, arrived, report, lines};
+};
 const F3 = (() => {
   const q = new URLSearchParams(location.search), was = (k) => localStorage.getItem("nexel-" + k) === "1";
   const RANK = {you: 0, server: 1, frames: 0, budget: .5, look: 1, machine: 2};      // (the order the sections are read in, whatever order their files came in)
   const parts = [], S = {gaps: [], js: [], land: 0, n: 0, last: 0, at: 0, cost: 0, now: -1, moved: [], px: null, py: null};
-  const MOVED = 300, L = {title: null, wake: null, world: null};       // (L: ms from the visit's start to each step of it)
-  // the first screen usable: shown (`scene`) and done waiting on the world (`booting` gone)
-  const usable = () => { if (L.title === null && document.body.classList.contains("scene") && !document.body.classList.contains("booting")) { L.title = performance.now(); seen.disconnect(); } };
-  const seen = new MutationObserver(usable); seen.observe(document.body, {attributes: true, attributeFilter: ["class"]}); usable();
+  const MOVED = 300, visit = F3Visit(S);
   let on = q.get("perf") === "1" || q.get("debug") === "1" || was("f3") || was("perf") || was("coords"), el = null, painted = 0;
   function add(name, fn, side = "game") { const i = parts.findIndex((p) => p.name === name); if (i >= 0) parts.splice(i, 1); parts.push({name, fn, side}); }
   function set(v) {
@@ -78,28 +108,7 @@ const F3 = (() => {
   addEventListener("pointerdown", (e) => { if (!e.target.closest || !e.target.closest("#goalhint, #goals")) return; clearTimeout(hold); held = false; hold = setTimeout(() => { held = true; set(!on); if (on) paint(performance.now()); }, 500); }, true);
   for (const k of ["pointerup", "pointercancel", "pointerleave"]) addEventListener(k, () => clearTimeout(hold), true);
   addEventListener("click", (e) => { if (held && e.target.closest && e.target.closest("#goalhint, #goals")) { held = false; e.stopPropagation(); e.preventDefault(); } }, true);   // (the hold is not also a tap on the goals)
-  const at = (l, k) => { if (!l.length) return 0; const s = l.slice().sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(s.length * k))]; };
-  // what the frames cost since the last time the text was written
-  add("frames", () => {
-    const g = S.gaps, n = S.js.length, secs = g.reduce((a, b) => a + b, 0) / 1000;
-    const r = [`${secs ? Math.round(g.length / secs) : "-"} fps  frame ${at(g, .5).toFixed(1)} / ${at(g, .95).toFixed(1)} ms (median / p95)`,
-      `script ${at(S.js, .5).toFixed(1)} / ${at(S.js, .95).toFixed(1)} ms  land ${(n ? S.land / n : 0).toFixed(1)} ms`,
-      GpuTime.ms === null ? `GPU n/a${GpuTime.ok ? " (waiting)" : "  (no timer on this GPU)"}` : `GPU ${GpuTime.ms.toFixed(1)} ms a frame (mean, ${GpuTime.contexts} canvases)`];
-    S.gaps = []; S.js = []; S.land = 0; S.n = 0;
-    return r;
-  }, "perf");
-  // the steps of the visit: Wake up pressed (agent.js joinGame), and each frame (debug.js perfFrame, F3 on or off) the land drawn round you
-  function woke() { if (L.wake === null) L.wake = performance.now(); }
-  function arrived(now) { if (L.wake !== null && L.world === null && meObs && myPos() && (!HdLook.on || HdLook.faces > 500)) L.world = now; }
-  function report() {
-    const fcp = performance.getEntriesByType("paint").find((e) => e.name === "first-contentful-paint"), m = S.moved;
-    const world = L.world === null ? null : L.world - (L.title !== null && L.wake > L.title ? L.wake - L.title : 0);
-    return {paint: fcp ? fcp.startTime : null, title: L.title, wake: L.wake, world, moved: m.length, frame: m.length ? at(m, .95) : null, over: m.filter((g) => g > PERF_BUDGET.frame).length};
-  }
-  add("budget", () => {
-    const r = report(), s = (v) => (v === null ? "-" : (v / 1000).toFixed(1)), over = (v, k) => (v !== null && v > PERF_BUDGET[k] ? " OVER" : "");
-    return [`load: paint ${s(r.paint)} s${over(r.paint, "paint")}, in the world ${s(r.world)} s${over(r.world, "world")} (budget ${PERF_BUDGET.paint / 1000} / ${PERF_BUDGET.world / 1000} s)`,
-      `moving: frame p95 ${r.frame === null ? "-" : r.frame.toFixed(1) + " ms"}${over(r.frame, "frame")}, ${r.over}/${r.moved} over ${PERF_BUDGET.frame} ms (budget p95 ${PERF_BUDGET.frame})`];
-  }, "perf");
-  return {add, set, sample, woke, arrived, report, toggle: () => set(!on), get on() { return on; }, get el() { return el; }, lines, get cost() { return S.cost; }};
+  add("frames", F3Frames(S), "perf");
+  add("budget", visit.lines, "perf");
+  return {add, set, sample, woke: visit.woke, arrived: visit.arrived, report: visit.report, toggle: () => set(!on), get on() { return on; }, get el() { return el; }, lines, get cost() { return S.cost; }};
 })();

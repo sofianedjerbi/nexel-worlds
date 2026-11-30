@@ -4,6 +4,7 @@ import pytest
 
 SLOT = "(n) => String((slots.indexOf(n) + 1) % 10)"           # the key of the bar's slot that holds it
 WALLS = "([x, y, n]) => { let s = ''; for (let i = 0; i < n; i++) s += combAt(x + i, y); return s; }"
+BLOCKS = "([x, y, n, lv]) => { let s = ''; for (let i = 0; i < n; i++) s += topAt(x + i, y) === lv + 1 ? 'B' : '.'; return s; }"      # a block laid on each tile of a row: the land a level up
 
 
 def test_a_wall_is_planned_with_a_cursor_and_built_by_keys_alone(game):
@@ -11,16 +12,17 @@ def test_a_wall_is_planned_with_a_cursor_and_built_by_keys_alone(game):
     (B) the arrows move a cursor and not you; Space plans the piece in hand, held while the cursor moves it plans a
     row; your character walks to each plan and builds it; X on something built plans to take it down. No mouse."""
     game.clear_area(8)
-    game.give(wood_wall=6)
+    game.give(stone_block=6)                                   # (a wall is blocks of stone: there is no wall piece, #457)
     x, y = game.pos()
+    lv = game.js(f"topAt({x}, {y})")
     kb = game.page.keyboard
-    game.press(game.js(SLOT, "wood_wall"))                     # the walls in hand, by their number
+    game.press(game.js(SLOT, "stone_block"))                   # the blocks in hand, by their number
     game.press("b")
     assert game.js("Build.on && Build.S.at.x") == x and game.js("Build.S.at.y") == y + 1      # the cursor: the tile you face
     game.press("ArrowRight"); game.press("ArrowRight")         # the cursor moves; you do not
     assert game.js("[Build.S.at.x, Build.S.at.y]") == [x + 2, y + 1] and game.pos() == (x, y)
     rows = game.js("Build.rows()")                             # the corner: the mode's name, and only the keys that do something here
-    assert [r[0] for r in rows] == ["Z", "Space", "Q E", "X"] and "BUILD" in rows[0][1] and rows[1][1] == "Place wooden wall"     # (Q E: the cursor a floor down, up)
+    assert [r[0] for r in rows] == ["Z", "Space", "Q E", "X"] and "BUILD" in rows[0][1] and rows[1][1] == "Place stone block"     # (Q E: the cursor a floor down, up)
     assert rows[3][1] == "Break"                          # (X on bare ground: a hole)
     assert all(len(r[1]) <= 26 for r in rows)                  # (short: a long line ran under the bar)
     kb.down("Space")                                           # held: a row of four
@@ -29,12 +31,12 @@ def test_a_wall_is_planned_with_a_cursor_and_built_by_keys_alone(game):
     kb.up("Space")
     # (planned, or all four built: as one state of the page, when it comes. A plan is let go when the world answers its
     # build (build_work.js) and the wall is on the page with a tick after: no plan and "WWW." in between, read by two calls)
-    game.wait(f"Build.S.plans.size >= 1 || ({WALLS})([{x + 2}, {y + 1}, 4]) === 'WWWW'", 20000)
-    game.wait(f"({WALLS})([{x + 2}, {y + 1}, 4]) === 'WWWW' && Build.S.plans.size === 0", 20000)      # built, one after the other
-    assert game.inv("wood_wall") == 2 and game.pos() != (x, y)                                    # you walked to them
+    game.wait(f"Build.S.plans.size >= 1 || ({BLOCKS})([{x + 2}, {y + 1}, 4, {lv}]) === 'BBBB'", 20000)
+    game.wait(f"({BLOCKS})([{x + 2}, {y + 1}, 4, {lv}]) === 'BBBB' && Build.S.plans.size === 0", 20000)      # built, one after the other
+    assert game.inv("stone_block") == 2 and game.pos() != (x, y)                                    # you walked to them
     game.press("x")                                            # on the last one built: a plan to take it down
-    game.wait(f"combAt({x + 5}, {y + 1}) !== 'W' && Build.S.plans.size === 0", 20000)
-    assert game.inv("wood_wall") == 3
+    game.wait(f"topAt({x + 5}, {y + 1}) === {lv} && Build.S.plans.size === 0", 20000)
+    assert game.inv("stone_block") == 3
     for _ in range(2):                                         # more plans than pieces in your pack: said, not planned
         game.press("ArrowDown", 120)
     kb.down("Space")
@@ -42,7 +44,7 @@ def test_a_wall_is_planned_with_a_cursor_and_built_by_keys_alone(game):
         game.press("ArrowLeft", 140)
     kb.up("Space")
     game.wait("Build.S.plans.size === 0", 20000)
-    assert game.inv("wood_wall") == 0 and game.js(WALLS, [x, y + 3, 6]).count("W") == 3
+    assert game.inv("stone_block") == 0 and game.js(BLOCKS, [x, y + 3, 6, lv]).count("B") == 3
     game.press("Escape")
     assert game.js("Build.on") is False
     game.press("ArrowRight", 500)                              # out of the mode the arrows walk you again
@@ -54,24 +56,29 @@ ROW = "([x, y, n]) => { let s = ''; for (let i = 0; i < n; i++) s += (Floors.get
 
 def test_a_roof_is_laid_a_block_at_a_time_and_seen_through_from_under_it(game):
     """A roof came by itself, whole, the moment walls closed a room; then it was a tile laid over a tile by a rule of
-    its own. It is a block like the rest (a `roof`, from wood): a storey up, on a wall or beside a block, planned
-    with the cursor (with a roof in hand, over what the cursor is on), taken back with X; and whoever stands under
+    its own. It is a block like the rest (a `roof`, from wood): one up as any block (#525: a storey up before), on a wall or beside a block, planned
+    with the cursor (with a roof in hand, E takes it to the walls' top), taken back with X; and whoever stands under
     it sees through all of it."""
     game.clear_area(8)
     x, y = game.pos()
     game.stamp(2, -3, ["WWWW", "W..W", "WW+W"]); game.rest()               # walls and a door, no roof: nothing draws one by itself
     assert game.js("FLOORS") is True and game.js(ROW, [x + 2, y - 3, 4]) == "...."
     # what was wrong in the clip: a door that looked like a window in hand and as a plan, a floor that let the grass through
-    assert game.js("objectSprite('+', 0, 0, 0)[0] === IMG.door && fullIcon('door') !== fullIcon('wood_wall')")
+    assert game.js("objectSprite('+', 0, 0, 0)[0] === IMG.door && fullIcon('door') !== fullIcon('plank')")
     game.give(roof=7)                                          # (one left in hand: with a roof in hand X is about roofs)
     kb = game.page.keyboard
     game.press(game.js(SLOT, "roof"))
     game.press("b")
+    seen = lambda: str(game.js("JSON.stringify({level: Build.level(), at: Build.S.at, plane: Build.S.plane, hint: Build.hint(Build.S.at), plans: [...Build.S.plans.values()]})"))
     for k in ["ArrowRight"] * 2 + ["ArrowUp"] * 6:             # the cursor in the open: no roof hangs in the air
         game.press(k, 110)
-    assert game.js("Build.hint(Build.S.at).ok") is False and game.js("Build.hint(Build.S.at).far") and game.js("Build.hint(Build.S.at).text") == ""   # (nothing holds it: dotted, nothing said)
+    assert game.js("[Build.level(), Build.hint(Build.S.at).z, Build.hint(Build.S.at).ok]") == [0, 1, True], seen()      # (on the ground it is a block put there, one up as any block: #525)
+    game.press("e", 100); game.press("e", 100)                 # at the walls' top, in the open
+    assert game.js("Build.hint(Build.S.at).z") == 3 and game.js("Build.hint(Build.S.at).ok") is False and game.js("Build.hint(Build.S.at).far") and game.js("Build.hint(Build.S.at).text") == "", seen()   # (nothing holds it: dotted, nothing said)
+    game.press("q", 100); game.press("q", 100)
     game.press("ArrowDown", 110)
     game.press("ArrowDown", 110)                               # on the north wall: a row of four
+    assert game.js("Build.hint(Build.S.at).z") == 3, seen()
     kb.down("Space")
     for _ in range(3):
         game.press("ArrowRight", 130)
@@ -80,6 +87,8 @@ def test_a_roof_is_laid_a_block_at_a_time_and_seen_through_from_under_it(game):
     assert game.inv("roof") == 3
     game.press("ArrowDown", 130)                               # beside those, over the room: two more
     game.press("ArrowLeft", 130)
+    game.press("e", 100); game.press("e", 100)                 # (up to the walls' top with E, as any block: on the room's ground it is a block on the floor, #525)
+    assert game.js("Build.hint(Build.S.at).z") == 3, seen()
     kb.down("Space"); game.press("ArrowLeft", 130); kb.up("Space")
     game.wait(f"({ROW})([{x + 2}, {y - 2}, 4]) === '.rr.' && Build.S.plans.size === 0", 30000)
     game.press("x")                                            # the last one planned: taken back off
@@ -100,10 +109,10 @@ def test_what_the_audit_of_build_mode_found_is_mended(game):
     "Done"; nothing said B existed; a door needed the wall taken down first; Q went through food and tools; the X
     line showed over bare grass; a held arrow started late; the mouse was not the cursor. Each, mended."""
     game.clear_area(8)
-    game.give(wood_wall=6, door=1, berries=2, axe=1)
+    game.give(fence=6, gate=1, berries=2, axe=1)                # (a fence and its gate: the wall and its door, when there were walls, #457)
     x, y = game.pos()
     kb = game.page.keyboard
-    game.press(game.js(SLOT, "wood_wall"))
+    game.press(game.js(SLOT, "fence"))
     assert ["Z", "Build mode: plan a lot"] in game.js("availableActions()")           # a piece in hand: B is said
     game.press("b")
     assert game.js("Build.rows()")[3] == ["X", "Break"]                           # nothing built here: X digs
@@ -118,11 +127,15 @@ def test_what_the_audit_of_build_mode_found_is_mended(game):
     finally:
         kb.up("ArrowRight")
     game.js(f"Build.S.at = {{x: {x + 3}, y: {y + 1}}}")
+    # (the work is held for the drag, as if busy with another plan (build_work.js `working`): how many of the four were built
+    # before B was the machine's, none left on a runner whose frames are long, #589. Held, all four wait when you leave)
+    game.js("Build.S.working = true")
     kb.down("Space")
     for _ in range(3):
         kb.press("ArrowRight"); game.frames(2)                 # (a frame for each tile of the row; not press(): it waited for the page to be quiet,
     kb.up("Space")                                             #  the work too: on a slow runner all four were built before you left, none waited)
     game.press("b")                                            # out of the mode at once: the plans wait where they are
+    game.js("Build.S.working = false")                         # (the work is free again: out of the mode it begins nothing)
     left = game.js("Build.S.plans.size")
     # (the count and the line read at one moment: the plan begun was done between the two, "4 plans wait" asked of a line saying 3.
     # Some are waiting, how many is the machine's: each arrow of the drag waits for the page to be quiet, and on a runner the
@@ -131,18 +144,18 @@ def test_what_the_audit_of_build_mode_found_is_mended(game):
     game.tick(15)                                              # (1.5 s of the world's: its ticks, however long a frame takes)
     assert game.js("Build.S.plans.size") >= left - 1           # (nothing is built while you are out of it, but the one begun)
     game.press("b")                                            # back in: the work goes on
-    game.wait(f"({WALLS})([{x + 3}, {y + 1}, 4]) === 'WWWW' && Build.S.plans.size === 0", 25000)
+    game.wait(f"({WALLS})([{x + 3}, {y + 1}, 4]) === CHAR.fence.repeat(4) && Build.S.plans.size === 0", 25000)
     game.js(f"Build.S.at = {{x: {x + 6}, y: {y + 1}}}")         # (the cursor on the last wall: coming back in, it is at the tile you face)
-    game.press(game.js(SLOT, "door")); game.frames(2)          # (Q went to the next piece: Q and E are the floors now; the bar's numbers)
-    assert game.js("selected") == "door"                       # a door, on the last wall: planned in its place
+    game.press(game.js(SLOT, "gate")); game.frames(2)          # (Q went to the next piece: Q and E are the floors now; the bar's numbers)
+    assert game.js("selected") == "gate"                       # a gate, on the last fence: planned in its place
     rows = game.js("Build.rows()")
-    assert rows[1][1] == "Place door in its place" and ["X", "Break wooden wall"] in rows
+    assert rows[1][1] == "Place gate in its place" and ["X", "Break fence"] in rows
     game.press("Space")
-    game.wait(f"combAt({x + 6}, {y + 1}) === '+' && Build.S.plans.size === 0", 25000)
-    assert game.inv("wood_wall") == 3 and game.inv("door") == 0                        # (the wall is back in your pack)
+    game.wait(f"combAt({x + 6}, {y + 1}) === CHAR.gate && Build.S.plans.size === 0", 25000)
+    assert game.inv("fence") == 3 and game.inv("gate") == 0                            # (the fence is back in your pack)
     for k in ["ArrowDown", "ArrowDown"]:
         game.press(k, 120)
-    game.press(game.js(SLOT, "wood_wall"))
+    game.press(game.js(SLOT, "fence"))
     kb.down("Space"); game.press("ArrowLeft", 120); kb.up("Space")
     game.press("Escape")                                       # Esc: the plans are dropped; again: out of the mode
     assert game.js("Build.S.plans.size") <= 1 and game.js("Build.on") is True
@@ -154,7 +167,7 @@ def test_what_the_audit_of_build_mode_found_is_mended(game):
     game.page.mouse.move(box[0] - 20, box[1]); game.page.mouse.move(box[0], box[1])
     game.frames(2)                                             # (the pointer's tile read on the frames drawn after the move)
     me = game.pos()
-    assert game.js("[Build.S.at.x, Build.S.at.y]") == [me[0] + 3, me[1] - 2] and game.js("$('hover').textContent") == "Place wooden wall"
+    assert game.js("[Build.S.at.x, Build.S.at.y]") == [me[0] + 3, me[1] - 2] and game.js("$('hover').textContent") == "Place fence"
     game.press("b")
     assert not game.errors
 

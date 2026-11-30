@@ -15,6 +15,12 @@ function swimsAt(p, e) {
   const t = tile(Math.round(p.x), Math.round(p.y));
   return t ? (wet(t[1]) && t[0] !== "V") || !!(e.swim && Flow.col(Math.round(p.x), Math.round(p.y))) : !!e.swim;   // (or in water that runs, deep enough: the server says, flow.js)
 }
+// Coming down on (x, y) is into water: a fall there costs nothing, whatever its height (sim/movement.py fell, #246).
+// The one answer to "is a body there in the water", asked for a body that is nobody's yet: standing water, nothing moored on it
+// ...or water that runs, deep enough to swim in over the ground at z you land on: the server's own rule (sim/waters.py
+// wading: RULES.swim_deep of 8 in the cell over your feet). A leap into a deep stream showed the fall's hearts gone
+// and shook, till the world's word put them back (#438)
+const softLanding = (x, y, z) => swimsAt({x, y}, {swim: Flow.at(x, y, z + 1) >= RULES.swim_deep});
 // The wake someone left: each mark two flecks of foam drifting apart and fading, in its own time. Drawn for a swimmer
 // and for someone who has just come out (characters.js): the marks behind them were all gone at once at the shore.
 // A mark fades out over the last part of its life in whole art px, never by a smooth alpha (the HD look draws a
@@ -71,6 +77,7 @@ const sinkOf = (st, now) => Math.round(SWIM.sink * Math.min(1, (now - (st.swamAt
 function drawSwimmer(p, e, sheet, x, y, z, now, sx, sy) {
   y -= BodyPlace.of(p).up * z;                              // (just down from a leap: its lift, body_place.js)
   const moving = now - p.moved < 300 || Math.abs(p.x - p.tx) + Math.abs(p.y - p.ty) > .05;
+  const went = p.x !== p.swamX || p.y !== p.swamY;         // (gone on since the last frame drawn: `moving` lasts 300 ms past your last step, for the strokes' look. A pull sounded in it, you already treading water)
   const dash = SWIM_SPRINT && moving && (e.id === myId && e.kind === "agent" ? sprinting() : !!e.run);     // a sprint in the water
   const stroke = Math.floor((now + e.id * 97) / (dash ? SWIM.dashStroke : moving ? SWIM.stroke : SWIM.tread));
   const bob = (moving ? stroke % 2 : Math.round(Math.sin(now / 450 + e.id) * .5 + .5)) * z;      // one pixel, with each stroke
@@ -94,9 +101,9 @@ function drawSwimmer(p, e, sheet, x, y, z, now, sx, sy) {
       burst(p.x + (p.fy ? -side : -p.fx * .2), p.y + .35 - UP + (p.fx ? -side * .4 : 0), "water", 3, {up: 1.8, spread: 2, g: 6, life: .4});
       burst(p.x - p.fx * .6, p.y - p.fy * .6 + .3 - UP, "water", 4, {up: 2.6, spread: 1.6, g: 7, life: .5});
     }
-    if (stroke % 2) sfx("swim", Math.round(p.x), Math.round(p.y));      // a soft pull, every second stroke; treading water is silent
+    if (stroke % 2 && went) sfx("swim", Math.round(p.x), Math.round(p.y));      // a soft pull, every second stroke; treading water is silent
   }
-  p.lastStroke = stroke;
+  p.lastStroke = stroke; p.swamX = p.x; p.swamY = p.y;
   const row = DIR_ROW(p), col = Math.floor(now / (dash ? 70 : 140)) % 8, cellX = x - 16 * z, cellY = y - 18 * z + sinkOf(st, now) * z + bob, wl = y + 14 * z;
   const back = [-p.fx, -p.fy], fi = row * 8 + col;
   wearFx("back", e, sheet, fi, cellX, cellY, z, now, moving, back);

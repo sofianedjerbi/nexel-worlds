@@ -55,6 +55,17 @@ AT = """([x, y, z]) => { const p = HdLook.screenOf(x, y, z), k = cv.width / inne
 green = lambda c: c[1] > c[0] + 12 and c[1] > c[2] + 20   # (the meadow is 192, 212, 112: 20 over red exactly once the desktop's bloom no longer lit it)
 
 
+# A pond's water as words for a red: all 16 px one light colour says the water is drawn over something else than its
+# bed, and these say what the page holds there (#551)
+WATER = """([x, y]) => { const b = blocks.get(bkey(Math.floor(x / B), Math.floor(y / B)));
+  // (and the tile read, the pond's corner, north-west of the bridge: its bed, and the game's own picture of the water over
+  //  it, 4 px across its middle: all one colour there too says the picture is wrong, else what lays it on the water)
+  const at = () => { const wx = x - 1, wy = y - 1, v = waterView, c = WaterBed.column(wx, wy);
+    const px = v && waterCv ? [2, 6, 10, 14].map((i) => Array.from(waterCv.getContext('2d').getImageData(wx * P + i - v.x, wy * P + P / 2 - v.y, 1, 1).data).join(' ')).join(' / ') : 'none';
+    return `the tile read: ground ${gndAt(wx, wy)}, its bed ${WaterBed.depth(wx, wy)} deep, a column of ${c && c.length}, clear water ${WaterBed.on}, the water's picture from ${v && [v.x, v.y]}, ${waterCv && [waterCv.width, waterCv.height]} px, its px there ${px}`; };
+  return `the water's top ${Voxels.host.waterTop(x, y)}, the ground ${gndAt(x, y)}, its top ${topAt(x, y)}, standing at ${standAt(x, y)}, its block's ver ${b && b.ver}, water made at ${b && b.seaAt}, made ${b && Voxels.made(b)}, the water's picture ${Voxels.wver}, busy ${HdLook.busy}, bare ${HdLook.bare()}, zoom ${zoom}, the hour ${clock.phase}, ${at()}`; }"""
+
+
 def test_two_walls_side_by_side_touch_and_a_bridge_is_drawn(browser, server):
     """Built walls were a card a tile, drawn px for px: between two neighbours the meadow showed. They stand in the
     land, a tile wide (vox_style.js `flat`): across the join of two, at half their height, no px is the meadow's.
@@ -74,8 +85,12 @@ def test_two_walls_side_by_side_touch_and_a_bridge_is_drawn(browser, server):
         seen = [g.js(AT, p) for p in join]
         assert not any(green(c) for c in seen), seen
         top = g.js(f"Voxels.host.waterTop({x - 3}, {y + 3})")
-        deck, water = g.js(AT, [x - 2.5, y + 3.5, top]), g.js(AT, [x - 3.5, y + 2.5, top])
-        assert water[2] > water[0] + 12 and deck[0] > deck[2] + 20, (deck, water)          # (water over its bed: teal, blue 19 to 30 over red by which variant of the bed's wall is under it, voxpaint.js front: 20 was its edge, one place in four; the deck's planks: red far over blue)
+        deck = g.js(AT, [x - 2.5, y + 3.5, top])
+        # (the water: its tint, the median of 16 px over its tile, each channel: its picture's waves and glints move with
+        #  the clock, and a px under a crest is lighter, 151, 182, 161, whatever its tint: the median is the tint, #412)
+        reads = [g.js(AT, [x - 4 + (i + .5) / 4, y + 2 + (j + .5) / 4, top]) for j in range(4) for i in range(4)]
+        water = [sorted(r[c] for r in reads)[len(reads) // 2] for c in range(3)]
+        assert water[2] > water[0] + 12 and deck[0] > deck[2] + 20, str((deck, water, reads, g.js(WATER, [x - 3, y + 3])))          # (water over its bed: teal, blue 19 to 30 over red by which variant of the bed's wall is under it, voxpaint.js front: 20 was its edge, one place in four; the deck's planks: red far over blue)
     finally:
         g.page.close()
 
@@ -236,8 +251,9 @@ def test_a_built_house_has_its_roof_outside_and_is_open_inside(browser, server):
 
 def test_the_aim_goes_round_the_piece_as_it_is_drawn(browser, server):
     """Pointing at a chest (a card) and at a wall (a box in the land): the aim's corners go round what is drawn, not
-    round the old flat picture's place: the chest's own px (14 wide, 11 high), the wall's box (a tile wide, its cap
-    over its front)."""
+    round the old flat picture's place: the chest's own px (14 wide, 11 high), the wall's block that is aimed at (a tile
+    wide, one block high, its top over its front: a wall is blocks, #457, and the aim is one of them: corners round both
+    blocks of the wall are "way much taller than a block", the owner, #535)."""
     g = hd(browser, server)
     try:
         x, y = g.pos()
@@ -252,6 +268,33 @@ def test_the_aim_goes_round_the_piece_as_it_is_drawn(browser, server):
         g.page.keyboard.down("Shift"); g.page.mouse.move(q[0] + 1, q[1]); g.page.mouse.move(q[0], q[1]); g.until(f"(() => {{ const a = aimedTile(); return !!a && a.p.x === {x - 2} && a.p.y === {y - 1}; }})()")      # (Shift: take it down: the wall itself is aimed at)
         r = g.js("HdLook.aim"); g.page.keyboard.up("Shift")
         assert g.js("([x, y]) => { const a = aimedTile(); return a && a.p.x === x && a.p.y === y; }", [x - 2, y - 1]), "the pointer on a wall's front names the wall"
-        assert r and 5 * z <= r["w"] <= 8 * z and 12 * z <= r["h"] <= 22 * z and r["x"] - z <= q[0] <= r["x"] + r["w"] + z, (r, q)
+        assert r and 16 * z <= r["w"] <= 19 * z and 19 * z <= r["h"] <= 24 * z and r["x"] - z <= q[0] <= r["x"] + r["w"] + z, f"the aim {r}, the pointer {q}, zoom {z}"   # (16 px wide and the lean of its sides; the one block aimed at, the wall's top one: its 13 px up, and its top's 16 px seen from the south, 9 px: 22, the same 3 under and 2 over as the two blocks' 32 to 37 had, #535)
+    finally:
+        g.page.close()
+
+
+def test_a_block_beside_a_roof_shows_its_side(browser, server):
+    """Planks north, west and east of a roof block on their level: each keeps the side that faces the roof (a roof is
+    7 px of shingles and a pitch, it does not cover a side of 16), and the north one's is seen over the roof: wood,
+    where the meadow behind showed through (#492)."""
+    g = hd(browser, server)
+    try:
+        x, y = g.pos()
+        bx, by = x + 3, y - 4
+        g.rpc("dev_give", items={"plank": 3, "roof": 1})
+        blocks = [[bx + 1, by, 1, "plank"], [bx, by + 1, 1, "plank"], [bx + 2, by + 1, 1, "plank"], [bx + 1, by + 1, 1, "roof"]]
+        assert g.js(PUT, [blocks, [[bx + 1, by + 3, 0], [bx + 1, by - 2, 0]]]) == []
+        g.rpc("dev_teleport", x=x, y=y, z=0); g.arrive()
+        g.until(f"(([x, y]) => [[x + 1, y], [x, y + 1], [x + 2, y + 1], [x + 1, y + 1]].every(([i, j]) => (HdThings.at(i, j) || []).length))([{bx}, {by}]) && HdLook.win.a === 0", 1200)
+        made = g.js(MADE, 900)
+        g.rest()
+        sides = g.js("""([x, y]) => [[x + 1, y], [x, y + 1], [x + 2, y + 1]].map(([i, j]) => (HdThings.at(i, j) || []).filter((b) => b.z === 0 && b.h === 16)
+          .map((b) => [!!b.front, !!b.west, !!b.east]))""", [bx, by])
+        face = g.js(AT, [bx + 1.5, by + 1, .8])                               # (the north block's south side, 13 px up it: over the roof's shingles, which end 9 px up)
+        said = str(("sides [front, west, east] of the blocks north, west, east of the roof", sides, "the north one's side, 13 px up", face, "frames to make the land", made,
+                    "cells", g.js("([x, y]) => [[x + 1, y], [x, y + 1], [x + 2, y + 1], [x + 1, y + 1]].map(([i, j]) => JSON.stringify([...(Floors.cells(i, j) || new Map()).entries()]))", [bx, by])))
+        assert made >= 0 and [len(s) for s in sides] == [1, 1, 1], said
+        assert sides[0][0][0] and sides[1][0][2] and sides[2][0][1], said     # the side facing the roof: north block's front, west block's east, east block's west
+        assert not green(face) and face[0] > face[2] + 20, said               # wood (the planks' face), not the meadow behind the block
     finally:
         g.page.close()
