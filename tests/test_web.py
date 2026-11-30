@@ -14,8 +14,9 @@ pytestmark = pytest.mark.skipif(NODE is None, reason="node is not installed")
 
 
 def scripts() -> list[Path]:
-    """The scripts index.html loads, in order."""
-    names = re.findall(r'<script src="js/([\w.]+)"></script>', (WEB / "index.html").read_text())
+    """The scripts the page loads, in order (web/scripts.txt, named where index.html says: web_bundle.plain_page)."""
+    from nexel_worlds.web_bundle import plain_page
+    names = re.findall(r'<script src="js/([\w.]+)"></script>', plain_page(WEB))
     return [WEB / "js" / n for n in names]
 
 
@@ -35,3 +36,10 @@ def test_scripts_parse_together(tmp_path):
     bundle.write_text("\n".join(p.read_text() for p in scripts()))
     r = subprocess.run([NODE, "--check", str(bundle)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+def test_the_page_s_scripts_have_one_owner():
+    """index.html says where its scripts go and names none of them: their list and order are web/scripts.txt's alone, so a
+    module split in parts adds lines there, not to the page (#203: the page was 299 lines of its 300, most of them scripts)."""
+    page = (WEB / "index.html").read_text()
+    assert "<script src=" not in page and page.count("<!-- scripts.txt -->") == 1
