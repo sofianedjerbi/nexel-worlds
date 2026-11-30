@@ -262,11 +262,17 @@ UNSTAMPED = """([x0, y0, rows, levels]) => { const l = []; rows.forEach((row, j)
   if (ch !== '/' && tile(x, y) && (combAt(x, y) !== ch || floorAt(x, y) !== lv)) l.push(`${x},${y} ${combAt(x, y)} ${floorAt(x, y)} for ${ch} ${lv}`); }));
   return `${l.length} tiles not as stamped: ${l.slice(0, 8).join('; ')}`; }"""
 
+# The blocks the page holds under a stamp at (x0, y0), asked for again (as `known` asks the far land's): told of as they are now
+AGAIN = """([x0, y0, rows]) => { const w = Math.max(...rows.map((r) => r.length)), h = rows.length;
+  for (const b of blocks.values()) if (b.bx * B < x0 + w && (b.bx + 1) * B > x0 && b.by * B < y0 + h && (b.by + 1) * B > y0) b.at = -1e9; return 1; }"""
 
 def stamped(game, expr, arg):
     """Until the page holds a dev_stamp's tiles as stamped (`expr`, game.py STAMPED), then until the land is drawn. Not
     there within 8000 ms of the page's time: a red that names the tiles, never a way on (#606: the land before the
-    stamp read as the stamp's, as dev_col's was, #583)."""
+    stamp read as the stamp's, as dev_col's was, #583). The blocks under the stamp are asked for again first: a block of the
+    far land is told of a tile changed only when it comes again, 30 s on (tiles.js askFar, #530), and a stamp there was not on
+    the page in 8 s (far_things' meadow over its trees)."""
+    game.js(AGAIN, arg[:3])
     try:
         game._until(expr, 8000, arg)
     except NotYet as e:
