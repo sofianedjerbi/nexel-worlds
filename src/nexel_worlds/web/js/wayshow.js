@@ -30,7 +30,7 @@ function wayFrom(res, s, h) {
   const path = res.path.slice(i), solid = (c) => solidAt(c.x, c.y, c.z), digs = path.flatMap((p) => p.digs).filter(solid).map(press), first = path[1].digs.filter(solid).map(press)[0] || null;
   return {path, digs, next: digs[0] || null, now: first, sky: res.sky - i, trapped: res.trapped};
 }
-// For the land's painter (vox_style.js view.way): the floors of the way from its last block on ("x,y" -> level: they warm), and that floors off it are dimmed (cur: the way shown; genKey: what it was found for. The last one made is kept: `key`, `made`)
+// For the land's painter (vox_style.js view.way): the floors of the way from its last block on ("x,y" -> level: they warm), and that floors off it are dimmed (cur: the way shown; genKey: the key of its search. The last one made is kept: `key`, `made`)
 const WayLand = () => { let key = "", made = null; return (cur, genKey) => {
     if (!cur) return null; const k = genKey + "|" + cur.path.length + "|" + cur.digs.length; if (k === key) return made; key = k;
     let from = 0; cur.path.forEach((p, i) => { if (p.digs.some((c) => solidAt(c.x, c.y, c.z))) from = i; });
