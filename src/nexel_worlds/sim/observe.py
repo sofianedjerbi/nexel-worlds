@@ -13,6 +13,7 @@ def height_char(lv: int) -> str:
     return str(lv) if 0 <= lv <= 9 else chr(55 + min(lv, HIGH)) if lv > 9 else chr(96 - max(lv, LOW))
 
 
+from .climbing import STAIRS
 from .entities import CREATURES, Agent
 from .progress import level_of
 from .specs import LEGEND
@@ -23,20 +24,36 @@ class Observation:
 
     # -------------------------------------------------------- observation
 
+    def built_low(self, x, y, inside) -> int | None:
+        """How far down from the top of the tile's ground column its built cells go (a plank wall, its roof: not
+        stairs, taken whole), or None: no column built at its top, or the height shown is not that column's (a hill
+        over a cave, seen from outside). The game digs none of them but the top (storeys.py), as observe's built says."""
+        col = self.floors.at.get((x, y))
+        if not col:
+            return None
+        lv = self.world.level(x, y)
+        if not inside and self.top_seen(x, y) != lv:
+            return None
+        z = lv
+        while (cell := col.get(z)) is not None and cell[0] != STAIRS:
+            z -= 1
+        return z + 1 if z < lv else None
+
     def observe(self, a: Agent, consume_events=True) -> dict:
         R = VIEW_R
         ents = {}
         out_ents = []
+        here = self.height(a)      # (each body's dz: its height less yours, in layers - reach counts it, bodies.in_reach)
         for o in self.agents.values():
             if o is not a and o.online and abs(o.x - a.x) <= R and abs(o.y - a.y) <= R:
                 ents[(o.x, o.y)] = "P"
                 out_ents.append({"id": o.id, "kind": "agent", "name": o.name, "dx": o.x - a.x, "dy": o.y - a.y,
-                                 "hp": o.hp, "holding": self.best_weapon(o) or "nothing",
+                                 "dz": self.height(o) - here, "hp": o.hp, "holding": self.best_weapon(o) or "nothing",
                                  "doing": o.action.tool if o.action else "idle"})
         for c in self.creatures.values():
             if abs(c.x - a.x) <= R and abs(c.y - a.y) <= R:
                 ents.setdefault((c.x, c.y), CREATURES[c.kind]["char"])
-                out_ents.append({"id": c.id, "kind": c.kind, "dx": c.x - a.x, "dy": c.y - a.y, "hp": c.hp, **({"name": c.name} if c.name else {})})
+                out_ents.append({"id": c.id, "kind": c.kind, "dx": c.x - a.x, "dy": c.y - a.y, "dz": self.height(c) - here, "hp": c.hp, **({"name": c.name} if c.name else {})})
         out_ents.sort(key=lambda e: abs(e["dx"]) + abs(e["dy"]))
         grid, used = [], set()
         for y in range(a.y - R, a.y + R + 1):
@@ -70,6 +87,13 @@ class Observation:
                  for y in range(a.y - R, a.y + R + 1)]
         if all(set(r) <= {"0"} for r in roofs):
             roofs = None
+        # built, same window: where a tile's ground column holds built cells (a plank wall, a step: floors.py), the
+        # height of the lowest, as a height char; "-" where there is none. Only sent when any tile in view has one. The
+        # grid shows the land under them, and a built cell under another is not dug (storeys.py): what a screen draws.
+        built = ["".join("-" if (lo := self.built_low(x, y, inside)) is None else height_char(lo)
+                         for x in range(a.x - R, a.x + R + 1)) for y in range(a.y - R, a.y + R + 1)]
+        if all(set(b) <= {"-"} for b in built):
+            built = None
         items, signs = [], []
         for (x, y), pile in self.items.items():
             if abs(x - a.x) <= R and abs(y - a.y) <= R and pile:
@@ -97,6 +121,7 @@ class Observation:
             "grid": grid,
             **({"heights": heights} if heights else {}),
             **({"roofs": roofs} if roofs else {}),
+            **({"built": built} if built else {}),
             "legend": {ch: LEGEND[ch] for ch in sorted(used) if ch in LEGEND},
             "entities": out_ents[:20],
             "items": items[:15],

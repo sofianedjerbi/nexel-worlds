@@ -23,7 +23,7 @@ The license, as written in the packs' `read_me.txt`:
 
 From the packs, in this folder: the sheets this game uses (`nexel_worlds/art.py` lists them;
 `python tools/install_assets.py <the two zips>` copies them again after a pack update) and the tiles made from them: `gen.png`, `ash.png`,
-`water_deep.png`, `tilled_wet.png`, `deep_mask.png`, `fruit_bare.png`, `thin_fall.png`, `stump_thin.png`,
+`water_deep.png`, `tilled_wet.png`, `deep_mask.png`, `fruit_bare.png`, `thin_fall.png`, `stump_thin.png`, `fences_tall.png`,
 the cropped UI pieces (`panel.png`, `slot.png`, `slot_sel.png`, `cursor.png`, `cursor_point.png`) and the
 loading screen's running cat (`boot_cat.png`).
 

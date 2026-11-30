@@ -62,6 +62,7 @@ jobs:
       - uses: gitleaks/gitleaks-action@v3     # .gitleaks.toml: the default rules, less known false positives
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_VERSION: 8.30.1             # (the action's 8.24.3 skipped .gitleaks.toml's [[allowlists]]: the weekly scan of all history went red on music/'s "keys" track; 8.30.1 reads it, no leaks)
 
   bandit:
     name: SAST (bandit, medium+)

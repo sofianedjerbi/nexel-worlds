@@ -13,7 +13,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-from derived_art import largest_shape, thin_fall_sheet, thin_stump
+from derived_art import largest_shape, tall_fences, thin_fall_sheet, thin_stump
 from PIL import Image
 from pixel_art import gen_sheet
 
@@ -162,6 +162,7 @@ def build(sprites: Path, ui_zip: Path, out: Path = OUT):
 
     thin_fall_sheet(out).save(out / "thin_fall.png")
     thin_stump(out).save(out / "stump_thin.png")
+    tall_fences(out).save(out / "fences_tall.png")
 
     sheet, names = gen_sheet()
     sheet.save(out / "gen.png")
