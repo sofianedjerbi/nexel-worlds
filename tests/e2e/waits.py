@@ -260,7 +260,7 @@ STAMPED = """([x0, y0, rows, levels, roofs]) => rows.every((row, j) => [...row].
 UNSTAMPED = """([x0, y0, rows, levels]) => { const l = []; rows.forEach((row, j) => [...row].forEach((ch, i) => { const x = x0 + i, y = y0 + j;
   const lc = levels[j] && levels[j][i] !== undefined ? levels[j][i] : '0', lv = /[0-9]/.test(lc) ? +lc : lc === lc.toUpperCase() ? lc.charCodeAt(0) - 55 : 96 - lc.charCodeAt(0);
   if (ch !== '/' && tile(x, y) && (combAt(x, y) !== ch || floorAt(x, y) !== lv)) l.push(`${x},${y} ${combAt(x, y)} ${floorAt(x, y)} for ${ch} ${lv}`); }));
-  return `${l.length} tiles not as stamped: ${l.slice(0, 8).join('; ')}`; }"""
+  return `${l.length} tiles not as stamped (the stamp at ${x0},${y0}, ${rows.length} x ${Math.max(...rows.map((r) => r.length))}): ${l.slice(0, 8).join('; ')}`; }"""
 # ...and, for a red (#615), each block under the stamp: when it was asked for again, the answers since (page ms; AGAIN wraps
 # `onRegion`), its last coming (b.at); the first tile not as stamped: its tile events the page was told of (block, cause, tick;
 # AGAIN wraps `onEvent`), and the world's own word on it, asked on a socket of its own: the land the server holds there now

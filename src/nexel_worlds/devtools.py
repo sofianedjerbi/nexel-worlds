@@ -4,6 +4,7 @@ from .sim import DAY_TICKS, TICK_HZ
 from .sim.persistence import WALLS
 from .tiles import BLOCKS, GROUNDS
 
+STAMP_MAX = 200     # rows and columns of a stamp, at most
 STAMP_SKIP = "/"     # in a stamp's rows: this tile is left as it is. No tile's letter and no body's (tests/test_torch.py)
 
 
@@ -38,8 +39,11 @@ def dev_op(sim, agent, op: str, msg: dict) -> dict:
         levels = list(msg.get("levels") or [])  # optional rows of heights: as the agents see them (0-9, A-C, a-l below)
         roofs = list(msg.get("roofs") or [])    # optional rows of the rock over each tile (a cave), digits
         heads = list(msg.get("heads") or [])    # ...and of how many cells of that are empty over the floor, digits
-        for j, row in enumerate(list(msg.get("rows") or [])[:200]):
-            for i, ch in enumerate(str(row)[:200]):
+        rows = [str(r) for r in msg.get("rows") or []]
+        if len(rows) > STAMP_MAX or any(len(r) > STAMP_MAX for r in rows):   # (refused whole: its first 200 rows laid and the rest
+            return {"ok": False, "error": "too_big", "detail": f"a stamp is {STAMP_MAX} x {STAMP_MAX} at most, not {len(rows)} x {max(map(len, rows))}"}   # dropped without a word, #615)
+        for j, row in enumerate(rows):
+            for i, ch in enumerate(row):
                 lc = levels[j][i] if j < len(levels) and i < len(levels[j]) else "0"
                 lv = int(lc) if lc.isdigit() else ord(lc) - 55 if lc.isupper() else 96 - ord(lc)
                 rf = int(roofs[j][i]) if j < len(roofs) and i < len(roofs[j]) else 0
