@@ -6,5 +6,5 @@ def server_said(path, name=None) -> list[str]:
     if not path or not path.exists():
         return []
     lines = path.read_text(errors="replace").splitlines()
-    return ([ln[:200] for ln in lines if (name and name in ln) or "Traceback" in ln or "ERROR" in ln or "Error" in ln][-12:]
+    return ([ln[:200] for ln in lines if (name and name in ln) or "Traceback" in ln or "ERROR" in ln or "Error" in ln or "WARNING" in ln][-12:]
             + ["...the log's end:"] + [ln[:160] for ln in lines[-14:]])

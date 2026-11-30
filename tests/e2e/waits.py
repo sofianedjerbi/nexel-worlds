@@ -296,5 +296,5 @@ def stamped(game, expr, arg):
     try:
         game._until(expr, 8000, arg)
     except NotYet as e:
-        raise AssertionError(f"dev_stamp's tiles did not reach the page: {game.js(UNSTAMPED, arg[:4])}; {game.js(SERVER, arg[:4])}") from e
+        raise AssertionError(f"dev_stamp's tiles did not reach the page: {game.js(UNSTAMPED, arg[:4])}; {game.js(SERVER, arg[:4])}; it answered {getattr(game, 'answer', None)}; server: {game.said()}") from e
     game.settle("dirtyTiles.length === 0")
