@@ -54,7 +54,7 @@ def test_a_tool_at_its_end_breaks_with_a_word(game):
     game.until(f"meObs.self.used.hoe === {life - 1}")
     r = game.act("dig", dir="N", **{"with": "hoe"})           # the last tile it tills
     assert r and r.get("ok"), str(r) + game.js(STATE, "hoe")
-    game.until(f"(meObs.self.inventory.hoe || 0) === {had - 1} && !meObs.self.used.hoe")      # (it is gone, and the next of the stack is new)
+    game.until(f"(meObs.self.inventory.hoe || 0) === {had - 1} && !(meObs.self.used || {{}}).hoe")      # (it is gone, and the next of the stack is new; with nothing in use the world sends no `used` at all: sim/observe.py)
     game.until("$('toastt').textContent.includes('broke')")
     assert game.js("$('toastt').textContent") == "Your hoe broke", game.toast() + game.js(STATE, "hoe")
     assert game.inv("hoe") == had - 1
