@@ -23,6 +23,12 @@ class Observation:
 
     # -------------------------------------------------------- observation
 
+    def built_low(self, x, y) -> int | None:
+        """The lowest built cell of the tile's ground column (at or under its level: a roof over a room is not in it),
+        or None (observe's built layer)."""
+        col, lv = self.floors.at.get((x, y)), self.world.level(x, y)
+        return min((z for z in col if z <= lv), default=None) if col else None
+
     def observe(self, a: Agent, consume_events=True) -> dict:
         R = VIEW_R
         ents = {}
@@ -70,6 +76,12 @@ class Observation:
                  for y in range(a.y - R, a.y + R + 1)]
         if all(set(r) <= {"0"} for r in roofs):
             roofs = None
+        # built, same window: where a tile's ground column holds built cells (a plank wall, a step: floors.py), the
+        # height of the lowest, as a height char; "-" where there is none. Only sent when any tile in view has one. The
+        # grid shows the land under them, and a built cell under another is not dug (storeys.py): what a screen draws.
+        built = ["".join("-" if (lo := self.built_low(x, y)) is None else height_char(lo) for x in range(a.x - R, a.x + R + 1)) for y in range(a.y - R, a.y + R + 1)]
+        if all(set(b) <= {"-"} for b in built):
+            built = None
         items, signs = [], []
         for (x, y), pile in self.items.items():
             if abs(x - a.x) <= R and abs(y - a.y) <= R and pile:
@@ -97,6 +109,7 @@ class Observation:
             "grid": grid,
             **({"heights": heights} if heights else {}),
             **({"roofs": roofs} if roofs else {}),
+            **({"built": built} if built else {}),
             "legend": {ch: LEGEND[ch] for ch in sorted(used) if ch in LEGEND},
             "entities": out_ents[:20],
             "items": items[:15],
