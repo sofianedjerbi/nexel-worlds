@@ -12,6 +12,33 @@ const ToolArt = (() => {
   const C = {wood: [170, 121, 89], dark: [144, 98, 93], iron: [129, 129, 129], steel: [183, 183, 183], edge: [158, 170, 182], blade: [226, 232, 236], gold: [222, 178, 86]};
   const pad = document.createElement("canvas"); pad.width = pad.height = CELL * 8;
 
+  // The tool drawn `UP` times too big on `big`, onto the frame's pixels `d` (`was`: where the axe was; redraw)
+  function toolOnto(d, was, big, UP) {
+    const px = big.getImageData(0, 0, CELL * UP, CELL * UP).data, PAL = Object.values(C);
+    for (let y = 0; y < CELL; y++) for (let x = 0; x < CELL; x++) {
+      const votes = new Array(PAL.length).fill(0); let n = 0;
+      for (let sy = 0; sy < UP; sy++) for (let sx = 0; sx < UP; sx++) { const j = ((y * UP + sy) * CELL * UP + x * UP + sx) * 4;
+        if (px[j + 3] < 128) continue; n++;
+        let best = 0, bd = 1e9; PAL.forEach((c, q) => { const dd = (c[0] - px[j]) ** 2 + (c[1] - px[j + 1]) ** 2 + (c[2] - px[j + 2]) ** 2; if (dd < bd) { bd = dd; best = q; } });
+        votes[best]++; }
+      if (n < UP * UP * .42) continue;
+      const i = y * CELL + x; if (d[i * 4 + 3] && !was[i]) continue;          // never over the body or the arc: the tool passes behind
+      const c = PAL[votes.indexOf(Math.max(...votes))];
+      d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255; was[i] = 2;
+    }
+  }
+  // The body under where the axe lay, on the frame's pixels `d` (`all`: the axe's pixels; `key`: a pixel's colour; redraw)
+  function bodyThrough(d, was, all, key) {
+    // Where the axe lay over the body and the new tool does not, the body shows through: the commonest colour around.
+    for (let pass = 0; pass < 2; pass++) for (const i of all) {
+      if (was[i] === 2 || d[i * 4 + 3]) continue;
+      const x = i % CELL, y = Math.floor(i / CELL), seen = {}; let n = 0, best = null;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = (y + dy) * CELL + x + dx;
+        if ((dx || dy) && x + dx >= 0 && x + dx < CELL && y + dy >= 0 && y + dy < CELL && d[j * 4 + 3] && was[j] !== 2) { n++; const k = key(j); seen[k] = (seen[k] || 0) + 1; if (!best || seen[k] > seen[best]) best = k; } }
+      if (n >= 5) { const c = best.split(",").map(Number); d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255; }
+    }
+  }
+
   // One frame (48 x 48 RGBA, changed in place): the axe out, `kind` in.
   function redraw(d, kind) {
     const key = (i) => d[i * 4 + 3] ? d[i * 4] + "," + d[i * 4 + 1] + "," + d[i * 4 + 2] : null;
@@ -62,26 +89,8 @@ const ToolArt = (() => {
       shape([[tip - 3.2, 0], [tip - 2.2, -1.6], [tip + .6, 0], [tip - 2.2, 1.6]], C.steel);
       shape([[tip - 3.2, 0], [tip - 2.2, 1.6], [tip + .6, 0]], C.iron);
     }
-    const px = big.getImageData(0, 0, CELL * UP, CELL * UP).data, PAL = Object.values(C);
-    for (let y = 0; y < CELL; y++) for (let x = 0; x < CELL; x++) {
-      const votes = new Array(PAL.length).fill(0); let n = 0;
-      for (let sy = 0; sy < UP; sy++) for (let sx = 0; sx < UP; sx++) { const j = ((y * UP + sy) * CELL * UP + x * UP + sx) * 4;
-        if (px[j + 3] < 128) continue; n++;
-        let best = 0, bd = 1e9; PAL.forEach((c, q) => { const dd = (c[0] - px[j]) ** 2 + (c[1] - px[j + 1]) ** 2 + (c[2] - px[j + 2]) ** 2; if (dd < bd) { bd = dd; best = q; } });
-        votes[best]++; }
-      if (n < UP * UP * .42) continue;
-      const i = y * CELL + x; if (d[i * 4 + 3] && !was[i]) continue;          // never over the body or the arc: the tool passes behind
-      const c = PAL[votes.indexOf(Math.max(...votes))];
-      d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255; was[i] = 2;
-    }
-    // Where the axe lay over the body and the new tool does not, the body shows through: the commonest colour around.
-    for (let pass = 0; pass < 2; pass++) for (const i of all) {
-      if (was[i] === 2 || d[i * 4 + 3]) continue;
-      const x = i % CELL, y = Math.floor(i / CELL), seen = {}; let n = 0, best = null;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = (y + dy) * CELL + x + dx;
-        if ((dx || dy) && x + dx >= 0 && x + dx < CELL && y + dy >= 0 && y + dy < CELL && d[j * 4 + 3] && was[j] !== 2) { n++; const k = key(j); seen[k] = (seen[k] || 0) + 1; if (!best || seen[k] > seen[best]) best = k; } }
-      if (n >= 5) { const c = best.split(",").map(Number); d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255; }
-    }
+    toolOnto(d, was, big, UP);
+    bodyThrough(d, was, all, key);
   }
 
   // The sheet with the new rows under it: a canvas that stands in for the image (same width, taller).
