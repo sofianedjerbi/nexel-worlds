@@ -21,12 +21,21 @@ def observed(game, n):
     game.wait(f"__fresh >= {f0 + n}", timeout=15000)
 
 
+def missed_then_observed(game):
+    """Until a tick with you in it has come and been dropped from now on, then one more observe the page takes after
+    it: the page comes to the world's tile with that tick missed. (An observe alone could answer before the world's
+    next tick with you, and the page had missed none: dropped 0, #611. The two events in order, at any frame's length)"""
+    d0 = game.js("__dropped")
+    game.wait(f"__dropped > {d0}", timeout=15000)
+    observed(game, 1)
+
+
 def test_standing_a_tile_from_where_the_world_has_you_the_next_observe_puts_you_there(game):
     game.clear_area(6)
     x, y = game.pos()
     game.js(DROP)
     game.rpc("dev_teleport", x=x + 1, y=y, z=0)          # (a tile east, told in no tick: under the 4 tiles a far move is snapped by)
-    observed(game, 1)
+    missed_then_observed(game)
     m = game.js(MINE)
     assert m["dropped"] > 0 and m["at"] == [x + 1, y], m                     # your tile: the world's, an observe on
     game.wait(f"(() => {{ const p = ents.get('agent' + myId); return Math.abs(p.x - {x + 1}) < 1e-3 && Math.abs(p.y - {y}) < 1e-3; }})()", timeout=8000)
@@ -44,7 +53,7 @@ def test_walking_with_no_tick_that_has_you_the_page_ends_on_the_worlds_tile(game
             break
         game.sleep(100)
     s = game.server()
-    observed(game, 1)                                                        # one observe the page takes, after it
+    missed_then_observed(game)                                               # a tick of you missed, then one observe the page takes, after it
     m = game.js(MINE)
     assert m["dropped"] > 0 and s["x"] > x and m["at"] == [s["x"], s["y"]] and not m["walking"] and not m["pred"], (m, s)
     game.wait(f"(() => {{ const p = ents.get('agent' + myId); return Math.abs(p.x - {s['x']}) < 1e-3 && Math.abs(p.y - {s['y']}) < 1e-3; }})()", timeout=8000)
