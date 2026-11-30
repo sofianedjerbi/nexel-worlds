@@ -128,11 +128,15 @@ def test_what_the_audit_of_build_mode_found_is_mended(game):
     finally:
         kb.up("ArrowRight")
     game.js(f"Build.S.at = {{x: {x + 3}, y: {y + 1}}}")
+    # (the work is held for the drag, as if busy with another plan (build_work.js `working`): how many of the four were built
+    # before B was the machine's, none left on a runner whose frames are long, #589. Held, all four wait when you leave)
+    game.js("Build.S.working = true")
     kb.down("Space")
     for _ in range(3):
         kb.press("ArrowRight"); game.frames(2)                 # (a frame for each tile of the row; not press(): it waited for the page to be quiet,
     kb.up("Space")                                             #  the work too: on a slow runner all four were built before you left, none waited)
     game.press("b")                                            # out of the mode at once: the plans wait where they are
+    game.js("Build.S.working = false")                         # (the work is free again: out of the mode it begins nothing)
     left = game.js("Build.S.plans.size")
     # (the count and the line read at one moment: the plan begun was done between the two, "4 plans wait" asked of a line saying 3.
     # Some are waiting, how many is the machine's: each arrow of the drag waits for the page to be quiet, and on a runner the
