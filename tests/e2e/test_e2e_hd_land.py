@@ -89,7 +89,11 @@ def test_under_a_roof_an_xray_window_shows_your_floor_and_every_px_outside_it_is
     #  the game chose, read where it chooses it, the steps held or not)
     g.rest(); g.js("HdLook.hold = 200; window.__b0 = HdLook.builds")
     g.rpc("dev_teleport", x=x, y=y, z=z - 14)
-    g.wait(WIN % 35, timeout=20000)
+    try:
+        g.wait(WIN % 35, timeout=20000)
+    except Exception as e:                                           # (what the look had: its window, its work, where it has you)
+        raise AssertionError(f"{e}; " + g.js("(() => `window ${JSON.stringify({a: HdLook.win.a, n: HdLook.win.n})}, busy ${HdLook.busy}, level ${HdLook.level}, box ${HdLook.box}, `"
+                             " + `you ${JSON.stringify(myPos())} at ${JSON.stringify(ents.get('agent' + myId) && [ents.get('agent' + myId).x, ents.get('agent' + myId).y])}, hold ${HdLook.hold}, lands made ${HdLook.builds - __b0}, u ${HdLook.u}, tick ${clock.tick}, warm ${HdLook.warm}, part ${HdLook.part}, behind ${HdLook.back}, build ms ${HdLook.build}, frames ${window.__land ? __land.frame : '?'}`)()")) from e
     lag = g.js("[HdLook.lagF, HdLook.lagMs, HdLook.builds - __b0, HdLook.lag]"); g.js("HdLook.hold = null")
     g.rest()
     assert lag[0] <= 15 and lag[1] >= 5, str({"frames, fewest ms a frame for the land, lands made, ms": lag})
