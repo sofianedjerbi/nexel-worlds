@@ -72,6 +72,14 @@ RECIPES = {
         Recipe("hay", {"wheat": 3}, {"hay": 1}, 3),
         Recipe("trough", {"wood": 4}, {"trough": 1}, 5, "workbench"),
         Recipe("hob", {"stone": 8, "campfire": 1}, {"hob": 1}, 10, "workbench"),     # a clay dome round a fire: set down, it walks (sim/hob.py)
+        # the dishes of several things (#507): a salad by hand, the others at a campfire (a dish of one crop is the
+        # campfire's own work over time: works.py). What each gives back: tiles.py FOOD
+        Recipe("salad", {"lettuce": 2, "carrot": 1}, {"salad": 1}, 3),
+        Recipe("pumpkin_pie", {"pumpkin": 1, "wheat": 2, "egg": 1}, {"pumpkin_pie": 1}, 6, "campfire"),
+        Recipe("stew", {"meat": 1, "carrot": 1, "cauliflower": 1}, {"stew": 1}, 6, "campfire"),
+        Recipe("skewers", {"meat": 1, "eggplant": 1}, {"skewers": 1}, 4, "campfire"),
+        Recipe("meat_pie", {"meat": 1, "wheat": 2, "egg": 1}, {"meat_pie": 1}, 6, "campfire"),
+        Recipe("roast", {"meat": 2, "carrot": 2}, {"roast": 1}, 6, "campfire"),
     ]
 }
 

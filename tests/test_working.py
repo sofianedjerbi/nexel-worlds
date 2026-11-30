@@ -3,7 +3,7 @@
 from helpers import make, run
 
 from nexel_worlds.sim import sec
-from nexel_worlds.sim.constants import TICK_HZ
+from nexel_worlds.sim.constants import FOOD_MAX, TICK_HZ
 from nexel_worlds.works import FUEL, WORKS
 
 IRON = sec(WORKS["furnace"]["iron_ore"].s)
@@ -155,3 +155,43 @@ def test_those_near_are_told_when_one_is_made(world):
     steps(sim, IRON)
     said = [e for e in a.events if e["type"] == "works"]
     assert len(said) == 1 and said[0]["works"]["out"] == {"iron_ingot": 1}, said
+
+
+def test_a_campfire_cooks_the_dishes_of_one_crop(world):
+    """#507: two carrots a soup, two cauliflowers a soup, an eggplant roasted; each over time, as bread is."""
+    sim, a = world
+    sim.set_tile(a.x + 1, a.y, block="campfire")
+    a.add("wood", 3)
+    assert run(sim, a, "store", {"dir": "E", "item": "wood", "n": 3})["ok"]
+    for crop, dish in (("carrot", "carrot_soup"), ("cauliflower", "cauliflower_soup"), ("eggplant", "roast_eggplant")):
+        w = WORKS["campfire"][crop]
+        assert w.out == dish
+        a.add(crop, w.n)
+        assert run(sim, a, "store", {"dir": "E", "item": crop, "n": w.n})["ok"], crop
+        steps(sim, sec(w.s))
+        assert look(sim, a)["out"] == {dish: 1}, (crop, look(sim, a))
+        assert run(sim, a, "take", {"dir": "E", "item": dish})["ok"] and a.count(dish) == 1
+
+
+def test_the_dishes_of_several_things_are_made_at_a_campfire_and_feed_more_than_their_parts(world):
+    """#507: a salad by hand, the pies, the stew, the skewers and the roast within reach of a fire; a dish gives back
+    more than the same things eaten as they are."""
+    from nexel_worlds import tiles as T
+    sim, a = world
+    made = {"salad": None, "pumpkin_pie": "campfire", "stew": "campfire", "skewers": "campfire", "meat_pie": "campfire", "roast": "campfire"}
+    for name in made:
+        for item, n in T.RECIPES[name].inputs.items():
+            a.add(item, n)
+    assert run(sim, a, "craft", {"recipe": "stew"})["error"] == "need_station"
+    assert run(sim, a, "craft", {"recipe": "salad"})["ok"] and a.count("salad") == 1
+    sim.set_tile(a.x + 1, a.y, block="campfire")
+    for name, station in made.items():
+        r = T.RECIPES[name]
+        assert r.station == station, name
+        if station:
+            assert run(sim, a, "craft", {"recipe": name})["ok"] and a.count(name) == 1, name
+    parts = {**{d: T.RECIPES[d].inputs for d in made}, **{w.out: {k: w.n} for k, w in WORKS["campfire"].items() if w.out in T.DISHES}}
+    assert set(parts) == set(T.DISHES)
+    for dish, inputs in parts.items():
+        assert T.FOOD[dish] > sum(T.FOOD[k] * n for k, n in inputs.items()), dish
+    assert max(T.DISHES.values()) == FOOD_MAX and not {"stew", "skewers", "meat_pie", "roast", "pumpkin_pie"} & set(T.FEED)
