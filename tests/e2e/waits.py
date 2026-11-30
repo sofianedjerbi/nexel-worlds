@@ -261,13 +261,28 @@ UNSTAMPED = """([x0, y0, rows, levels]) => { const l = []; rows.forEach((row, j)
   const lc = levels[j] && levels[j][i] !== undefined ? levels[j][i] : '0', lv = /[0-9]/.test(lc) ? +lc : lc === lc.toUpperCase() ? lc.charCodeAt(0) - 55 : 96 - lc.charCodeAt(0);
   if (ch !== '/' && tile(x, y) && (combAt(x, y) !== ch || floorAt(x, y) !== lv)) l.push(`${x},${y} ${combAt(x, y)} ${floorAt(x, y)} for ${ch} ${lv}`); }));
   return `${l.length} tiles not as stamped: ${l.slice(0, 8).join('; ')}`; }"""
+# ...and, for a red (#615: which of three), each block under the stamp: when it was asked for again, the answers that came
+# since (page ms; `onRegion` wrapped by AGAIN), its last coming (b.at); and the world's own word on the first tile not as
+# stamped, asked on a socket of its own: the land the server holds there now
+SERVER = """async ([x0, y0, rows, levels]) => { const h = rows.length, w = Math.max(...rows.map((r) => r.length)), out = [];
+  for (const [k, b] of blocks) if (b.bx * B < x0 + w && (b.bx + 1) * B > x0 && b.by * B < y0 + h && (b.by + 1) * B > y0)
+    out.push(`${k} asked ${(window.__askedAt || {})[k]} came ${JSON.stringify((window.__came || new Map()).get(k) || [])} at ${Math.round(b.at)}${b.drawn ? ' drawn' : ''}`);
+  let t = null; rows.forEach((row, j) => [...row].forEach((ch, i) => { const lc = levels[j] && levels[j][i] !== undefined ? levels[j][i] : '0';
+    if (!t && ch !== '/' && tile(x0 + i, y0 + j) && (combAt(x0 + i, y0 + j) !== ch || String(floorAt(x0 + i, y0 + j)) !== lc)) t = [x0 + i, y0 + j]; }));
+  const said = !t ? 'no tile' : await new Promise((ok) => { const s = openSocket('/spectate'), X = Math.floor(t[0] / B) * B, Y = Math.floor(t[1] / B) * B, i = t[0] - X, j = t[1] - Y;
+    (window.__wallTimeout || setTimeout)(() => { ok('no answer'); s.close(); }, 3000);
+    s.onopen = () => s.send(JSON.stringify({op: 'region', x: X, y: Y, w: B, h: B, id: 1}));
+    s.onmessage = (m) => { const d = JSON.parse(m.data); if (d.type === 'reply' && d.rows) { ok(`${t}: ${d.rows[j][i]} ${d.levels[j].charCodeAt(i) - d.sea}`); s.close(); } }; });
+  return `now ${Math.round(performance.now())}; the world has ${said}; the blocks: ${out.join('; ')}`; }"""
 
 # The blocks the page holds under a stamp at (x0, y0), asked for again now, as the page asks for the land on its screen (a plain
 # region: always answered, where a far ask can be told "later", server.py): told of as they are now. (Only made stale, a block was
 # asked for when the far land's timer reached it, the nearest 4 a turn inside the far box: a phone's far hill never was)
 AGAIN = """([x0, y0, rows]) => { const w = Math.max(...rows.map((r) => r.length)), h = rows.length, now = performance.now();
+  if (!window.__came) { window.__came = new Map(); const f = onRegion; window.onRegion = (d) => { const k = bkey(d.x / B, d.y / B); __came.set(k, [...(__came.get(k) || []).slice(-3), Math.round(performance.now())]); return f(d); }; }
+  window.__askedAt = {};
   for (const [k, b] of blocks) if (b.bx * B < x0 + w && (b.bx + 1) * B > x0 && b.by * B < y0 + h && (b.by + 1) * B > y0) {
-    requested.set(k, now); b.at = now; sendSpec({op: "region", x: b.bx * B, y: b.by * B, w: B, h: B}); }
+    requested.set(k, now); b.at = now; __askedAt[k] = Math.round(now); sendSpec({op: "region", x: b.bx * B, y: b.by * B, w: B, h: B}); }
   return 1; }"""
 
 def stamped(game, expr, arg):
@@ -280,5 +295,5 @@ def stamped(game, expr, arg):
     try:
         game._until(expr, 8000, arg)
     except NotYet as e:
-        raise AssertionError(f"dev_stamp's tiles did not reach the page: {game.js(UNSTAMPED, arg[:4])}") from e
+        raise AssertionError(f"dev_stamp's tiles did not reach the page: {game.js(UNSTAMPED, arg[:4])}; {game.js(SERVER, arg[:4])}") from e
     game.settle("dirtyTiles.length === 0")
