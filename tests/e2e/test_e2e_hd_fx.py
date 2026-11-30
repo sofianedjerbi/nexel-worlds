@@ -6,6 +6,12 @@ import pytest
 
 from test_e2e_hd_sun import hd
 
+# The events the page hears from now on (their type, and an xp's name and n), for a red's words
+SEEN = """(() => { window.__heard = []; const f = onEvent; window.onEvent = (e) => { __heard.push(e.type + (e.type === 'xp' ? ` ${e.name} ${e.n}` : '')); return f(e); }; return 1; })()"""
+# ...and what the page had when no orb came: your doing, what is asked and unanswered, the tile south of you, the orbs
+ORBS = """(() => { const p = myPos(); return `your action ${JSON.stringify(meObs && meObs.self.action)}, myAction ${JSON.stringify(myAction)}, pendingAct ${JSON.stringify(pendingAct)}, `
+  + `asked and unanswered ${Object.keys(pending).length}, held ${meObs && meObs.self.held}, the tile south ${combAt(p.x, p.y + 1)}, heard ${JSON.stringify(__heard)}, `
+  + `orbs ${orbs.length}, HdFx.last ${JSON.stringify(HdFx.last)}, tick ${clock.tick}`; })()"""
 COW_AT = """(id) => { const q = ents.get('cow' + id); return q ? HdLook.screenOf(q.x + .5, q.y + .5, floorAt(q.tx, q.ty)) : null; }"""
 # the px of the picture a tile's flames would be in, CSS px [x0, y0, x1, y1]: over the tile, two tiles high
 FLAMES = """([x, y]) => { const a = HdLook.screenOf(x, y + 1, floorAt(x, y)), b = HdLook.screenOf(x + 1, y + 1, floorAt(x, y)); if (!a || !b) return -1;
@@ -46,8 +52,12 @@ def test_a_tree_falls_and_ore_sends_orbs(game):
     game.hold_item("pickaxe")
     game.stamp(0, 1, ["*"])
     game.face(0, 1)
+    game.js(SEEN)
     game.press("x", 0)
-    game.wait("HdFx.last.orbs > 0", 6000)
+    try:
+        game.wait("HdFx.last.orbs > 0", 6000)
+    except Exception as e:                                       # (what the page had: your doing, the tile dug, the events since the key)
+        raise AssertionError(f"{e}; " + game.js(ORBS)) from e
 
 
 def test_a_burning_fence_has_flames(game):
