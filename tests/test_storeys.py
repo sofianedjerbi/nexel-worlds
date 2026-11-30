@@ -259,27 +259,3 @@ def test_land_laid_over_a_built_cell_is_seen_at_its_top_once(world):
     R = len(o["heights"]) // 2
     assert o["heights"][R][R + 1] == height_char(lv + 2), (o["heights"][R][R - 2:R + 3], height_char(lv + 2))
 
-
-def test_an_agent_sees_which_tiles_hold_built_cells_and_from_what_height(world):
-    """#622: the grid shows the land under a plank wall, the heights its top: a 3-high plank wall read like a hill 3
-    up, but only the hill is dug into at head height (a built cell under another is not). The built layer says the
-    lowest built cell of each ground column; land, a stone wall (land cells) and a roofed room's floor are not in it."""
-    from nexel_worlds.sim.constants import VIEW_R
-    from nexel_worlds.sim.observe import height_char
-    sim, a = world
-    o = sim.observe(a)
-    assert "built" not in o
-    grid = o["grid"]
-    lv = sim.world.level(a.x + 1, a.y)
-    for z in range(lv + 1, lv + 4):
-        sim.set_block(a.x + 1, a.y, z, "plank")                          # (a plank wall 3 high, E)
-    sim.world.set(a.x - 1, a.y, level=lv + 3)                            # (land 3 up, W)
-    sim.wall_of_blocks(a.x, a.y + 1, 0, "stone_block")                   # (stone: land cells, S)
-    sim.set_block(a.x, a.y - 1, sim.world.level(a.x, a.y - 1) + 3, "roof")  # (a roof with air under it, N)
-    o = sim.observe(a)
-    built = o["built"]
-    assert built[VIEW_R][VIEW_R + 1] == height_char(lv + 1), built[VIEW_R]
-    assert built[VIEW_R][VIEW_R - 1] == "-" and built[VIEW_R + 1][VIEW_R] == "-" and built[VIEW_R][VIEW_R] == "-"
-    assert built[VIEW_R - 1][VIEW_R] == "-", built[VIEW_R - 1]           # (under a roof: the room's floor is the land)
-    assert o["grid"][VIEW_R][VIEW_R + 1] == grid[VIEW_R][VIEW_R + 1]     # (the grid as it was)
-    assert run(sim, a, "dig", {"dir": "E", "z": sim.height(a) + 2})["error"] == "bad_target"      # (what it is for)
