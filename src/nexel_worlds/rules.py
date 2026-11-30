@@ -20,6 +20,7 @@ from .floors import KINDS
 from .landblocks import LAND_BLOCKS
 from .sim import constants as C
 from .sim.climbing import CLIMB, RISE
+from .sim.durability import LIFE
 from .sim.entities import CREATURES
 from .sim.leaping import LEAP_G, LEAP_TOP
 from .sim.persistence import WALLS
@@ -61,7 +62,7 @@ def rules_table() -> dict:
         "land_blocks": list(LAND_BLOCKS),
         "renamed": dict(WALLS),     # (an item of before and what it is now: a bar slot saved under the old name keeps its place, ui.js slotOrder, #460)
         "food": T.FOOD, "feed": T.FEED, "weapons": T.WEAPONS, "tools": {k: list(v) for k, v in T.TOOLS.items()}, "crops": T.CROPS,
-        "wear": T.WEAR, "slots": list(SLOTS),
+        "wear": T.WEAR, "slots": list(SLOTS), "life": LIFE,
         "hp_max": C.HP_MAX, "food_max": C.FOOD_MAX, "sprint_food": C.SPRINT_FOOD, "can_size": C.CAN_SIZE,
         "pace": C.PACE, "swim_pace": C.SWIM_PACE, "eat_pace": C.EAT_PACE, "flee_stride": C.FLEE_STRIDE, "spring_s": C.SPRING_S,
         "aside": list(C.ASIDE), "meanwhile": list(C.MEANWHILE),

@@ -68,6 +68,8 @@
   .slot .c { position:absolute; right:-6px; bottom:-8px; font-size:18px; line-height:18px; color:#fff8e8; text-shadow:var(--rim); }
   .slot .lvl { position:absolute; left:8px; right:8px; bottom:5px; height:4px; background:#5b4038; border-radius:2px; overflow:hidden; }
   .slot .lvl i { display:block; height:100%; background:#7fd3e6; }
+  :is(.slot, .cell) .wearbar { position:absolute; left:8px; right:8px; bottom:5px; height:4px; background:#3d2a3a; border-radius:2px; overflow:hidden; pointer-events:none; }      /* what is left of a worn tool or piece of armour (worn.js, #505) */
+  .wearbar i { display:block; height:100%; }
   .slot .k { position:absolute; left:-5px; top:-7px; font-size:18px; line-height:18px; color:#f6e3bf; text-shadow:var(--rim-key); }   /* (its key: quieter than the count) */
   .slot:hover .tip { display:block; }
   .tip { display:none; position:absolute; bottom:46px; left:50%; transform:translateX(-50%); white-space:nowrap; background:var(--paper); border:2px solid var(--ink); padding:2px 7px; pointer-events:none; z-index:3; }
