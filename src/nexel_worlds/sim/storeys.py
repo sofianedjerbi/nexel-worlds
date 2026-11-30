@@ -67,10 +67,10 @@ class Storeys:
         """...as it is sent: the heights where it changes (cells.col_runs)."""
         return col_runs(self.land_col(x, y))
 
-    def land_roof(self, x, y) -> int:
-        """How far up the land goes over the tile's lowest ground (a cave: 0 under the sky, or under a built floor)."""
-        c = self.land_col(x, y)
-        return col_top(c) - col_floor(c)
+    def top_seen(self, x, y) -> int:
+        """The tile's height seen from outside the caves: its level, or the land's top over a cave floor, once (level
+        plus the land's depth counted the land over a built cell under it twice, #585)."""
+        return max(self.world.level(x, y), col_top(self.land_col(x, y)))
 
     def thing(self, x, y, z) -> str:
         """What stands at height z of the tile: on a built block, what was put on it; on the ground, the tile's own."""
