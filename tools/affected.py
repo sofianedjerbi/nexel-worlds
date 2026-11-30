@@ -5,7 +5,8 @@
 Changed files: those given, or `git diff --name-only main...HEAD` plus the working tree's changes and new files.
 Printed: the e2e test files to run (and the unit test files), one a line. The map is static, built each time:
 - a web/js file: the e2e tests whose text names one of the globals it makes (top-level const/let/var/function/class,
-  window.X =; names of 4 letters or more, or a module's of 3: Nyx) or the file itself ("hd_sun.js"); an hd*.js or vox_*.js file: and every
+  window.X =; names of 4 letters or more, or a module's of 3: Nyx) or the file itself ("hd_sun.js": in its code or in its
+  words, a docstring's "tool_art.js draws each" is the test saying whose work it checks, #563); an hd*.js or vox_*.js file: and every
   test_e2e_hd*.py; and the unit tests naming the file (a vox_* file: those naming vox_, test_vox_layer.py); a part of
   another (its globals used by that one file alone: hd_cards.js's HdCards by hd_things.js, build_do.js's by build.js):
   and what that file selects (the tests name the whole: a part's change ran none of them);
@@ -134,6 +135,7 @@ def affected(changed, root: Path = ROOT, why=None):
     e2e, unit, quick = set(), set(), False
     why = {} if why is None else why
     E, U = tests(root, "e2e"), tests(root, "unit")
+    said = {t: (root / t).read_text(errors="replace") for t in E}      # an e2e test's whole text, its docstrings and comments too
 
     def add(s, f, reason):
         s.add(f)
@@ -173,7 +175,7 @@ def affected(changed, root: Path = ROOT, why=None):
                         add(e2e, E2E + t, f"{name}: what the pointer names")
             names = globals_of((root / f).read_text(errors="replace")) if (root / f).exists() else set()
             for t, text in E.items():
-                hit = mentions(text, names) or ([name] if named(text, name) else [])
+                hit = mentions(text, names) or ([name] if named(said[t], name) else [])   # (its file's name, in the test's words too)
                 if hit:
                     add(e2e, t, f"{name}: {hit[0]}")
             for t, text in U.items():

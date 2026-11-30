@@ -48,6 +48,18 @@ def test_a_js_change_asks_for_the_tests_that_use_its_globals_not_those_that_only
     assert A.affected(["src/nexel_worlds/web/js/game.js"], r2)[0] == []          # (game.js("..."): the test's method, not the file)
 
 
+def test_a_script_named_in_a_test_s_words_asks_for_that_test(tmp_path):
+    """(#563: tool_art.js makes ToolArt alone, which no test calls; the tests of its swings name the file in their
+    docstrings, and its change ran no browser test)"""
+    r = repo(tmp_path, {"src/nexel_worlds/web/js/tool_art.js": "const ToolArt = {};\n",
+                        "tests/e2e/test_e2e_swings.py": 'def test_a(game):\n    """tool_art.js draws each on the axe\'s frames"""\n    game.js("1")\n',
+                        "tests/e2e/test_e2e_note.py": 'def test_b(game):\n    game.js("1")     # (the pickaxe: tool_art.js)\n',
+                        "tests/e2e/test_e2e_word.py": '"""ToolArt and the art of tools"""\ndef test_c(game):\n    game.js("1")\n'})
+    assert A.affected(["src/nexel_worlds/web/js/tool_art.js"], r)[0] == ["tests/e2e/test_e2e_note.py", "tests/e2e/test_e2e_swings.py"]
+    real = A.affected(["src/nexel_worlds/web/js/tool_art.js"], ROOT)[0]
+    assert "tests/e2e/test_e2e_races.py" in real and "tests/e2e/test_e2e_gear_tiers.py" in real, real
+
+
 def test_the_hd_look_css_python_and_test_files_fall_back_to_their_sets(tmp_path):
     r = repo(tmp_path, {"src/nexel_worlds/web/js/vox_water.js": "const VoxWater = {};\n",
                         "tests/e2e/test_e2e_hd_sky.py": "def test_a(g): pass\n", "tests/e2e/test_e2e_menu.py": "def test_m(g): pass\n",

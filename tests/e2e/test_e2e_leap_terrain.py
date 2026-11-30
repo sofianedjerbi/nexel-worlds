@@ -186,6 +186,13 @@ def test_running_uphill_with_the_jump_key_never_meets_a_step_s_face(game, prof):
     assert not game.errors, game.errors
 
 
+# The water of a run poured at (x, y), the pour's tile and the seven north of it: the page's (each tile's cells, height: level;
+# Flow's count of changes) and the world's (your observation's grid: "~" where water runs), as a string
+RUN = """async ([x, y]) => { const o = (await rpc('observe', {})).obs, g = o.grid, R = (g.length - 1) / 2, me = o.self, ds = [0, 1, 2, 3, 4, 5, 6, 7];
+  return "the page's run: " + ds.map((d) => JSON.stringify([...(Flow.col(x, y - d) || [])])).join(" ") + " (Flow.ver " + Flow.ver + "); the world's: "
+    + ds.map((d) => (g[R + y - d - me.y] || "")[R + x - me.x] || "?").join("") + " (you at " + me.x + "," + me.y + ", the page has you at " + JSON.stringify(myPos()) + ")"; }"""
+
+
 def test_a_leap_into_running_water_deep_enough_to_swim_in_shows_no_cost(game):
     """(#438) Off a ledge six high into poured water eight deep: the world takes no hearts for a fall into water you
     swim in, running water too (sim/movement.py fell, waters.py wading). The page showed the fall's cost as you landed
@@ -195,8 +202,11 @@ def test_a_leap_into_running_water_deep_enough_to_swim_in_shows_no_cost(game):
     x, y = game.pos()
     try:
         game.give(watering_can=1)
-        game.act("water", dir="E", **{"with": "watering_can", "pour": True})
-        game.until(f"Flow.at({x + 1}, {y}, 1) === 8 && Flow.at({x + 1}, {y - 7}, 1) === 1", 2400)      # (all of the run, its thin end too)
+        poured = game.act("water", dir="E", **{"with": "watering_can", "pour": True})
+        try:
+            game.until(f"Flow.at({x + 1}, {y}, 1) === 8 && Flow.at({x + 1}, {y - 7}, 1) === 1", 2400)      # (all of the run, its thin end too)
+        except AssertionError as e:     # (#565: what the pour was told, the run the page has and the one the world has, to tell a pour refused from water events missed)
+            raise AssertionError(f"{e}; the pour's answer: {json.dumps(poured)}; " + game.js(RUN, [x + 1, y])) from e
         game.rpc("dev_col", tiles=[[x + i, y + j] for i in range(-3, 1) for j in (-1, 0, 1)], col=[6])
         game.rpc("dev_col", tiles=[[x + 2, y + j] for j in (-1, 0, 1)], col=[8])       # (a wall past the water: the leap ends on the stream's tile however long a frame carries it)
         game.rpc("dev_teleport", x=x - 2, y=y, z=6); game.arrive(); game.face(1, 0); game.rest()
