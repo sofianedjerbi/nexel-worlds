@@ -10,6 +10,15 @@
 // only planned the next goes on top of the plan (`cell`). E and Q move the ghost one level (build.js `stops`).
 // Drawn with the cursor's keys (prompts.js `build`): the HD look's marks pass, places by HdLook.screenOf. The HD look hands what a painter of marks needs (`HdLook.art()`: an art px, a place's px, is a place behind land): a ghost
 // behind a wall keeps one px in two there, fainter (not drawn through the wall, as if in front of it).
+// where a place of the screen is on a face (a, b, c, d its corners there) -> [s, t], 0 to 1 across it (the bilinear map turned round)
+function faceSpot(p, a, b, c, d) {
+  const cl = (v) => Math.max(0, Math.min(.999, v));
+  const e = [b[0] - a[0], b[1] - a[1]], f = [d[0] - a[0], d[1] - a[1]], g = [a[0] - b[0] + c[0] - d[0], a[1] - b[1] + c[1] - d[1]], h = [p[0] - a[0], p[1] - a[1]], X = (m, n) => m[0] * n[1] - m[1] * n[0];
+  const k2 = X(g, f), k1 = X(e, f) + X(h, g), k0 = X(h, e), s = (v) => { const dx = e[0] + g[0] * v, dy = e[1] + g[1] * v; return Math.abs(dx) > Math.abs(dy) ? (h[0] - f[0] * v) / dx : (h[1] - f[1] * v) / (dy || 1e-9); };
+  if (Math.abs(k2) < 1e-9) { const v = -k0 / (k1 || 1e-9); return [cl(s(v)), cl(v)]; }
+  const w = Math.sqrt(Math.max(0, k1 * k1 - 4 * k0 * k2)), v1 = (-k1 - w) / (2 * k2), u1 = s(v1), v2 = (-k1 + w) / (2 * k2);
+  return u1 >= -.01 && u1 <= 1.01 && v1 >= -.01 && v1 <= 1.01 ? [cl(u1), cl(v1)] : [cl(s(v2)), cl(v2)];
+}
 const BuildGhost = (() => {
   const paints = new Map(), RED = [232, 85, 74], MOST = 9;
   // the next free cell from z up, over the blocks planned on that tile
@@ -29,15 +38,6 @@ const BuildGhost = (() => {
   // the faces of the cell: its corners a, b, c, d (a: its paint's top left, a to b its paint's columns, a to d its rows), the cell beyond it. The top, then the sides as the land's walls (its front's paint)
   const FACES = [["T", [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], [0, 0, 1]], ["S", [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], [0, 1, 0]], ["N", [[1, 0, 1], [0, 0, 1], [0, 0, 0], [1, 0, 0]], [0, -1, 0]],
     ["W", [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]], [-1, 0, 0]], ["E", [[1, 1, 1], [1, 0, 1], [1, 0, 0], [1, 1, 0]], [1, 0, 0]]];
-  const cl = (v) => Math.max(0, Math.min(.999, v));
-  // where a place of the screen is on a face (a, b, c, d its corners there) -> [s, t], 0 to 1 across it (the bilinear map turned round)
-  function onFace(p, a, b, c, d) {
-    const e = [b[0] - a[0], b[1] - a[1]], f = [d[0] - a[0], d[1] - a[1]], g = [a[0] - b[0] + c[0] - d[0], a[1] - b[1] + c[1] - d[1]], h = [p[0] - a[0], p[1] - a[1]], X = (m, n) => m[0] * n[1] - m[1] * n[0];
-    const k2 = X(g, f), k1 = X(e, f) + X(h, g), k0 = X(h, e), s = (v) => { const dx = e[0] + g[0] * v, dy = e[1] + g[1] * v; return Math.abs(dx) > Math.abs(dy) ? (h[0] - f[0] * v) / dx : (h[1] - f[1] * v) / (dy || 1e-9); };
-    if (Math.abs(k2) < 1e-9) { const v = -k0 / (k1 || 1e-9); return [cl(s(v)), cl(v)]; }
-    const w = Math.sqrt(Math.max(0, k1 * k1 - 4 * k0 * k2)), v1 = (-k1 - w) / (2 * k2), u1 = s(v1), v2 = (-k1 + w) / (2 * k2);
-    return u1 >= -.01 && u1 <= 1.01 && v1 >= -.01 && v1 <= 1.01 ? [cl(u1), cl(v1)] : [cl(s(v2)), cl(v2)];
-  }
   // the block in the cell whose top is z, on g: at(x, y, z) -> its place there, u: an art px there. Every face of it the eye sees (turned to it on the screen, no block beside it): its top, its front,
   // a side (not its top and front alone: a block put by a block's side, off to a side of the screen, would have no side)
   function block(g, at, u, x, y, z, item, a, red, behind) {
@@ -47,9 +47,9 @@ const BuildGhost = (() => {
       for (let J = Math.ceil(Math.min(...ys) / u - .5); (J + .5) * u < Math.max(...ys); J++) { const Y = J * u, yc = Y + u / 2; let l = 1e9, r = -1e9;
         for (let n = 0; n < 4; n++) { const A = q[n], B = q[(n + 1) % 4]; if ((A[1] <= yc) === (B[1] <= yc)) continue; const xi = A[0] + (B[0] - A[0]) * (yc - A[1]) / (B[1] - A[1]); l = Math.min(l, xi); r = Math.max(r, xi); }
         if (!(r > l)) continue;
-        const [s0, t0] = onFace([(l + r) / 2, yc], ...q), hid = !!behind && behind(...[0, 1, 2].map((i) => W[0][i] + (W[1][i] - W[0][i]) * s0 + (W[3][i] - W[0][i]) * t0));
+        const [s0, t0] = faceSpot([(l + r) / 2, yc], ...q), hid = !!behind && behind(...[0, 1, 2].map((i) => W[0][i] + (W[1][i] - W[0][i]) * s0 + (W[3][i] - W[0][i]) * t0));
         g.globalAlpha = hid ? a * .6 : a;
-        for (let I = Math.ceil(l / u - .5); (I + .5) * u < r; I++) { const X = I * u; if (hid && ((I >> 1) + (J >> 1)) % 2) continue; const [S, T] = onFace([X + u / 2, yc], ...q), v = px[(row0 + Math.floor(T * rows)) * 16 + Math.floor(S * 16)], c3 = [v & 255, (v >> 8) & 255, (v >> 16) & 255].map((w, i) => (red ? (w + RED[i]) >> 1 : w));
+        for (let I = Math.ceil(l / u - .5); (I + .5) * u < r; I++) { const X = I * u; if (hid && ((I >> 1) + (J >> 1)) % 2) continue; const [S, T] = faceSpot([X + u / 2, yc], ...q), v = px[(row0 + Math.floor(T * rows)) * 16 + Math.floor(S * 16)], c3 = [v & 255, (v >> 8) & 255, (v >> 16) & 255].map((w, i) => (red ? (w + RED[i]) >> 1 : w));
           g.fillStyle = `rgb(${c3.join()})`; g.fillRect(X, Y, u, u); } } };
     for (const [f, C, [nx, ny, nz]] of FACES) {
       const W = C.map(([i, j, k]) => [x + i, y + j, z - 1 + k]), q = W.map((w) => at(...w));
