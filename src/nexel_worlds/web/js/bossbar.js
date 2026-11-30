@@ -54,6 +54,28 @@ function bossBar(now) {
   drawBossBar(now);
 }
 
+// The bar itself: out from the middle, then filled, its lost part lagging behind, sparks off it in its second phase
+// (r: a rectangle in art px; the rest: drawBossBar's own measures of this frame)
+function bbBar(r, {now, e, W, cx, x0, by, bh, iw, fill, fillK, hp, max, flash, ph, shake, since, last}) {
+  const half = Math.round(W / 2 * bbClamp((e - 750) / 350));
+  if (half > 0) {
+    r(cx - half, by, half * 2, bh, flash ? BB_WHITE : BB_INK); r(cx - half + 1, by + 1, half * 2 - 2, bh - 2, flash ? BB_WHITE : BB_TROUGH);
+    if (e < 1120) { r(cx - half, by - 1, 2, bh + 2, BB_WHITE); r(cx + half - 2, by - 1, 2, bh + 2, BB_WHITE); }
+  }
+  if (!flash && fillK > 0) {
+    const cols = ph ? BB_RAGE : BB_ROSE, y = by + 1 + Math.abs(shake), h = bh - 2;
+    const lag = BB.hits.reduce((m, h0) => Math.max(m, h0.from - (h0.from - h0.to) * bbClamp((now - h0.at - 350) / 400)), hp);
+    if (fillK >= 1) r(x0 + 1 + fill, y, Math.round(iw * lag / max) - fill, h, BB_LAG);
+    r(x0 + 1, y, fill, h, cols[0]); r(x0 + 1, y, fill, 1, cols[1]); r(x0 + 1, y + h - 1, fill, 1, cols[2]);
+    if (fillK < 1) r(x0 + fill - 1, y, 2, h, BB_WHITE);
+    else if (since < 110) r(x0 + 1 + fill, y, Math.round(iw * last.from / max) - fill, h, BB_WHITE);
+    if (ph) for (let i = 0; i < 9; i++) {                 // sparks rising off it
+      const k = ((now + bbHash(i) * 900) % 900) / 900;
+      r(x0 + 1 + Math.round(bbHash(i * 3) * fill), by - Math.round(k * 9), 1, 1, [BB_RAGE[1], BB_GOLD, "#ffd27a"][i % 3]);
+    }
+  }
+}
+
 function drawBossBar(now) {
   const cv = $("bossbar"), dpr = window.devicePixelRatio || 1;
   cv.style.display = "block";
@@ -93,25 +115,7 @@ function drawBossBar(now) {
   // the bar: out from the middle, then filled; gone in bits when it dies
   const iw = W - 2, fillK = e < 1100 ? 0 : e < 1900 ? bbClamp((e - 1100) / 800) : 1;
   const fill = Math.round(iw * Math.min(fillK, hp / max));
-  if (dead === null || dead < 260) {
-    const half = Math.round(W / 2 * bbClamp((e - 750) / 350));
-    if (half > 0) {
-      r(cx - half, by, half * 2, bh, flash ? BB_WHITE : BB_INK); r(cx - half + 1, by + 1, half * 2 - 2, bh - 2, flash ? BB_WHITE : BB_TROUGH);
-      if (e < 1120) { r(cx - half, by - 1, 2, bh + 2, BB_WHITE); r(cx + half - 2, by - 1, 2, bh + 2, BB_WHITE); }
-    }
-    if (!flash && fillK > 0) {
-      const cols = ph ? BB_RAGE : BB_ROSE, y = by + 1 + Math.abs(shake), h = bh - 2;
-      const lag = BB.hits.reduce((m, h0) => Math.max(m, h0.from - (h0.from - h0.to) * bbClamp((now - h0.at - 350) / 400)), hp);
-      if (fillK >= 1) r(x0 + 1 + fill, y, Math.round(iw * lag / max) - fill, h, BB_LAG);
-      r(x0 + 1, y, fill, h, cols[0]); r(x0 + 1, y, fill, 1, cols[1]); r(x0 + 1, y + h - 1, fill, 1, cols[2]);
-      if (fillK < 1) r(x0 + fill - 1, y, 2, h, BB_WHITE);
-      else if (since < 110) r(x0 + 1 + fill, y, Math.round(iw * last.from / max) - fill, h, BB_WHITE);
-      if (ph) for (let i = 0; i < 9; i++) {                 // sparks rising off it
-        const k = ((now + bbHash(i) * 900) % 900) / 900;
-        r(x0 + 1 + Math.round(bbHash(i * 3) * fill), by - Math.round(k * 9), 1, 1, [BB_RAGE[1], BB_GOLD, "#ffd27a"][i % 3]);
-      }
-    }
-  }
+  if (dead === null || dead < 260) bbBar(r, {now, e, W, cx, x0, by, bh, iw, fill, fillK, hp, max, flash, ph, shake, since, last});
   const bits = (at, n, x, y, cols, seed, spread) => {      // pixel bits flying off and falling
     const dt = (now - at) / 1000; if (dt < 0 || dt > 1.2) return;
     for (let i = 0; i < n; i++) {
