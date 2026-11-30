@@ -17,26 +17,42 @@
 // is no trap ("the escape detection triggers when swimming between canyons": you swim along it).
 // The land is read as it is now: a block broken on the way is not gone for the steps after it (but nobody stands on
 // one). The way is found again each time the land changes, and its first move is always true.
+// (WayOut's parts that hold nothing of a search, beside it: what is out, the game's step, the heap, a way's list, whether a way holds, its moves)
+// out: under the open sky and not walled in (of the 49 tiles round it, 12 at most stand higher than a hop), nor at
+// the bottom of a gorge or a wide pit (of 49 tiles looked at 9 around, half at most stand over three higher: the
+// river between two cliffs of twelve was "out", and nothing was ever shown to who fell in)
+function wayOpen(W, x, y, z) {
+  if (W.top(x, y) > z) return false;
+  let n = 0; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (W.top(x + i, y + j) > z + 1 && ++n > 12) return false;
+  n = 0; for (let j = -9; j <= 9; j += 3) for (let i = -9; i <= 9; i += 3) if (W.top(x + i, y + j) > z + 3 && ++n > 24) return false;
+  return true;
+}
+const wayStepOf = (W) => W.step || ((h, x, y, fx, fy) => { if (W.solid(x, y, h + 1)) return W.solid(x, y, h + 2) || W.solid(fx, fy, h + 2) ? null : h + 1; let z = h; while (!W.solid(x, y, z)) z--; return z; });
+function wayHeap() {      // (the cheapest first)
+  const a = [];
+  return {get size() { return a.length; },
+    push(c, v) { let i = a.length; a.push([c, v]); while (i) { const p = (i - 1) >> 1; if (a[p][0] <= c) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } },
+    pop() { const t = a[0], l = a.pop(); if (a.length) { a[0] = l; let i = 0; for (;;) { let m = i; const q = 2 * i + 1; if (q < a.length && a[q][0] < a[m][0]) m = q; if (q + 1 < a.length && a[q + 1][0] < a[m][0]) m = q + 1; if (m === i) break; [a[m], a[i]] = [a[i], a[m]]; i = m; } } return t; }};
+}
+function wayPathOf(v) { const p = []; for (; v; v = v.from) p.unshift({x: v.x, y: v.y, z: v.z, d: v.from ? v.d : null, digs: v.digs || [], down: !!(v.from && v.from.x === v.x && v.from.y === v.y)}); return p; }
+// Is this way (one found before, or the rest of it) still a way, the land as it is now? wayshow.js keeps the way it
+// showed while it is one: found anew at every step, two ways as good took turns (up a step of a stair being cut
+// out of the gorge, back down it, sixty times), and a search was run a tile.
+function wayHolds(W, path) {
+  const step = wayStepOf(W), enter = W.enter || (() => true), drop = (x, y, z) => { while (!W.solid(x, y, z)) z--; return z; }, end = path[path.length - 1];
+  for (let i = 1; i < path.length; i++) { const a = path[i - 1], b = path[i], left = b.digs.filter((c) => W.solid(c.x, c.y, c.z));
+    if (left.some((c) => !W.land(c.x, c.y, c.z)) || !enter(b.x, b.y, b.z)) return false;
+    if (!left.length) { if (b.down || step(a.z, b.x, b.y, a.x, a.y) !== b.z) return false; }
+    else if (b.down ? b.z !== drop(b.x, b.y, a.z - 1) : left[0].key === "up" ? b.z !== a.z + 1 || !W.solid(b.x, b.y, b.z) : b.z !== drop(b.x, b.y, a.z)) return false; }
+  return path.length > 1 && wayOpen(W, end.x, end.y, end.z);
+}
+// what a hand does, in order: [{t: "dig", x, y, z, key, d} | {t: "step", d, x, y, z}]
+const wayMoves = (path) => (path || []).flatMap((p) => [...p.digs.map((c) => ({t: "dig", ...c, d: c.d})), ...(p.d && !p.down ? [{t: "step", d: p.d, x: p.x, y: p.y, z: p.z}] : [])]);
 const WayOut = (() => {
   const WAYS = [[1, 0, "E"], [-1, 0, "W"], [0, -1, "N"], [0, 1, "S"]], TURN = .01,      // (of two ways as good: the one that goes straight on; east or west first: a stair seen from its side; south last: its blocks stand between the eye and you)
      DIG = 30, FALL = 3, HURT = 100, R = 28;      // (HURT: a level of a fall that costs hearts: more than three blocks: the way shown is not one that hurts while a stair can be cut. Not 6: out of a shaft in the stone mountain a way drops six into the river)
   const key = (x, y, z) => ((x + 32768) * 65536 + (y + 32768)) * 2048 + (z + 1024);
-  // out: under the open sky and not walled in (of the 49 tiles round it, 12 at most stand higher than a hop), nor at
-  // the bottom of a gorge or a wide pit (of 49 tiles looked at 9 around, half at most stand over three higher: the
-  // river between two cliffs of twelve was "out", and nothing was ever shown to who fell in)
-  function out(W, x, y, z) {
-    if (W.top(x, y) > z) return false;
-    let n = 0; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (W.top(x + i, y + j) > z + 1 && ++n > 12) return false;
-    n = 0; for (let j = -9; j <= 9; j += 3) for (let i = -9; i <= 9; i += 3) if (W.top(x + i, y + j) > z + 3 && ++n > 24) return false;
-    return true;
-  }
-  const stepOf = (W) => W.step || ((h, x, y, fx, fy) => { if (W.solid(x, y, h + 1)) return W.solid(x, y, h + 2) || W.solid(fx, fy, h + 2) ? null : h + 1; let z = h; while (!W.solid(x, y, z)) z--; return z; });
-  function heap() {      // (the cheapest first)
-    const a = [];
-    return {get size() { return a.length; },
-      push(c, v) { let i = a.length; a.push([c, v]); while (i) { const p = (i - 1) >> 1; if (a[p][0] <= c) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } },
-      pop() { const t = a[0], l = a.pop(); if (a.length) { a[0] = l; let i = 0; for (;;) { let m = i; const q = 2 * i + 1; if (q < a.length && a[q][0] < a[m][0]) m = q; if (q + 1 < a.length && a[q + 1][0] < a[m][0]) m = q + 1; if (m === i) break; [a[m], a[i]] = [a[i], a[m]]; i = m; } } return t; }};
-  }
+  const out = wayOpen, stepOf = wayStepOf, heap = wayHeap, pathOf = wayPathOf;
   // One search from s = {x, y, z}. dig: blocks may be broken. pull: 0, or how much a level still to climb (to zt) weighs
   // (a hurried search for when the plain one ran out: straight up through solid rock). -> {goal, sky, capped, edge: a place
   // past your reach is a step away (what you reach goes on), n}
@@ -69,7 +85,6 @@ const WayOut = (() => {
     }
     return {goal: null, sky, n, edge, capped: false};
   }
-  function pathOf(v) { const p = []; for (; v; v = v.from) p.unshift({x: v.x, y: v.y, z: v.z, d: v.from ? v.d : null, digs: v.digs || [], down: !!(v.from && v.from.x === v.x && v.from.y === v.y)}); return p; }
   // The whole of it, a piece at a time (a generator: `next()` does a few dozen places; the caller stops when its time
   // is up). -> {out: you are out; trapped: no way without digging; path: [{x, y, z, d: the way stepped, digs: the
   // cells broken before that step [{x, y, z, key, d}]}] from where you stand, or null; blocks; sky: the first place
@@ -86,21 +101,8 @@ const WayOut = (() => {
     const path = g ? pathOf(g) : null;
     return {out: false, trapped, path, n, blocks: path ? path.reduce((t, p) => t + p.digs.length, 0) : 0, sky: path ? path.findIndex((p) => W.top(p.x, p.y) <= p.z) : -1};
   }
-  // Is this way (one found before, or the rest of it) still a way, the land as it is now? wayshow.js keeps the way it
-  // showed while it is one: found anew at every step, two ways as good took turns (up a step of a stair being cut
-  // out of the gorge, back down it, sixty times), and a search was run a tile.
-  function holds(W, path) {
-    const step = stepOf(W), enter = W.enter || (() => true), drop = (x, y, z) => { while (!W.solid(x, y, z)) z--; return z; }, end = path[path.length - 1];
-    for (let i = 1; i < path.length; i++) { const a = path[i - 1], b = path[i], left = b.digs.filter((c) => W.solid(c.x, c.y, c.z));
-      if (left.some((c) => !W.land(c.x, c.y, c.z)) || !enter(b.x, b.y, b.z)) return false;
-      if (!left.length) { if (b.down || step(a.z, b.x, b.y, a.x, a.y) !== b.z) return false; }
-      else if (b.down ? b.z !== drop(b.x, b.y, a.z - 1) : left[0].key === "up" ? b.z !== a.z + 1 || !W.solid(b.x, b.y, b.z) : b.z !== drop(b.x, b.y, a.z)) return false; }
-    return path.length > 1 && out(W, end.x, end.y, end.z);
-  }
   // ...and all at once (tests)
   function now(W, s, o) { const g = find(W, s, o); for (;;) { const r = g.next(); if (r.done) return r.value; } }
-  // what a hand does, in order: [{t: "dig", x, y, z, key, d} | {t: "step", d, x, y, z}]
-  const moves = (path) => (path || []).flatMap((p) => [...p.digs.map((c) => ({t: "dig", ...c, d: c.d})), ...(p.d && !p.down ? [{t: "step", d: p.d, x: p.x, y: p.y, z: p.z}] : [])]);
-  return {find, now, moves, out, holds, DIG};
+  return {find, now, moves: wayMoves, out, holds: wayHolds, DIG};
 })();
 if (typeof module !== "undefined") module.exports = WayOut;
