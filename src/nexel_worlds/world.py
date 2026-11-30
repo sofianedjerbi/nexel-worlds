@@ -1,6 +1,7 @@
 """Chunked tile world with lazy load/unload and SQLite persistence."""
 
 import json
+import logging
 import sqlite3
 import sys
 import time
@@ -98,6 +99,7 @@ class World(Stone, Standing):
         self.open_stood()                              # (where a block stands over a tunnel dug under it: standing.py)
         self._gen, self._pending, self.water = None, {}, None   # background world generation (prefetch); water: flow.py, told of each change
         self.fresh: list[tuple[int, int]] = []         # chunks generated (not loaded) since the simulation last looked
+        self.made: set[tuple[int, int]] = set()        # chunks generated here, ever: one generated again had been dropped unsaved
 
     # ---- chunk management -------------------------------------------------
     def chunk(self, cx: int, cy: int) -> Chunk:
@@ -116,6 +118,8 @@ class World(Stone, Standing):
         return c
 
     def _install(self, cx, cy, g, b, cols) -> Chunk:
+        (cx, cy) in self.made and logging.getLogger(__name__).warning("chunk %d,%d generated again at tick %d", cx, cy, self.tick)   # (a second time: what was changed on it since the first is gone, #615)
+        self.made.add((cx, cy))
         c = Chunk(cx, cy, g, b, cols)
         self.lay(c, lambda x, y: gen_level(self.seed, x, y))     # (its stone, the generator's: stone.py)
         self.chunks[(cx, cy)] = c
