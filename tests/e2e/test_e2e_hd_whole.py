@@ -10,6 +10,7 @@ that glow; steps dug in stone drawn as earth).
 - A floor sunk in the land is shaded darker than the ground round it along its walls, at night too (it glowed lavender).
 - A trench cut in a stone mass is stone (voxpaint.js `cut`)."""
 
+import json
 import math
 
 import pytest
@@ -37,6 +38,15 @@ def made(g):
     g.frames(2)
 
 
+# Land laid a column at a time (dev_col), then waited for on the page. The rpc's answer comes before the tiles it changed
+# do (they come with the world's next message), and the land's rest (made) is the rest of the tiles the page has: a
+# picture read between the two is the land before the layout (#551: the stone up, the earth in front of it still flat:
+# no seam on any level). Each tile's floor on the page is the one asked for: the state the picture is read at.
+def lay(g, tiles, col, **kw):
+    g.rpc("dev_col", tiles=tiles, col=col, **kw)
+    g.until(f"{json.dumps(tiles)}.every(([x, y]) => colFloor(colAt(x, y)) === {col[0]})")
+
+
 # each art row of a level's south face, from its top line to the next one's: [level, the luminance of its px row by row]
 def level_rows(g, x, y, levels, x0, x1):
     out = []
@@ -59,8 +69,8 @@ PXROWS = """([x0, x1, y0, y1]) => { const d = HdView.el.getContext('2d').getImag
 def test_an_earth_wall_shows_its_seam_on_every_level_a_cliff_has_none_and_nothing_blurs_the_picture(browser, server):
     g = hd(browser, server)
     x, y = scene(g)
-    g.rpc("dev_col", tiles=[[x + i, y + j] for j in (-7, -6, -5) for i in range(-3, 5)], col=[9])   # stone: nine high, 8 x 3, its south face on row y - 4
-    g.rpc("dev_col", tiles=[[x + i, y + j] for j in (-3, -2) for i in range(-3, 5)], col=[4])       # earth four high in front of it, 8 x 2, its south face on row y - 1
+    lay(g, [[x + i, y + j] for j in (-7, -6, -5) for i in range(-3, 5)], [9])   # stone: nine high, 8 x 3, its south face on row y - 4
+    lay(g, [[x + i, y + j] for j in (-3, -2) for i in range(-3, 5)], [4])       # earth four high in front of it, 8 x 2, its south face on row y - 1
     made(g)
     (ax, _), (bx, _) = g.js(ART, [x - 2, y - 1, 0]), g.js(ART, [x + 4, y - 1, 0])
     x0, x1, seams = int(ax) + 2, int(bx) - 2, []
@@ -127,8 +137,8 @@ def test_a_pit_floor_is_darker_than_the_meadow_by_day_and_by_night(browser, serv
 def test_a_trench_cut_in_stone_is_stone(browser, server):
     g = hd(browser, server)
     x, y = scene(g)
-    g.rpc("dev_col", tiles=[[x + i, y + j] for j in range(-9, -3) for i in range(-4, 5)], col=[8])   # stone eight high, 9 x 6, a trench 3 wide through it north to south
-    g.rpc("dev_col", tiles=[[x + i, y + j] for j in range(-9, -3) for i in (-1, 0, 1)], col=[3], dug=True)                   # its floor at 3: under stone's 5, cut in stone
+    lay(g, [[x + i, y + j] for j in range(-9, -3) for i in range(-4, 5)], [8])   # stone eight high, 9 x 6, a trench 3 wide through it north to south
+    lay(g, [[x + i, y + j] for j in range(-9, -3) for i in (-1, 0, 1)], [3], dug=True)                   # its floor at 3: under stone's 5, cut in stone
     made(g)
     assert g.js(f"VoxPaint.rocky({x}, {y - 6})") == 2
     (ax, ay), (bx, by) = g.js(ART, [x - 1, y - 6, 3]), g.js(ART, [x + 2, y - 4, 3])
