@@ -52,7 +52,7 @@ class Game(Waits):
         """(curve: the settings' Curved world: None, as the game has it for a player (on); False: the flat picture,
         for a test that cannot be about the curved one; True: the curved one)"""
         self.load(zoom, curve)
-        self.page.wait_for_function("typeof ready !== 'undefined'")
+        self.page.wait_for_function("typeof ready !== 'undefined'"); self.wait("!document.getElementById('boot')", 30000)   # (the wait gone, in the page's time: the click's 30 s are the wall's)
         self.page.click("#name")
         self.page.keyboard.type(name)
         self.page.keyboard.press("Enter")
@@ -83,7 +83,7 @@ class Game(Waits):
         test = os.environ.get("PYTEST_CURRENT_TEST", "").split(" ")[0]
         if test not in HOURED:
             HOURED.add(test)
-            self.rpc("dev_time", phase=.3)
+            self.rpc("dev_time", phase=.3); clock.drive(self)   # noqa: E702 - (drives its ticks; a page that joins again, the old one's socket shut, has the world back on dev_pace)
         # (awake: the land there and drawn; and the picture all there, not still coming in over the first screen's: that
         # takes 0.7 s, and a test that looked at the canvas's animations meanwhile counted it with its own)
         self.js("(() => { for (const a of cv.getAnimations()) a.finish(); return 1; })()")
@@ -121,14 +121,16 @@ class Game(Waits):
     def _until(self, expr, timeout, arg=None):
         """Until `expr` (an expression, or a function of `arg`) holds on the page, `timeout` ms at the most. Stepped
         (clock.py STEP): ms of the page's own time, which a slow runner gives at a seventh of the wall's (8 s of it
-        in some 50 s), the wall only a guard; then asked once more, and the timeout's error if it still does not hold."""
+        in some 50 s), the wall only a guard; the timeout's error if it did not hold. What held is taken from the very ask
+        that ended the wait, never asked again a call later: frames go on between two calls, and a state held for a frame
+        (hd_land's x-ray window come, the land not at work) read false once a land was begun after it."""
         if not clock.step:
             return self.page.wait_for_function(expr, arg=arg, timeout=timeout)
         ask = f"(a) => {{ const v = ({expr}); return !!(typeof v === 'function' ? v(a) : v); }}"
         t = self.page.evaluate("performance.now()")
-        self.page.wait_for_function(f"([a, until]) => ({ask})(a) || performance.now() >= until", arg=[arg, t + timeout],
-                                    timeout=max(30000, timeout * 30))
-        if not self.page.evaluate(ask, arg):
+        end = self.page.wait_for_function(f"([a, until]) => ({ask})(a) ? 'held' : performance.now() >= until ? 'late' : false",
+                                          arg=[arg, t + timeout], timeout=max(30000, timeout * 30))
+        if end.json_value() != "held":
             raise NotYet(f"not within {timeout} ms of the page's own time: {expr[:200]}")
 
     def sleep(self, ms):

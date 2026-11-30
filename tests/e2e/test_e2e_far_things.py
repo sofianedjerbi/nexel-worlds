@@ -79,6 +79,10 @@ CROWNS = """([x0, x1, y0, y1, ids]) => { const p = myPos(), tx = Math.round(p.x)
   return [ty, n, miss]; }"""
 
 
+# The page's side of the cows not come (for a red's words): the rect it last told it watches, its far land, its tick, you, the cows it holds
+COWS = """(ids) => `watching ${lastWatch} (x/4, y/4, w, h), far land ${HdLook.far}, live ${HdLook.live}, tick ${clock.tick}, you ${JSON.stringify(myPos())}, `
+  + `cows held ${JSON.stringify([...ents.values()].filter((q) => q.e && q.e.kind === 'cow').map((q) => [q.e.id, q.x, q.y]))}, of them ${ids.filter((i) => ents.has('cow' + i))}`"""
+
 @pytest.mark.parametrize("w,h", [(1440, 900), (390, 844)])
 def test_what_stands_past_the_horizon_is_drawn_from_the_first_frame_its_top_shows(browser, server, w, h):
     """The owner: far trees and mobs "still appear out of nowhere; they should be visible as soon as the horizon shows up":
@@ -99,7 +103,10 @@ def test_what_stands_past_the_horizon_is_drawn_from_the_first_frame_its_top_show
         g.stamp(-6, far - 8, ["T.M.T.M.T.M.T" if i % 4 == 0 else "." * 13 for i in range(36)])   # (trees and stones on it, from 8 rows past the far land's last row to 27 in: past the horizon)
         cows = [g.rpc("dev_creatures", kind="cow", dx=dx, dy=far + 6 + 4 * k, still=100000)["spawned"] for k, dx in enumerate((-5, 1, 5))]
         g.rest()
-        g.until(f"[{','.join(str(i) for i in cows)}].every((i) => ents.has('cow' + i))", 300)
+        try:
+            g.until(f"[{','.join(str(i) for i in cows)}].every((i) => ents.has('cow' + i))", 300)
+        except AssertionError as e:                            # (what the page had: where it watched, its far land, its tick, the cows it holds)
+            raise AssertionError(f"{e}; the cows {cows} put at dy {far + 6}..{far + 14} from {x},{y}: " + g.js(COWS, cows)) from e
         args = [x - 6, x + 6, y + far - 8, y + far + 28, cows]
         g.js("([a]) => { window._cr = []; const f0 = window._f0 = frame; frame = function (now) { f0(now); if (HdLook.live) window._cr.push((" + CROWNS + ")(a)); }; return 1; }", [args])
         g.page.keyboard.down("Shift")

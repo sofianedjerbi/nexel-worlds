@@ -10,6 +10,7 @@ import socket
 import subprocess
 import sys
 import time
+import zlib
 from pathlib import Path
 
 import clock
@@ -17,6 +18,7 @@ import pytest
 from game import Game, new_name
 import pages
 from pages import Pages
+from quick import QUICK
 
 ROOT = Path(__file__).parents[2]
 # The sounds are built files, not in git (tools/build_audio.py; the demo's test builds them): a new worktree has none.
@@ -24,58 +26,6 @@ ROOT = Path(__file__).parents[2]
 SOUNDS = (ROOT / "src" / "nexel_worlds" / "web" / "audio" / "sfx.json").exists()
 needs_sounds = pytest.mark.skipif(not SOUNDS,
                                   reason="no sounds built: uv run python tools/build_audio.py")
-
-
-# `-m "e2e and quick"`: one short test of each file that has one (not the demo: it fetches Pyodide; nothing that times
-# the machine), about a minute at -n 2: what an agent runs, with the files it touched, before handing back (README.md).
-# file (test_e2e_<name>.py) -> its test
-QUICK = {
-    "account": "test_a_world_without_accounts_asks_nothing",
-    "ask": "test_an_animal_is_named_with_a_name_tag",
-    "bookkeys": "test_no_key_caps_on_a_phone",
-    "bubbles": "test_what_is_typed_in_capitals_is_shouted",
-    "build": "test_a_door_in_a_run_going_north_is_a_side_door_and_opens_for_whoever_is_by_it",
-    "building": "test_tilling_needs_a_hoe",
-    "complete": "test_a_tap_takes_one_on_a_phone",
-    "curve": "test_curved_world_is_a_setting_on_the_picture_page_on_unless_chosen_otherwise",
-    "daylight": "test_the_day_is_a_gradient_not_day_then_night",
-    "digging": "test_the_block_you_stand_on_is_dug_from_on_it_and_you_come_down_with_it",
-    "edges": "test_a_gate_is_seen_from_the_side_in_a_fence_that_runs_north_and_south",
-    "f3": "test_f3_opens_and_shuts_it_and_it_says_where_you_are_and_what_a_frame_costs",
-    "fall": "test_a_drop_of_two_layers_is_still_a_hop_and_three_a_short_fall",
-    "frame": "test_what_is_kept_from_frame_to_frame_is_what_would_be_worked_out_now",
-    "gathering": "test_too_far_is_too_far",
-    "hand": "test_the_slot_in_hand_is_bigger_and_says_its_name",
-    "hd": "test_two_walls_side_by_side_touch_and_a_bridge_is_drawn",
-    "hd_behind": "test_on_a_small_hill_and_behind_it_no_window_opens_and_behind_it_you_show_through",
-    "hd_vanish": "test_at_a_mountain_s_foot_the_window_is_your_few_tiles_not_the_meadow_behind_it_and_it_does_not_flicker",
-    "hd_land": "test_under_a_roof_an_open_pit_shows_a_bright_floor_and_the_meadow_stays",
-    "hd_phone": "test_the_land_is_the_size_the_zoom_says_and_fills_a_screen_held_upright",
-    "help": "test_the_help_is_a_window_of_short_pages",
-    "layout": "test_the_key_over_a_breaks_on_any_layout_and_x_too",
-    "living": "test_who_stands_far_over_you_is_not_on_your_tile",
-    "menu": "test_the_volumes_act_at_once_and_are_kept",
-    "models": "test_a_bridges_last_planks_step_down_to_the_bank",
-    "moving": "test_walls_stop_you_and_turn_you",
-    "phone": "test_build_mode_by_thumbs",
-    "phone_taps": "test_on_its_side_the_hud_is_one_low_band",
-    "prompts": "test_what_you_face_has_its_key_beside_it",
-    "races": "test_an_ai_player_is_its_races_robot",
-    "relief": "test_every_layer_is_the_same_step_up",
-    "social": "test_following_someone_by_their_link",
-    "sound": "test_the_first_screen_has_its_own_piece_that_comes_in_slowly_and_recedes_in_the_world",
-    "swim": "test_a_page_older_than_the_servers_code_reloads_itself",
-    "tall": "test_high_over_the_land_the_sky_is_behind_you",
-    "target_px": "test_a_box_lies_on_its_block_its_line_on_every_edge_px_and_none_outside",
-    "title": "test_wake_up_says_the_world_is_still_coming",
-    "title_scene": "test_the_islands_people_choose_what_they_do",
-    "touch": "test_play_with_thumbs",
-    "ui": "test_hotbar_keys_and_tab_cycle_what_is_in_hand",
-    "water": "test_a_pillar_and_an_islet_standing_in_a_pond_do_not_change_the_bed_round_them",
-    "wild": "test_a_named_animal_carries_its_name",
-    "world": "test_a_coop_collects_the_eggs",
-    "zoom": "test_the_keys_of_the_main_row_zoom_on_any_layout_and_for_a_watcher_too",
-}
 
 
 def pytest_collection_modifyitems(config, items):
@@ -87,8 +37,14 @@ def pytest_collection_modifyitems(config, items):
                 item.add_marker(pytest.mark.quick)
 
 
+def stepped(item) -> bool:
+    """Its pages' time 1/60 s a frame (clock.py STEP), and its world's ticks when its page asks (LOCKSTEP): every test
+    but a `realtime` one (E2E_LOCKSTEP=0: those marked `stepped` only)."""
+    return item.get_closest_marker("stepped") is not None or (clock.LOCKSTEP and item.get_closest_marker("realtime") is None)
+
+
 def pace_of(item) -> float:
-    return 1.0 if item.get_closest_marker("realtime") or item.get_closest_marker("stepped") else clock.PACE
+    return 1.0 if item.get_closest_marker("realtime") or stepped(item) else clock.PACE
 
 
 @pytest.hookimpl(wrapper=True)
@@ -100,9 +56,15 @@ def pytest_runtest_makereport(item, call):
     return rep
 
 
+def seed_of(item) -> int:
+    """A test's own chances (clock.py SEED, devtools.py dev_seed): from its id, the same at every run, in any order."""
+    return zlib.crc32(item.nodeid.encode())
+
+
 def pytest_runtest_protocol(item, nextitem):
     """What the test after this one will play on, for the page that is loaded ahead (pages.py)."""
-    clock.coming = pace_of(nextitem) if nextitem is not None and "game" in getattr(nextitem, "fixturenames", ()) and not nextitem.get_closest_marker("stepped") else None
+    clock.seed, clock.coming_seed = seed_of(item), seed_of(nextitem) if nextitem is not None else 0
+    clock.coming = pace_of(nextitem) if nextitem is not None and "game" in getattr(nextitem, "fixturenames", ()) and not stepped(nextitem) else None
 
 
 def free_port() -> int:
@@ -261,18 +223,22 @@ def pace(request):
     if "browser" in request.fixturenames:
         request.getfixturevalue("machine")
     clock.now = pace_of(request.node)
-    clock.step = request.node.get_closest_marker("stepped") is not None   # (its pages' time 1/60 s a frame: clock.py STEP)
+    clock.step = stepped(request.node)                    # (its pages' time 1/60 s a frame: clock.py STEP)
+    clock.pages = 0                                       # (its own pages' chances counted from its first: clock.py SEED)
     if "server" in request.fixturenames:
         url = request.getfixturevalue("server")
         if _world_pace.get(url, 1.0) != clock.now:
             clock.set_world(url, clock.now)
             _world_pace[url] = clock.now
+        clock.tell_world(url, {"op": "dev_seed", "seed": clock.seed})   # (its world's chances from its own seed)
     yield
     if "browser" in request.fixturenames:                 # (a page left open is a player left awake in the next test's world: pages.py)
         rep = getattr(request.node, "rep_call", None)
         request.getfixturevalue("browser").shut(failed=bool(rep and rep.failed))
     if clock.step and "server" in request.fixturenames:  # (a stepped page set the world's pace to its own, 0.15 on a slow runner: unknown now, so the
         _world_pace[request.getfixturevalue("server")] = None   # next test sets it whatever its pace, 1 too: dropped, it read as 1 and a test at 1 kept 0.15)
+        if clock.LOCKSTEP:                                # (and the world let go of its driver now, not when the server hears its page shut: a
+            clock.let_go(request.getfixturevalue("server"))   # realtime test next would start on a world still waiting for a page's ticks)
     clock.now, clock.step = 1.0, False
 
 

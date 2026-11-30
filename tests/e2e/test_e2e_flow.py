@@ -87,6 +87,7 @@ def test_a_can_poured_on_flat_ground_is_drawn_thinner_as_it_runs_out(browser, se
         #  the frames that follow. Waited to the tile before only, the land was at rest, then the last tile came and was
         #  read half drawn, between water and meadow: #445)
         g.wait(f"Flow.at({x + 1}, {y}, 1) === 8 && Flow.at({x + 1}, {y - 7}, 1) === 1", 15000)
+        still(g)                                                                     # (and the water still: Flow.ver the same over 5 world ticks)
         g.rest()
         shot(g, "poured")
         levels = g.js(f"[0, 1, 2, 3, 4, 5, 6, 7].map((d) => Flow.at({x + 1}, {y} - d, 1))")
