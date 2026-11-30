@@ -9,7 +9,7 @@ from .constants import LAYER, SAY_R, SHOUT_R, VIEW_R
 EVERYWHERE = None
 # How far each kind of event carries, in tiles. What is not here carries as far as a body sees (VIEW_R).
 RANGE = {"say": SAY_R, "give": SAY_R, "shout": SHOUT_R, "mail": SHOUT_R,
-         "craft": 4, "chest": 4, "trough": 6, "xp": 8,                # small things: only who is right there
+         "craft": 4, "chest": 4, "works": 4, "trough": 6, "xp": 8,                # small things: only who is right there
          "join": EVERYWHERE, "leave": EVERYWHERE, "death": EVERYWHERE,  # the world's news: the chat's own lines
          "water": -1}                                                  # (a step of running water: nobody is told each cell)
 LAND = ("tile", "floor", "water")      # the land itself changing is no news: every screen is told, to keep its picture true

@@ -69,6 +69,8 @@ BLOCKS = [
     Block("door", "+", solid=False, flammable=True, hardness=8, drops={"door": 1}, tool="axe", wall=True),
     Block("campfire", "^", hardness=4, drops={"stone": 1}),
     Block("workbench", "&", flammable=True, hardness=8, drops={"workbench": 1}, tool="axe", wall=True),
+    Block("furnace", "8", hardness=14, drops={"furnace": 1}, tool="pickaxe", wall=True),        # smelts ore over time (works.py, sim/working.py)
+    Block("furnace_lit", "9", hardness=14, drops={"furnace": 1}, tool="pickaxe", wall=True),    # ...at work: it lights the room
     Block("sign", "?", solid=False, flammable=True, hardness=3, drops={"sign": 1}),
     Block("flag", "!", solid=False, flammable=True, hardness=3, drops={"flag": 1}),
     Block("fire", "x", solid=False),
@@ -187,6 +189,7 @@ PLACEABLE = {
     "door": "door",
     "campfire": "campfire",
     "workbench": "workbench",
+    "furnace": "furnace",
     "sign": "sign",
     "flag": "flag",
     **{s: "sprout" for s in SEEDS},

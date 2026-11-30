@@ -260,7 +260,7 @@ function onEvent(e) {
   if (e.type === "xp") spawnOrbs(e);
   if (e.type === "pick_up" && e.magnet) magnetItems(e);
   else if (e.type === "pick_up") { burst(e.x, e.y, "spark", 6, {dy: -.5, g: 3}); sfx("collect", e.x, e.y); }
-  if (e.type === "chest") { chestOpen.set(e.x + "," + e.y, performance.now()); sfx("chest", e.x, e.y); chestSeen(e); }
+  if (e.type === "chest") { chestOpen.set(e.x + "," + e.y, performance.now()); sfx("chest", e.x, e.y); chestSeen(e); } if (e.type === "works") worksSeen(e);
   if (e.type === "milk" || e.type === "shear") { burst(e.x, e.y, "spark", 4, {dy: -.2, g: 5}); emote(e.name, "happy"); sfx(e.type === "milk" ? "milk" : "rustle", e.x, e.y); if (e.type === "shear") sfx("baa", e.x, e.y); }   // (the fleece comes off with the sound of cut grass, and the sheep says so)
   if (e.type === "love") { emote(e.by, "love"); sfx(animalVoice(e.kind), e.x, e.y); sfx("love", e.x, e.y); }
   if (e.type === "lay") { burst(e.x, e.y, "dust", 5, {up: 1, spread: 1.5, g: 3}); sfx("lay", e.x, e.y); }
@@ -281,7 +281,7 @@ function onEvent(e) {
   if (e.type === "born") { burst(e.x, e.y, "food", 8, {dy: -.5, g: 3}); sfx("love", e.x, e.y); }
   if (e.type === "craft") { burst(e.x, e.y, "spark", 10, {dy: -.6, g: 4}); sfx("craft", e.x, e.y); }
   if (e.type === "drop") dropLoot(e.x, e.y, e.items, performance.now(), e.ox, e.oy);      // (let go of: it hops from the hands down to where it lies, loot.js)
-  if (["xp", "pick_up", "drop", "chest", "milk", "shear", "love", "lay", "fill", "picnic", "trough"].includes(e.type)) return;
+  if (["xp", "pick_up", "drop", "chest", "works", "milk", "shear", "love", "lay", "fill", "picnic", "trough"].includes(e.type)) return;
   if (e.type === "attack") return;                     // hits show on screen; the chat only tells of deaths
   let text;
   switch (e.type) {
@@ -292,7 +292,7 @@ function onEvent(e) {
     case "join": text = `**${e.name}** ${e.new ? "washed ashore" : "woke up"}`; break;
     case "leave": text = `**${e.name}** fell asleep`; break;
     case "named": text = `**${e.by}** named a ${e.kind} **${e.name}**`; break;
-
+    case "sleep": sleepSaid(e); return;                // (its line over the hearts: sleeping.js)
     default: return;
   }
   chatLine(text, e.type === "say" ? "" : e.type === "shout" ? "shout" : e.type === "death" ? "bad" : "sys",

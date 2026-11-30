@@ -142,4 +142,6 @@
   #bag .bkey { display:flex; align-items:center; gap:calc(2 * var(--q)); cursor:pointer; } #bag .bkey.off { opacity:.35; cursor:default; } #bagkeys kbd { display:flex; margin:0; }
   /* A chest's window (chest.js): the inventory's paper and cells; as tall as what it holds, its line of words under them */
   #chest { height:fit-content; padding-bottom:calc(6 * var(--q)); } #chest .bhead .b { height:calc(14 * var(--q)); font-size:calc(7 * var(--q)); } #chest .bgrid { max-height:calc(86 * var(--q)); overflow-y:auto; }
+  /* A furnace's window, a campfire's (works.js): the chest's, the works in place of its things: what goes in over what burns, the arrow, what is made */
+  #chest .works { display:flex; align-items:center; justify-content:center; gap:calc(8 * var(--q)); padding:calc(4 * var(--q)) 0; } #chest .stack { display:flex; flex-direction:column; align-items:center; gap:calc(2 * var(--q)); } #chest canvas.arrow { width:calc(22 * var(--q)); height:calc(15 * var(--q)); }
   #chestsays { min-height:calc(8 * var(--q)); margin:calc(4 * var(--q)) calc(3 * var(--q)) 0; font-size:calc(6 * var(--q)); line-height:calc(8 * var(--q)); color:var(--ink2); }

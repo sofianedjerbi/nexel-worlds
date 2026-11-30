@@ -117,6 +117,8 @@ function spriteOf(c, x, y, t) {
     case "^": return S7(IMG.gen, GEN[Math.floor(t * 6 + x) % 2 ? "campfire1" : "campfire0"] * 16, 0, 16, 16, 0, -2);
     case "x": return S7(IMG.gen, GEN[Math.floor(t * 8 + x + y) % 2 ? "fire1" : "fire0"] * 16, 0, 16, 16, 0, -3);
     case "&": return S7(IMG.gen, GEN["workbench"] * 16, 0, 16, 16, 0, -3);
+    case "8": return S7(IMG.furnace, 0, 0, P, 40, 0, -24);                              // a furnace, cold; at work: its fire and its smoke (tools/furnace_art.py: 12 frames)
+    case "9": return S7(IMG.furnace, (1 + Math.floor(t * 6 + x) % 12) * P, 0, P, 40, 0, -24);
     case "?": return S7(IMG.signs, 0, 0, 16, 16, 0, -2);
     case "!": return S7(IMG.gen, GEN["flag"] * 16, 0, 16, 16, 0, -6);
     case ";": return S7(IMG.crops, 0, CROP_ROW[cropSpecies(x, y)] * 16, 16, 16, 0, -2);

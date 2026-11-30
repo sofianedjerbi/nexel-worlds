@@ -66,14 +66,28 @@ def test_refill_the_can_at_a_well(game):
 
 
 def test_cooking_at_a_campfire(game):
-    game.give(campfire=1, meat=1)
+    """#506: meat cooks over the fire's time, in its window: the meat in, wood under it, and what is cooked taken out.
+    Each step waits for the window's own state (the server's word of the fire), never for time: the cooking is the
+    world's, a frame's length changes nothing of it."""
+    game.give(campfire=1, meat=1, wood=1)
     game.hold_item("campfire")
     game.face(1, 0)
     game.press("e", 0)
     game.wait(PLACED.format("campfire"), 8000)
-    r = game.act("craft", recipe="cooked_meat")
+    game.press("0", 0)
+    game.frames(2)
+    assert "Cook" in game.actions(), game.actions()
+    game.press("e", 0)
+    game.until("isOpen('chest') && !!works && works.kind === 'campfire'")
+    for item in ("meat", "wood"):                        # a click on a thing of yours: it goes where the fire takes it
+        game.js(f"worksAt = {{zone: 'pack', i: chestPack().indexOf('{item}')}}, chestDraw()")
+        game.page.click("#chestpack .cell.cur")
+        game.until(f"!worksBusy && !(meObs.self.inventory.{item} > 0)")
+    game.until("works.out.cooked_meat === 1 && works.left === null", 3000)
+    said = game.js("JSON.stringify({works, at: worksAt, says: $('chestsays').textContent, inv: meObs.self.inventory})")
+    game.page.click("#chestall")
     game.wait("meObs.self.inventory.cooked_meat === 1", 8000)
-    assert r["ok"] and game.inv("cooked_meat") == 1
+    assert game.inv("cooked_meat") == 1 and game.inv("meat") == 0, said
 
 
 def test_signs_say_what_you_wrote(game):

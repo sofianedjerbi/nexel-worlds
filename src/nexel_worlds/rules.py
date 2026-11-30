@@ -29,6 +29,7 @@ from .sim.waters import SWIM_DEEP
 from .sim.storeys import RESTS_ON, STOREY, UPSTAIRS
 from .sim.wear import SLOTS
 from .sim.wild import BITE_HIGH
+from .works import FUEL, WORKERS, WORKS
 
 
 FILE = Path(__file__).parent / "web" / "js" / "rules.js"
@@ -73,6 +74,8 @@ def rules_table() -> dict:
         "leap": {"g": LEAP_G, "top": LEAP_TOP}, "fall_safe": C.FALL_SAFE, "fall_hp": C.FALL_HP, "swim_deep": SWIM_DEEP, "bite_high": BITE_HIGH,
         "level": list(LEVEL),
         "death_lines": DEATH_LINES,     # (a death's line, the server's pick: death_lines.py; the page fills it in, death.js)
+        # what works over time, and what burns under it (works.py; a screen's window: web/js/works.js)
+        "works": {kind: {k: {"n": w.n, "out": w.out, "s": w.s} for k, w in t.items()} for kind, t in WORKS.items()}, "fuel": FUEL, "workers": WORKERS,
         "recipes": {k: {"inputs": r.inputs, "output": r.output, "station": r.station} for k, r in T.RECIPES.items()},
     }
 

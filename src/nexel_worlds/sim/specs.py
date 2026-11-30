@@ -48,8 +48,8 @@ TOOL_SPECS = {
                     "stone (axe, pickaxe), iron (iron_axe, iron_pickaxe), titanium (titanium_axe, titanium_pickaxe); a higher tier digs faster. "
                     "The stone deep in the land holds ores in veins (observe lists the ore you can see: a cave wall, a hole's side): coal (2 to -80, any pickaxe), "
                     "copper (-2 to -100) and iron (-4 to -220) need a stone pickaxe, gold (-30 to -320) and titanium (-60 to -512) an iron one. "
-                    "Smelt at a campfire, one coal each: copper_ore -> copper_ingot (copper tools, sword and armour; wire), iron_ore -> iron_ingot "
-                    "(iron's), titanium_ore x2 -> titanium_ingot (titanium's, the best), gold_ore -> 3 gold_coin (money) or a gold_ingot (gold armour). "
+                    "Smelt in a furnace (store the ore and coal or wood in it, take the ingot a few seconds later; a coal smelts 4): copper_ore -> copper_ingot (copper tools, sword and armour; wire), iron_ore -> iron_ingot "
+                    "(iron's), titanium_ore x2 -> titanium_ingot (titanium's, the best), gold_ore -> gold_ingot (gold armour; 3 gold_coin, money, at a workbench). "
                     "Tools and swords go wood < stone < copper < iron < titanium; armour leather (hide) < copper < gold < iron < titanium. A built block in front of you (a step, "
                     "the floor you stand level with) comes back into your pack, what stands on it first. "
                     "Out of a hole, or up through the land, cut a step: dig dir=up (the block over your head, if there is one), dig the block in front at z = your z + 2 "
@@ -84,10 +84,10 @@ TOOL_SPECS = {
     "shear": {"args": {"target": "sheep id"}, "desc": "shear an adjacent sheep: 2 wool (its fleece grows back in 5 minutes)"},
     "feed": {"args": {"target": "animal id", "item": "food"}, "desc": "feed an adjacent animal; fed chickens lay eggs"},
     "name": {"args": {"target": "animal id", "text": "str"}, "desc": "name an animal within 2 tiles with a name tag you carry (used up; craft: 1 plank, 1 fiber): a named animal is yours, it never goes away (wild ones over the limit around a player do, out of sight)"},
-    "sleep": {"args": DIR_ARG, "desc": "lie down in a bed nearby: you wake up there after dying"},
+    "sleep": {"args": DIR_ARG, "desc": "lie down in a bed nearby: you wake up there after dying; at night you sleep until morning, and the night passes when enough players sleep"},
     "post": {"args": {**DIR_ARG, "text": "str"}, "desc": "post a letter in an adjacent mailbox"},
     "open_mail": {"args": DIR_ARG, "desc": "take the letters out of an adjacent mailbox (anyone can)"},
-    "store": {"args": {**DIR_ARG, "item": "str", "n": "int"}, "desc": "put items into an adjacent chest or basket, or feed (hay, food) into a trough: animals nearby then feed themselves"},
+    "store": {"args": {**DIR_ARG, "item": "str", "n": "int"}, "desc": "put items into an adjacent chest or basket, or feed (hay, food) into a trough: animals nearby then feed themselves. Into a furnace (ore) or a campfire (meat, wheat), with coal or wood to burn: it smelts or cooks over time"},
     "take": {"args": {**DIR_ARG, "item": "str (omit: take everything)", "n": "int", "list": "bool (only look inside)"},
-             "desc": "take items from a chest, basket or trough nearby"},
+             "desc": "take items from a chest, basket or trough nearby; from a furnace or campfire: what it made (list: its places, its fuel, the work going on)"},
 }

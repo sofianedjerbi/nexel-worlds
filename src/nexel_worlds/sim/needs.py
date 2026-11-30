@@ -25,9 +25,10 @@ from .constants import (
     sec,
 )
 from .entities import ActionError
+from .sleeping import Sleeping
 
 
-class Needs:
+class Needs(Sleeping):
     """Simulation mixin: health and food; eating; beds (where you wake up); watering crops."""
 
     def old_vitals(self, before: bool):
@@ -50,6 +51,7 @@ class Needs:
                 a.hunger -= 1
 
     def step_needs(self):
+        self.pass_night()                                     # (sleeping.py)
         t = self.tick
         for a in self.agents.values():
             if not a.online:
@@ -86,16 +88,6 @@ class Needs:
         if picnic:
             self.emit("picnic", a.x, a.y, name=a.name)
         return {"picnic": picnic} if picnic else {}
-
-    def _tool_sleep(self, a, args):
-        """Lie down in a bed nearby: you'll wake up there after dying. (It does not heal: #502.)"""
-        x, y = self.target(a, args)
-        z = self.surface(a, x, y)                          # (a bed upstairs: on the floor nearest your own height)
-        if self.thing(x, y, z) not in T.BED_BLOCKS:
-            raise ActionError("no_bed", f"{args.get('dir')} is {self.describe(x, y)}, not a bed")
-        yield from self.wait(a, 1)
-        a.spawn = [x, y, z] if self.floors.get(x, y, z) else [x, y]
-        return {"spawn": a.spawn}
 
     def _tool_water(self, a, args):
         """Water a planted tile with a watering can: it grows twice as fast until the next stage."""
