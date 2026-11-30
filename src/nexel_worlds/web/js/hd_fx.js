@@ -16,6 +16,15 @@ const HdFx = (() => {
   const orb = (big, flick) => made("o" + big + flick, big ? 7 : 5, big ? 7 : 5, (g) => { const col = {o: "#4f8a2a", y: flick ? "#b9e45a" : "#dcf27a", w: "#fffbd8"}; (big ? ORB_BIG : ORB).forEach((row, j) => [...row].forEach((c, i) => { if (c !== ".") { g.fillStyle = col[c]; g.fillRect(i, j, 1, 1); } })); });
   const cell = (img, sx, sy, w, h, flip = false) => made([img.src || img.id || "", sx, sy, w, h, flip].join(), w, h, (g) => { if (flip) { g.translate(w, 0); g.scale(-1, 1); } g.drawImage(img, sx, sy, w, h, 0, 0, w, h); });
   const ok = (img) => img && img.complete !== false && (img.naturalWidth || img.width);
+  // the flames of this frame, through `put` (near: is a place near who looks) -> how many fires
+  function fires(put, near, t, dt) {
+    let n = 0;
+    for (const f of fireAt) { if (!near(f.x, f.y) || !ok(IMG.gen)) continue; const tall = "TF".includes(combAt(f.x, f.y) || ""), z = Math.max(top(f.x, f.y), ground(f.x, f.y));   // flames over whatever burns, taller over a tree (the generated two-frame flame, world_decor's drawFire)
+      const fl = (tt, dx, up, ax, ay) => put({canvas: cell(IMG.gen, ...genCell(Math.floor(tt * 8 + ax * 3 + ay) % 2 ? "fire1" : "fire0"), 16, 16), fx: 8, fy: 19 + up, x: f.x + .5 + dx, y: f.y + 1, z, lamp: up ? 0 : Light.lamp("fire"), d: false});   // (d: false: as near as a body's head, never under the posts of the fence it burns)
+      fl(t, 0, 0, f.x, f.y); if (tall) { fl(t + 1, -.3, 14, f.x + 7, f.y); fl(t + 2, .3, 22, f.x, f.y + 5); }
+      if (Math.random() < dt * 6) parts.push({x: f.x + .2 + Math.random() * .6, y: f.y - (tall ? 1.6 : .3), vx: (Math.random() - .5) * .4, vy: -1.2, g: -.5, life: 1.2, age: 0, c: Math.random() < .5 ? "#6b6f73" : "#ffb454", s: 1, by: f.y + .9}); n++; }   // (smoke and sparks going up)
+    return n;
+  }
   // -> into `list`, this frame's sprites (hd.js after): p, who looks (only what is near)
   function add(list, p, now, dt) {
     const t = now / 1000, near = (x, y) => Math.abs(x - p.x) < 26 && y > p.y - 26 && y < p.y + 26, put = (s) => { if (near(s.x, s.y)) list.push(Object.assign({d: true, still: true}, s)); };
@@ -48,11 +57,7 @@ const HdFx = (() => {
     for (const m of magnets) { const pl = playerNamed(m.who); if (m.age < 0 || !pl) continue; const k = Math.min(1, m.age / .28), e = k * k, x = m.x + (pl.x + .5 - m.x) * e, gy = m.y + (pl.y + .5 - m.y) * e, lift = (gy - (m.y + (pl.y + .3 - UP - m.y) * e)) + Math.sin(k * Math.PI) * .35;
       put({canvas: ghostIcon(m.name), fx: 5, fy: 6 + Math.round(lift * 16), x, y: gy, z: ground(x, gy), fade: k > .7 ? (1 - k) / .3 : 1}); n++; }
     last.orbs = n; n = 0;
-    for (const f of fireAt) { if (!near(f.x, f.y) || !ok(IMG.gen)) continue; const tall = "TF".includes(combAt(f.x, f.y) || ""), z = Math.max(top(f.x, f.y), ground(f.x, f.y));   // flames over whatever burns, taller over a tree (the generated two-frame flame, world_decor's drawFire)
-      const fl = (tt, dx, up, ax, ay) => put({canvas: cell(IMG.gen, ...genCell(Math.floor(tt * 8 + ax * 3 + ay) % 2 ? "fire1" : "fire0"), 16, 16), fx: 8, fy: 19 + up, x: f.x + .5 + dx, y: f.y + 1, z, lamp: up ? 0 : Light.lamp("fire"), d: false});   // (d: false: as near as a body's head, never under the posts of the fence it burns)
-      fl(t, 0, 0, f.x, f.y); if (tall) { fl(t + 1, -.3, 14, f.x + 7, f.y); fl(t + 2, .3, 22, f.x, f.y + 5); }
-      if (Math.random() < dt * 6) parts.push({x: f.x + .2 + Math.random() * .6, y: f.y - (tall ? 1.6 : .3), vx: (Math.random() - .5) * .4, vy: -1.2, g: -.5, life: 1.2, age: 0, c: Math.random() < .5 ? "#6b6f73" : "#ffb454", s: 1, by: f.y + .9}); n++; }   // (smoke and sparks going up)
-    last.fire = n;
+    last.fire = fires(put, near, t, dt);
   }
   // the small heart beside a blow's number (2 px a pixel), as the flat picture had it
   const HEART = [".oo.oo.", "owrorro", "orrrrro", ".orrro.", "..oro..", "...o..."];
