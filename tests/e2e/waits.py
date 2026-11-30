@@ -236,10 +236,17 @@ def laid(game, op, kw, answer):
             raise AssertionError(f"dev_col's tiles did not reach the page: {game.js(LATE, arg)}") from e
     return answer
 
+# Is the land stamped at (x0, y0) on the page as it was stamped? (Tiles this screen has not loaded: not waited for. Nor a
+# tile left as it is, '/': devtools.py STAMP_SKIP; it was waited for, 3 s at every such stamp, then gone on from)
+STAMPED = """([x0, y0, rows, levels, roofs]) => rows.every((row, j) => [...row].every((ch, i) => {
+  const x = x0 + i, y = y0 + j; if (ch === '/' || !tile(x, y)) return true;
+  const lc = levels[j] && levels[j][i] !== undefined ? levels[j][i] : '0', lv = /[0-9]/.test(lc) ? +lc : lc === lc.toUpperCase() ? lc.charCodeAt(0) - 55 : 96 - lc.charCodeAt(0);
+  const rf = roofs[j] && roofs[j][i] !== undefined ? +roofs[j][i] : 0; if ("W%".includes(ch)) return putAt(x, y, lv + 1) && putAt(x, y, lv + 2);      // (a wall's char: the two blocks a wall is, #457: both on the page)
+  return combAt(x, y) === ch && floorAt(x, y) === lv && (rf < 2 || roofAt(x, y) === rf); }))"""
 # The tiles of a stamp the page does not hold as stamped yet (for a red's words): x,y, what it has, what was stamped
 UNSTAMPED = """([x0, y0, rows, levels]) => { const l = []; rows.forEach((row, j) => [...row].forEach((ch, i) => { const x = x0 + i, y = y0 + j;
   const lc = levels[j] && levels[j][i] !== undefined ? levels[j][i] : '0', lv = /[0-9]/.test(lc) ? +lc : lc === lc.toUpperCase() ? lc.charCodeAt(0) - 55 : 96 - lc.charCodeAt(0);
-  if (tile(x, y) && (combAt(x, y) !== ch || floorAt(x, y) !== lv)) l.push(`${x},${y} ${combAt(x, y)} ${floorAt(x, y)} for ${ch} ${lv}`); }));
+  if (ch !== '/' && tile(x, y) && (combAt(x, y) !== ch || floorAt(x, y) !== lv)) l.push(`${x},${y} ${combAt(x, y)} ${floorAt(x, y)} for ${ch} ${lv}`); }));
   return `${l.length} tiles not as stamped: ${l.slice(0, 8).join('; ')}`; }"""
 
 
