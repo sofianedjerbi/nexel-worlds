@@ -21,6 +21,7 @@ RECIPES = {
         Recipe("roof", {"wood": 1}, {"roof": 2}, 3),
         Recipe("ladder", {"wood": 2}, {"ladder": 1}, 3),
         Recipe("stairs", {"wood": 1}, {"stairs": 2}, 3),   # a step each: a flight up a storey takes two (sim/climbing.py)       # shingles: a block laid a storey up, on walls or beside a block (sim/storeys.py)
+        Recipe("glass", {"stone": 2, "coal": 1}, {"glass": 2}, 8, "campfire"),     # stone melted with coal: two blocks of it (the land has no sand, #135)
         Recipe("stone_block", {"stone": 2}, {"stone_block": 1}, 2),   # ...and back: stone to build with (a wall of stone is blocks of it, #457)
         Recipe("stone", {"stone_block": 1}, {"stone": 2}, 2),   # a block of the land broken up: the material (a block dug is the block: landblocks.py)
         Recipe("path", {"stone": 2}, {"path": 2}, 3),
