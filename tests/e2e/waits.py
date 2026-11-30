@@ -18,7 +18,7 @@ WATCH = """(() => { if (window.__land) return 1; const L = window.__land = {fram
 # (the land left behind: away.a, the same for `n` frames);
 # the HD look's eye tipped to the pitch it is going to (it tilts over 400 ms into a trench, by a terrace, out of a hole: a record begun
 # half way through the tilt went on one way and then back: "back and forth", two tests, one run in eight on a busy machine);
-# the HD look's picture of the land now: not the last one kept while the GPU gives no context (lost) or after a jump far (held), hd.js;
+# the HD look live (unless no picture can be made: HdLook.none), its land made round you (its box, its far land: read while it was not yet live, they were the first screen's island's, 8000 rows off, #615), and its picture of the land now: not the last one kept while the GPU gives no context (lost) or after a jump far (held), hd.js;
 # the HD look's eye come to your level (it rises to you over some frames, hd.js: a px read on the way is another px: a cliff's rim was read 187 or 254 by how far it had come);
 # every block's water made for the tiles it has now, and the water's picture drawn since (a block's water is made again a step a
 # frame after its tiles change; read before, the gorge's river was the river stamped before it, west of a block's edge: #362);
@@ -32,7 +32,7 @@ STALLED = """([n, ms]) => { const P = performance, rest = (%s)([n, ms]); if (!wi
   return Promise.race([rest, new Promise((ok) => { let T = P.now(), at = P.real(); const look = () => { if (done) return; if (P.now() !== T) { T = P.now(); at = P.real(); }
     if (P.real() - at > STALL_S * 1000) ok({lockstep: window.__lockstepState ? __lockstepState() : null, tick: typeof clock === "object" ? clock.tick : null,
       watch: lastWatch, spec: spec && spec.readyState, agent: agentWs && agentWs.readyState}); else __wallTimeout(look, 1000); }; look(); })]); }""".replace("STALL_S", str(STALL_S))
-REST = """([n, ms]) => new Promise((ok) => { const L = window.__land, f0 = L.frame, t0 = performance.now(), hd = HdLook.live, w0 = Voxels.wver, c0 = clock;
+REST = """([n, ms]) => new Promise((ok) => { const L = window.__land, f0 = L.frame, t0 = performance.now(), w0 = Voxels.wver, c0 = clock; let hd = HdLook.live;
   const here = () => { const p = ents.get('agent' + myId); if (p && (p.x !== p.tx || p.y !== p.ty)) return false;      // (you, drawn where you are; and every block of land on the screen come and made)
     const [x, y, w, h] = viewRect(0); for (let by = Math.floor(y / B); by <= Math.floor((y + h) / B); by++) for (let bx = Math.floor(x / B); bx <= Math.floor((x + w) / B); bx++) { const b = blocks.get(bkey(bx, by)); if (!b || !Voxels.made(b) || b.seaAt !== b.ver) return false; }   // (and its water made for the tiles it has now: voxels.js work, a step a frame; till then its picture is the one before, a river's old bands)
     return true; };
@@ -43,11 +43,11 @@ REST = """([n, ms]) => new Promise((ok) => { const L = window.__land, f0 = L.fra
   // (the HD look: making its land is work; and what stands and the shadows on the land are looked for four times a second,
   // hd.js: once more since the last of the work, then the frames)
   const quarter = () => Math.floor(performance.now() / 250); let q0 = quarter(), at0 = L.at, crossed = !hd;
-  const look = () => { if (hd) { if (HdLook.busy || L.at !== at0) { L.at = at0 = L.frame; q0 = quarter(); crossed = false; } else if (!crossed && quarter() !== q0) { crossed = true; L.at = at0 = L.frame; } }
+  const look = () => { if (!hd && HdLook.live) { hd = true; crossed = false; q0 = quarter(); L.at = at0 = L.frame; } if (hd) { if (HdLook.busy || L.at !== at0) { L.at = at0 = L.frame; q0 = quarter(); crossed = false; } else if (!crossed && quarter() !== q0) { crossed = true; L.at = at0 = L.frame; } }
     const at = here(); if (!at) wS = Voxels.wver;   // (the water's picture drawn again after every block's water is made: #362)
     const since = L.frame - Math.max(L.at, f0), v = fades(); calm = v.every((a, i) => Math.abs(a - was[i]) < .002) ? calm + 1 : 0; was = v;
-    if (since >= n && crossed && calm >= n && at && (clock !== c0 || performance.now() - t0 > 1000) && dirtyTiles.length === 0 && !arrivingNow && Math.abs(cam.x - camT.x) < .004 && Math.abs(cam.y - camT.y) < .004 && !(hd && (HdLook.busy || Voxels.wver === wS || (HdLook.level[0] !== null && HdLook.level[1] !== HdLook.level[0]) || Math.abs(HdLook.cam.pitch - HdLook.cam.want) > .01 || HdLook.skyStill === false || HdLook.tiltKept || HdLook.lost || HdLook.held)) && !(HdLook.live && elsewhere())) ok(null);     // (the HD look makes its water ten times a second: once more since)
-    else if (performance.now() - t0 > ms) ok([L.frame - f0, L.frame - L.at, dirtyTiles.length, arrivingNow, cam.x - camT.x, cam.y - camT.y, calm, here(), hd && [HdLook.cam.pitch, HdLook.cam.want, HdLook.skyStill, HdLook.tiltKept, HdLook.lost, HdLook.held, HdLook.box]]);
+    if (since >= n && crossed && calm >= n && at && (clock !== c0 || performance.now() - t0 > 1000) && dirtyTiles.length === 0 && !arrivingNow && Math.abs(cam.x - camT.x) < .004 && Math.abs(cam.y - camT.y) < .004 && !(hd && (HdLook.busy || Voxels.wver === wS || (HdLook.level[0] !== null && HdLook.level[1] !== HdLook.level[0]) || Math.abs(HdLook.cam.pitch - HdLook.cam.want) > .01 || HdLook.skyStill === false || HdLook.tiltKept || HdLook.lost || HdLook.held)) && !(HdLook.live && elsewhere()) && (!HdLook.on || HdLook.live || HdLook.none)) ok(null);     // (the HD look makes its water ten times a second: once more since)
+    else if (performance.now() - t0 > ms) ok([L.frame - f0, L.frame - L.at, dirtyTiles.length, arrivingNow, cam.x - camT.x, cam.y - camT.y, calm, here(), [HdLook.on, HdLook.live, HdLook.none, HdLook.cam.pitch, HdLook.cam.want, HdLook.skyStill, HdLook.tiltKept, HdLook.lost, HdLook.held, HdLook.box]]);
     else requestAnimationFrame(look); }; look(); })"""
 # Nothing asked of the server and not yet answered, nothing being done, you standing where you are going, no
 # panel still sliding: a key's doing is done. (A blinking mark that never ends is not waited for.)
