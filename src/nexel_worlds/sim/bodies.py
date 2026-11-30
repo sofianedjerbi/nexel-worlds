@@ -116,7 +116,10 @@ class Bodies:
         b.x, b.y = x, y
         if land is not None:
             b.z = land
-        return h0 - self.height(b)
+        down = h0 - self.height(b)
+        if down:                                         # (up a step or down a drop: it lands there. Environment.trample)
+            self.trample(b)
+        return down
 
     # ============================================================== reach
 
