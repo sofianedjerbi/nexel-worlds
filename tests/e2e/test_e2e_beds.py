@@ -10,6 +10,13 @@ PICTURE = """([c, x, y]) => { const [img, sx, sy, w, h] = objectSprite(c, x, y, 
   const g = k.getContext('2d'); g.drawImage(img, sx, sy, w, h, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data; let n = 0;
   for (let i = 3; i < d.length; i += 4) if (d[i] === 255) n++;
   return [img === IMG.beds ? 'beds' : img === IMG.furniture ? 'furniture' : '?', w, h, n]; }"""
+# What the page shows while you sleep, read at the very moment the world says the sleep began (the page turns you to
+# what you do then: BodyPlace.faceAction). A sleep is one tick of the world: a look once a frame can fall wholly before
+# it and after it on a slow frame, so it is read where it happens, not waited for.
+ASLEEP = """([c, x, y]) => { window.slept = null; const turn = BodyPlace.faceAction;
+  BodyPlace.faceAction = (...a) => { turn(...a);
+    if (myAction && myAction.tool === 'sleep') { BodyPlace.faceAction = turn;
+      window.slept = {inbed: sleeperIn(x, y) === ents.get('agent' + myId), picture: (%s)([c, x, y]), doing: JSON.stringify(myAction)}; } }; }""" % PICTURE
 WAYS = {(0, -1): ("B", "furniture", 16, 32), (1, 0): ("3", "beds", 32, 17), (0, 1): ("5", "beds", 16, 19), (-1, 0): ("$", "beds", 32, 17)}
 
 
@@ -31,13 +38,14 @@ def test_a_bed_points_away_from_you_as_its_ghost_showed_and_any_is_slept_in(game
         game.press("0", 100)
         game.face(dx, dy)
         assert "Sleep" in game.actions(), f"the bed {dx, dy} {c!r}: {game.actions()!r}"
-        game.press("e", 0)
-        game.until("myAction && myAction.tool === 'sleep'")
-        game.frames(2)                                                    # (a frame draws who sleeps in it)
         at = [x + dx, y + dy]
-        assert game.js(f"sleeperIn({at[0]}, {at[1]}) === ents.get('agent' + myId)"), f"the bed {dx, dy} {c!r}: nobody in it; {game.js('JSON.stringify(myAction)')}"
+        game.js(ASLEEP, [c, *at])
+        game.press("e", 0)
+        game.until("window.slept")                                        # (myAction.tool === 'sleep', as the world said it: ASLEEP)
+        slept = game.js("window.slept")
+        assert slept["inbed"], f"the bed {dx, dy} {c!r}: nobody in it; {slept}, you {game.pos()}"
         if c != "B":                                                      # (their head on its pillow, in the bed's own picture)
-            asleep = game.js(PICTURE, [c, *at])
+            asleep = slept["picture"]
             assert asleep[0] == "?" and asleep[1:3] == bare[c][1:3] and asleep[3] >= bare[c][3], f"the bed {dx, dy} {c!r}: slept in {asleep}, bare {bare[c]}"
         if SHOT:
             v = game.page.viewport_size
