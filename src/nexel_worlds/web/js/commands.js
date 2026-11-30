@@ -3,7 +3,7 @@
 // ago has them at once) and what their words can be; it checks every one again when it is sent. A line that names
 // one of them, written as a command is ("/give Joe wood 5", no "="), goes to the server, and its answer is a line of
 // the chat. A bot's action written with its arguments ("/give target=3 item=wood") is still an action.
-let serverCmds = null;                               // {cmds: [{name, usage, desc, args}], all: [names], admin, creatures, items, times}
+let serverCmds = null;                               // {cmds: [{name, usage, desc, args}], all: [names], admin, creatures, items, times, rules}
 
 function askCmds() {
   if (!me) return;
@@ -37,6 +37,7 @@ function cmdValues(c, k) {
   } else if (kind === "creature") out.push(...serverCmds.creatures.map((n) => ({put: n, hint: ""})));
   else if (kind === "item") out.push(...serverCmds.items.map((n) => ({put: n, hint: ""})));
   else if (kind === "time") out.push(...serverCmds.times.filter((t) => t !== "set").map((n) => ({put: n, hint: ""})));
+  else if (kind === "rule") out.push(...serverCmds.rules.map((n) => ({put: n, hint: ""})));
   else if (kind === "set") out.push({put: "set", hint: ""});
   return out;
 }

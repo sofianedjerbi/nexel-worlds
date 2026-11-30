@@ -28,10 +28,10 @@ ladder
 stairs
 name_tag
 iron_ore
-coal
 copper_ore
 gold_ore
 titanium_ore
+coal
 copper_ingot
 gold_ingot
 titanium_ingot
