@@ -12,7 +12,7 @@ import warnings
 
 import clock
 from playwright.sync_api import TimeoutError as NotYet
-from waits import ANSWERED, MADE, QUIET, Waits, laid
+from waits import ANSWERED, MADE, QUIET, Waits, laid, stamped
 
 
 SERVER_LOG = None        # the test server's log (conftest.py)
@@ -179,7 +179,7 @@ class Game(Waits):
         Back when the page has them."""
         x, y = self.pos()
         self.rpc("dev_stamp", x=x + dx, y=y + dy, rows=rows, levels=levels or [], roofs=roofs or [], heads=heads or [])
-        self.settle(STAMPED, [x + dx, y + dy, rows, levels or [], roofs or []])
+        stamped(self, STAMPED, [x + dx, y + dy, rows, levels or [], roofs or []])
         # (and nothing of the stamp itself left in the air: the dust of what it took away, the bounce of what it put.
         # A sleep let them go; a fall's dust was counted with the stamp's, a wall read through it)
         self.js("(() => { parts.length = 0; puffs.length = 0; pops.clear(); return 1; })()")
