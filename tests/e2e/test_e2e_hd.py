@@ -55,6 +55,12 @@ AT = """([x, y, z]) => { const p = HdLook.screenOf(x, y, z), k = cv.width / inne
 green = lambda c: c[1] > c[0] + 12 and c[1] > c[2] + 20   # (the meadow is 192, 212, 112: 20 over red exactly once the desktop's bloom no longer lit it)
 
 
+# A pond's water as words for a red: all 16 px one light colour says the water is drawn over something else than its
+# bed, and these say what the page holds there (#551)
+WATER = """([x, y]) => { const b = blocks.get(bkey(Math.floor(x / B), Math.floor(y / B)));
+  return `the water's top ${Voxels.host.waterTop(x, y)}, the ground ${gndAt(x, y)}, its top ${topAt(x, y)}, standing at ${standAt(x, y)}, its block's ver ${b && b.ver}, water made at ${b && b.seaAt}, made ${b && Voxels.made(b)}, the water's picture ${Voxels.wver}, busy ${HdLook.busy}, bare ${HdLook.bare()}, zoom ${zoom}, the hour ${clock.phase}`; }"""
+
+
 def test_two_walls_side_by_side_touch_and_a_bridge_is_drawn(browser, server):
     """Built walls were a card a tile, drawn px for px: between two neighbours the meadow showed. They stand in the
     land, a tile wide (vox_style.js `flat`): across the join of two, at half their height, no px is the meadow's.
@@ -79,7 +85,7 @@ def test_two_walls_side_by_side_touch_and_a_bridge_is_drawn(browser, server):
         #  the clock, and a px under a crest is lighter, 151, 182, 161, whatever its tint: the median is the tint, #412)
         reads = [g.js(AT, [x - 4 + (i + .5) / 4, y + 2 + (j + .5) / 4, top]) for j in range(4) for i in range(4)]
         water = [sorted(r[c] for r in reads)[len(reads) // 2] for c in range(3)]
-        assert water[2] > water[0] + 12 and deck[0] > deck[2] + 20, str((deck, water, reads))          # (water over its bed: teal, blue 19 to 30 over red by which variant of the bed's wall is under it, voxpaint.js front: 20 was its edge, one place in four; the deck's planks: red far over blue)
+        assert water[2] > water[0] + 12 and deck[0] > deck[2] + 20, str((deck, water, reads, g.js(WATER, [x - 3, y + 3])))          # (water over its bed: teal, blue 19 to 30 over red by which variant of the bed's wall is under it, voxpaint.js front: 20 was its edge, one place in four; the deck's planks: red far over blue)
     finally:
         g.page.close()
 
