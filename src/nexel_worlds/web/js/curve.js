@@ -30,6 +30,26 @@ const CURVE_SKY = {      // each: by day, at dusk and dawn, at night (vox_sky.js
   shade: [[.82, .88, .96], [.7, .52, .64], [.12, .14, .3]], far: [[.5, .62, .78], [.52, .36, .5], [.1, .13, .3]], near: [[.4, .6, .5], [.5, .36, .34], [.08, .13, .22]],
   sun: [1, .95, .7], moon: [.92, .94, 1],
 };
+// The rows of the screen for one curve (k: the frame's, Curve.c; null: flat), the picture's origin oy and a tile's
+// size S: what Curve.sy answers (below)
+const CurveRows = (k, oy, S) => {
+  const A = CURVE.foot, a = S / P, row = (y, lift = 0) => VoxCurve.snap(k, oy + y * S, lift, oy, a);      // (bent: on a whole px of the paint, as the land is drawn)
+  // (lost: px what stands on row y is taken down: its row squeezed under CURVE.fade of a tile, the more the nearer its horizon)
+  const lost = (y) => { if (!k) return 0; const q = 1 - (k.y0 - (oy + (y + A) * S - k.ref)) / (2 * (k.y0 - k.yh)); return q >= CURVE.fade ? 0 : Math.min(1, 1 - Math.max(k.floor, q) / CURVE.fade) ** 2 * CURVE.depth * S; };
+  const at = (y, lift) => { const flat = oy + y * S - lift; if (!k) return flat; const v = VoxCurve.y(k, oy + (y + A) * S, lift) - A * S; return Math.abs(v - flat) < 1e-9 ? flat : oy + Math.round((v + lost(y) - oy) / a) * a; };
+  const f = (y, x) => at(y, x === undefined ? 0 : liftOf({x, y}));
+  f.base = oy; f.bent = !!k; f.row = row; f.up = at; f.lost = lost;      // (lost: sunland.js cuts a shadow as its thing is cut)
+  const top = k ? k.line : 0, edge = k ? VoxCurve.edge(k) : 0;
+  f.inv = (py) => ((k && py < top ? edge - (top - py) : VoxCurve.inv(k, py)) - oy) / S;
+  f.out = (u) => { const F = oy + u * S; return k && F < edge ? top - (edge - F) : VoxCurve.warp(k, F); };
+  f.tall = (y, lift = 0) => (k ? row(y + 1, lift) - row(y, lift) : S);
+  f.far = (y, lift = 0) => VoxCurve.past(k, oy + (y + A) * S, lift) > 0;
+  f.cut = (lift) => (k ? VoxCurve.line(k, lift) : -1e4);
+  // where what stands on row y (its ground `lift` px up) is cut: its own ground line once it is going down, the horizon of its ground past it (and a tuft: `mask` cuts along grass, so the land's edge is its own px there too); nothing: whole
+  f.clip = (y, lift = 0) => { if (!k) return undefined; const p = f.far(y, lift), l = lost(y); return p || l > 0 ? Math.min(p ? f.cut(lift) + CURVE.tuft * a : 1e9, Math.round(VoxCurve.y(k, oy + (y + A) * S, lift)) + 3 * zoom) : undefined; };
+  f.gone = (y, lift = 0) => !!k && (f.far(y, lift) || lost(y) > S * .75);      // ...and so far down that it has no shadow, no name
+  return f;
+};
 const Curve = (() => {
   const forced = (v) => (v === null || v === undefined ? null : !(v === "off" || v === "0" || v === false || v === 0));
   let force = forced(new URLSearchParams(location.search).get("curve"));
@@ -58,24 +78,7 @@ const Curve = (() => {
   //   keeps its box in rows: over the horizon line, where no row is drawn, they go on a tile's side a row, so a
   //   tree that stands up into the sky has its whole box)
   // (flat: as with no curve, whatever the curve is: sun.js lays shadows on the flat picture, and the land bends them)
-  function sy(oy, S, flat = false) {
-    const k = flat ? null : c, A = CURVE.foot, a = S / P, row = (y, lift = 0) => VoxCurve.snap(k, oy + y * S, lift, oy, a);      // (bent: on a whole px of the paint, as the land is drawn)
-    // (lost: px what stands on row y is taken down: its row squeezed under CURVE.fade of a tile, the more the nearer its horizon)
-    const lost = (y) => { if (!k) return 0; const q = 1 - (k.y0 - (oy + (y + A) * S - k.ref)) / (2 * (k.y0 - k.yh)); return q >= CURVE.fade ? 0 : Math.min(1, 1 - Math.max(k.floor, q) / CURVE.fade) ** 2 * CURVE.depth * S; };
-    const at = (y, lift) => { const flat = oy + y * S - lift; if (!k) return flat; const v = VoxCurve.y(k, oy + (y + A) * S, lift) - A * S; return Math.abs(v - flat) < 1e-9 ? flat : oy + Math.round((v + lost(y) - oy) / a) * a; };
-    const f = (y, x) => at(y, x === undefined ? 0 : liftOf({x, y}));
-    f.base = oy; f.bent = !!k; f.row = row; f.up = at; f.lost = lost;      // (lost: sunland.js cuts a shadow as its thing is cut)
-    const top = k ? k.line : 0, edge = k ? VoxCurve.edge(k) : 0;
-    f.inv = (py) => ((k && py < top ? edge - (top - py) : VoxCurve.inv(k, py)) - oy) / S;
-    f.out = (u) => { const F = oy + u * S; return k && F < edge ? top - (edge - F) : VoxCurve.warp(k, F); };
-    f.tall = (y, lift = 0) => (k ? row(y + 1, lift) - row(y, lift) : S);
-    f.far = (y, lift = 0) => VoxCurve.past(k, oy + (y + A) * S, lift) > 0;
-    f.cut = (lift) => (k ? VoxCurve.line(k, lift) : -1e4);
-    // where what stands on row y (its ground `lift` px up) is cut: its own ground line once it is going down, the horizon of its ground past it (and a tuft: `mask` cuts along grass, so the land's edge is its own px there too); nothing: whole
-    f.clip = (y, lift = 0) => { if (!k) return undefined; const p = f.far(y, lift), l = lost(y); return p || l > 0 ? Math.min(p ? f.cut(lift) + CURVE.tuft * a : 1e9, Math.round(VoxCurve.y(k, oy + (y + A) * S, lift)) + 3 * zoom) : undefined; };
-    f.gone = (y, lift = 0) => !!k && (f.far(y, lift) || lost(y) > S * .75);      // ...and so far down that it has no shadow, no name
-    return f;
-  }
+  const sy = (oy, S, flat = false) => CurveRows(flat ? null : c, oy, S);
   // The sky at this hour (clock.phase: 0 sunrise, the night its last quarter), for the engine. The night's light is
   // laid over the whole picture afterwards (daylight.js drawNight multiplies it): the colours are given that much
   // brighter, so that the sky is what is written in CURVE_SKY once the night is on it.
