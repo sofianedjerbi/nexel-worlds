@@ -18,6 +18,7 @@ WATCH = """(() => { if (window.__land) return 1; const L = window.__land = {fram
 # (the land left behind: away.a, the same for `n` frames);
 # the HD look's eye tipped to the pitch it is going to (it tilts over 400 ms into a trench, by a terrace, out of a hole: a record begun
 # half way through the tilt went on one way and then back: "back and forth", two tests, one run in eight on a busy machine);
+# the HD look's picture of the land now: not the last one kept while the GPU gives no context (lost) or after a jump far (held), hd.js;
 # the HD look's eye come to your level (it rises to you over some frames, hd.js: a px read on the way is another px: a cliff's rim was read 187 or 254 by how far it had come);
 # every block's water made for the tiles it has now, and the water's picture drawn since (a block's water is made again a step a
 # frame after its tiles change; read before, the gorge's river was the river stamped before it, west of a block's edge: #362);
@@ -35,6 +36,9 @@ REST = """([n, ms]) => new Promise((ok) => { const L = window.__land, f0 = L.fra
   const here = () => { const p = ents.get('agent' + myId); if (p && (p.x !== p.tx || p.y !== p.ty)) return false;      // (you, drawn where you are; and every block of land on the screen come and made)
     const [x, y, w, h] = viewRect(0); for (let by = Math.floor(y / B); by <= Math.floor((y + h) / B); by++) for (let bx = Math.floor(x / B); bx <= Math.floor((x + w) / B); bx++) { const b = blocks.get(bkey(bx, by)); if (!b || !Voxels.made(b) || b.seaAt !== b.ver) return false; }   // (and its water made for the tiles it has now: voxels.js work, a step a frame; till then its picture is the one before, a river's old bands)
     return true; };
+  // (the HD look's land made round you: your tile in its box (hd.js: the column your body is drawn in, rx tiles either side, R north,
+  // `south` south). A rest that ended with it round another place read its far land there: far_things put its cows 8039 rows north, #606)
+  const elsewhere = () => { const b = HdLook.box, p = ents.get('agent' + myId); return !!b && !!p && (p.tx < b[0] || p.tx > b[2] || p.ty < b[1] || p.ty > b[3]); };
   const fades = () => [away.a]; let was = fades(), calm = 0, wS = w0;
   // (the HD look: making its land is work; and what stands and the shadows on the land are looked for four times a second,
   // hd.js: once more since the last of the work, then the frames)
@@ -42,8 +46,8 @@ REST = """([n, ms]) => new Promise((ok) => { const L = window.__land, f0 = L.fra
   const look = () => { if (hd) { if (HdLook.busy || L.at !== at0) { L.at = at0 = L.frame; q0 = quarter(); crossed = false; } else if (!crossed && quarter() !== q0) { crossed = true; L.at = at0 = L.frame; } }
     const at = here(); if (!at) wS = Voxels.wver;   // (the water's picture drawn again after every block's water is made: #362)
     const since = L.frame - Math.max(L.at, f0), v = fades(); calm = v.every((a, i) => Math.abs(a - was[i]) < .002) ? calm + 1 : 0; was = v;
-    if (since >= n && crossed && calm >= n && at && (clock !== c0 || performance.now() - t0 > 1000) && dirtyTiles.length === 0 && !arrivingNow && Math.abs(cam.x - camT.x) < .004 && Math.abs(cam.y - camT.y) < .004 && !(hd && (HdLook.busy || Voxels.wver === wS || (HdLook.level[0] !== null && HdLook.level[1] !== HdLook.level[0]) || Math.abs(HdLook.cam.pitch - HdLook.cam.want) > .01 || HdLook.skyStill === false || HdLook.tiltKept))) ok(null);     // (the HD look makes its water ten times a second: once more since)
-    else if (performance.now() - t0 > ms) ok([L.frame - f0, L.frame - L.at, dirtyTiles.length, arrivingNow, cam.x - camT.x, cam.y - camT.y, calm, here(), hd && [HdLook.cam.pitch, HdLook.cam.want, HdLook.skyStill, HdLook.tiltKept]]);
+    if (since >= n && crossed && calm >= n && at && (clock !== c0 || performance.now() - t0 > 1000) && dirtyTiles.length === 0 && !arrivingNow && Math.abs(cam.x - camT.x) < .004 && Math.abs(cam.y - camT.y) < .004 && !(hd && (HdLook.busy || Voxels.wver === wS || (HdLook.level[0] !== null && HdLook.level[1] !== HdLook.level[0]) || Math.abs(HdLook.cam.pitch - HdLook.cam.want) > .01 || HdLook.skyStill === false || HdLook.tiltKept || HdLook.lost || HdLook.held || elsewhere()))) ok(null);     // (the HD look makes its water ten times a second: once more since)
+    else if (performance.now() - t0 > ms) ok([L.frame - f0, L.frame - L.at, dirtyTiles.length, arrivingNow, cam.x - camT.x, cam.y - camT.y, calm, here(), hd && [HdLook.cam.pitch, HdLook.cam.want, HdLook.skyStill, HdLook.tiltKept, HdLook.lost, HdLook.held, HdLook.box]]);
     else requestAnimationFrame(look); }; look(); })"""
 # Nothing asked of the server and not yet answered, nothing being done, you standing where you are going, no
 # panel still sliding: a key's doing is done. (A blinking mark that never ends is not waited for.)
@@ -78,6 +82,30 @@ UNTIL = """([e, n]) => new Promise((ok) => { const f = new Function("return (" +
     if (v) ok(true); else if (++k > n) ok(false); else requestAnimationFrame(look); }; look(); })"""
 
 
+# THE PICTURE READ WITH THE STATE IT WAS DRAWN FROM (#606), in one task of the page, so no frame comes between them: the
+# picture and the HD look's `seen` (what screenOf projects with) are both the last frame's. Read once that state has
+# held for `n` frames in a row with no land begun meanwhile (a tile touched starts one the frame after): you drawn on
+# your tile, the view on you, the eye at your level and its pitch, the land made, no tile to draw, and the picture the
+# land's now (not lost, not held). `cap` frames at the most -> {cols, px, off: the px read outside the picture, words}
+# or {late: words}
+SNAP = """async ([pts, n, cap]) => { const frame = () => new Promise(requestAnimationFrame), k = cv.width / innerWidth;
+  const col = (X, Y) => Array.from(HdLook.read(X, Y, 1, 1).data).slice(0, 3);
+  const state = () => { const p = ents.get('agent' + myId), s = myPos();
+    return {drawn: p && [p.x, p.y], tile: s && [s.x, s.y], view: [cam.x - camT.x, cam.y - camT.y], level: [...HdLook.level], box: HdLook.box, pitch: [HdLook.cam.pitch, HdLook.cam.want],
+      busy: HdLook.busy, lost: HdLook.lost, held: HdLook.held, live: HdLook.live, builds: HdLook.builds, tiles: dirtyTiles.length, zoom}; };
+  const good = (s) => !!s.drawn && !!s.tile && s.drawn[0] === s.tile[0] && s.drawn[1] === s.tile[1] && Math.abs(s.view[0]) < .004 && Math.abs(s.view[1]) < .004
+    && s.level[0] !== null && s.level[1] === s.level[0] && Math.abs(s.pitch[0] - s.pitch[1]) <= .01 && s.live && !s.busy && !s.lost && !s.held && !s.tiles;
+  let run = 0, b = null, s = null;
+  for (let f = 0; f < cap; f++, await frame()) {
+    s = state(); run = good(s) ? (s.builds === b ? run + 1 : 1) : 0; b = s.builds; if (run < n) continue;
+    const px = pts.map(([x, y, z]) => { const q = HdLook.screenOf(x, y, z); return [Math.round(q[0] * k), Math.round(q[1] * k)]; }), down = [];
+    for (let Y = 0; Y < cv.height; Y += 24) down.push(Y + ": " + col(px[0][0], Y).join("."));
+    const off = px.filter(([X, Y]) => X < 0 || Y < 0 || X >= cv.width || Y >= cv.height);
+    return {cols: px.map(([X, Y]) => col(X, Y)), px, off, words: `read at px ${JSON.stringify(px)} of ${cv.width} x ${cv.height} after ${f} frames; the page's ground under them ${pts.map(([x, y]) => floorAt(Math.floor(x), Math.floor(y))).join()}; `
+      + `the picture down x ${px[0][0]}, ${down.join(", ")}; drawn from ${JSON.stringify(s)}`}; }
+  return {late: JSON.stringify(s)}; }"""
+
+
 def until(page, expr, frames=1200):
     """Until `expr` holds on `page`, `frames` frames at the most (20 s of 60 a second; a guard, never the measure)."""
     if not page.evaluate(UNTIL, [expr, frames]):
@@ -92,6 +120,17 @@ class Waits:
     def frames(self, n=2):
         """Until `n` more frames are drawn (what was set on the page is in the picture of the next one)."""
         self.js(FRAMES, n)
+
+    def snap(self, points, frames=2, cap=1200):
+        """The picture's colours at places of the world [x, y, z], and the state it was drawn from, read together once
+        it is the page's (SNAP) -> (colours, words for a red). Never a read of another frame, never a read off the
+        picture: either is an AssertionError naming the state, not a colour to check."""
+        r = self.js(SNAP, [points, frames, cap])
+        if "late" in r:
+            raise AssertionError(f"the picture did not come to the page's state in {cap} frames: {r['late']}")
+        if r["off"]:
+            raise AssertionError(f"read off the picture at px {r['off']}: {r['words']}")
+        return r["cols"], r["words"]
 
     def still(self, timeout=8000):
         """Until you have stopped and the world has you where you are (STILL): in place of a sleep after a walk, a tap,
@@ -209,3 +248,27 @@ def laid(game, op, kw, answer):
         except NotYet as e:
             raise AssertionError(f"dev_col's tiles did not reach the page: {game.js(LATE, arg)}") from e
     return answer
+
+# Is the land stamped at (x0, y0) on the page as it was stamped? (Tiles this screen has not loaded: not waited for. Nor a
+# tile left as it is, '/': devtools.py STAMP_SKIP; it was waited for, 3 s at every such stamp, then gone on from)
+STAMPED = """([x0, y0, rows, levels, roofs]) => rows.every((row, j) => [...row].every((ch, i) => {
+  const x = x0 + i, y = y0 + j; if (ch === '/' || !tile(x, y)) return true;
+  const lc = levels[j] && levels[j][i] !== undefined ? levels[j][i] : '0', lv = /[0-9]/.test(lc) ? +lc : lc === lc.toUpperCase() ? lc.charCodeAt(0) - 55 : 96 - lc.charCodeAt(0);
+  const rf = roofs[j] && roofs[j][i] !== undefined ? +roofs[j][i] : 0; if ("W%".includes(ch)) return putAt(x, y, lv + 1) && putAt(x, y, lv + 2);      // (a wall's char: the two blocks a wall is, #457: both on the page)
+  return combAt(x, y) === ch && floorAt(x, y) === lv && (rf < 2 || roofAt(x, y) === rf); }))"""
+# The tiles of a stamp the page does not hold as stamped yet (for a red's words): x,y, what it has, what was stamped
+UNSTAMPED = """([x0, y0, rows, levels]) => { const l = []; rows.forEach((row, j) => [...row].forEach((ch, i) => { const x = x0 + i, y = y0 + j;
+  const lc = levels[j] && levels[j][i] !== undefined ? levels[j][i] : '0', lv = /[0-9]/.test(lc) ? +lc : lc === lc.toUpperCase() ? lc.charCodeAt(0) - 55 : 96 - lc.charCodeAt(0);
+  if (ch !== '/' && tile(x, y) && (combAt(x, y) !== ch || floorAt(x, y) !== lv)) l.push(`${x},${y} ${combAt(x, y)} ${floorAt(x, y)} for ${ch} ${lv}`); }));
+  return `${l.length} tiles not as stamped: ${l.slice(0, 8).join('; ')}`; }"""
+
+
+def stamped(game, expr, arg):
+    """Until the page holds a dev_stamp's tiles as stamped (`expr`, game.py STAMPED), then until the land is drawn. Not
+    there within 8000 ms of the page's time: a red that names the tiles, never a way on (#606: the land before the
+    stamp read as the stamp's, as dev_col's was, #583)."""
+    try:
+        game._until(expr, 8000, arg)
+    except NotYet as e:
+        raise AssertionError(f"dev_stamp's tiles did not reach the page: {game.js(UNSTAMPED, arg[:4])}") from e
+    game.settle("dirtyTiles.length === 0")

@@ -5,20 +5,7 @@ floor dug under the land is its own rock."""
 
 import pytest
 from test_e2e_hd_sun import hd
-from test_e2e_hd_whole import PICTURE
 
-# the colour of the picture at a place of the world (device px)
-AT = """([x, y, z]) => { const p = HdLook.screenOf(x, y, z), k = cv.width / innerWidth;
-  return Array.from(HdLook.read(Math.round(p[0] * k), Math.round(p[1] * k), 1, 1).data).slice(0, 3); }"""
-# The colours at places of the world, all read in one task of the page (no frame between them), as AT reads one; and words
-# for a red (#551: an earth hill's top and front read the sky's blue once, [103, 161, 237]): the px they are read at, the
-# ground the page holds under each, the picture down its whole height at the first one's x (where the land is in it),
-# and what the picture is made at -> [colours, words]
-ALL = """(pts) => { const k = cv.width / innerWidth, col = (X, Y) => Array.from(HdLook.read(X, Y, 1, 1).data).slice(0, 3);
-  const px = pts.map(([x, y, z]) => { const p = HdLook.screenOf(x, y, z); return [Math.round(p[0] * k), Math.round(p[1] * k)]; }), down = [];
-  for (let Y = 0; Y < cv.height; Y += 24) down.push(Y + ": " + col(px[0][0], Y).join("."));
-  return [px.map(([X, Y]) => col(X, Y)), `read at px ${JSON.stringify(px)} of ${cv.width} x ${cv.height}; the page's ground under them ${pts.map(([x, y]) => floorAt(Math.floor(x), Math.floor(y))).join()}; `
-    + `the picture down x ${px[0][0]}, ${down.join(", ")}; ` + (""" + PICTURE + """)()]; }"""
 green = lambda c: c[1] > c[0] + 12 and c[1] > c[2] + 20
 brown = lambda c: c[0] > c[1] + 8 and c[0] > c[2] + 15
 grey = lambda c: max(c) - min(c) < 26
@@ -37,13 +24,15 @@ def test_faces_are_painted_as_their_cells(browser, server, lv):
     g = hd(browser, server)
     try:
         g.js("setOpt('clouds', 0); setOpt('rays', 0); setOpt('shimmer', 0); setOpt('shadows', 0)")
+        g.js("zoom = 2; ZOOM.to = 2")      # (at 3 the stone hill's top, 5 levels over you, is above the picture: read off it, [0, 0, 0] passed its check, #608)
         g.hour(.3, still=True)
         x, y = g.pos()
         hill(g, lv)
-        g.frames(6)
-        (top, front, riser), said = g.js(ALL, [[x + .5, y - 5.5, lv],     # (the top of the hill's edge row)
-                                               [x + .5, y - 4, lv - .5],      # (the edge's south face, half a level under its top)
-                                               [x + .5, y - 3, lv - 1.5]])    # (the next step down's south face)
+        # (read with the state the picture was drawn from, once it is the page's: waits.py snap, #551 #606: an earth hill's
+        # top and front read the sky's blue once, [103, 161, 237], the picture the meadow before the hill)
+        (top, front, riser), said = g.snap([[x + .5, y - 5.5, lv],     # (the top of the hill's edge row)
+                                            [x + .5, y - 4, lv - .5],      # (the edge's south face, half a level under its top)
+                                            [x + .5, y - 3, lv - 1.5]])    # (the next step down's south face)
         room = [[x + i, y - 9 + j] for j in range(-1, 2) for i in range(-1, 2)]
         g.rpc("dev_col", tiles=room, col=[lv - 4, lv - 2, lv])
         g.rest()
@@ -51,8 +40,8 @@ def test_faces_are_painted_as_their_cells(browser, server, lv):
         g.arrive()
         g.until("HdLook.win.a === 1 && !HdLook.busy")
         g.rest()
-        floor = g.js(AT, [x + 1.5, y - 7.5, lv - 4])                # (a tile of the room's floor beside you, not under your body)
-        seen = f"level {lv}, top {top}, front {front}, riser {riser}, floor {floor}; the three first {said}"      # (a string: pytest cuts a dict to "...")
+        (floor,), fsaid = g.snap([[x + 1.5, y - 7.5, lv - 4]])        # (a tile of the room's floor beside you, not under your body)
+        seen = f"level {lv}, top {top}, front {front}, riser {riser}, floor {floor}; the three first {said}; the floor {fsaid}"      # (a string: pytest cuts a dict to "...")
         if lv < 5:
             assert green(top), seen                                  # an earth hill's top: its grass
             assert brown(front) and brown(riser), seen               # its edge and its step: earth, not the grass over them

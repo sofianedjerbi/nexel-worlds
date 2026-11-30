@@ -12,7 +12,7 @@ import warnings
 
 import clock
 from playwright.sync_api import TimeoutError as NotYet
-from waits import ANSWERED, MADE, QUIET, Waits, laid
+from waits import ANSWERED, MADE, QUIET, STAMPED, Waits, laid, stamped
 
 
 SERVER_LOG = None        # the test server's log (conftest.py)
@@ -29,12 +29,6 @@ def new_name(prefix="e2e") -> str:
     return f"{prefix}{os.getpid() % 100000}n{next(_names)}"
 
 
-# Is the land stamped at (x0, y0) on the page as it was stamped? (Tiles this screen has not loaded: not waited for.)
-STAMPED = """([x0, y0, rows, levels, roofs]) => rows.every((row, j) => [...row].every((ch, i) => {
-  const x = x0 + i, y = y0 + j; if (!tile(x, y)) return true;
-  const lc = levels[j] && levels[j][i] !== undefined ? levels[j][i] : '0', lv = /[0-9]/.test(lc) ? +lc : lc === lc.toUpperCase() ? lc.charCodeAt(0) - 55 : 96 - lc.charCodeAt(0);
-  const rf = roofs[j] && roofs[j][i] !== undefined ? +roofs[j][i] : 0; if ("W%".includes(ch)) return putAt(x, y, lv + 1) && putAt(x, y, lv + 2);      // (a wall's char: the two blocks a wall is, #457: both on the page)
-  return combAt(x, y) === ch && floorAt(x, y) === lv && (rf < 2 || roofAt(x, y) === rf); }))"""
 # Ask for your pack again until it has what was given (the page asks every 0.7 s by itself)
 HAS = """async (inv) => { const ok = () => meObs && Object.entries(inv).every(([k, n]) => (meObs.self.inventory[k] || 0) === n);
   for (let i = 0; i < 40 && !ok(); i++) { await refresh(); if (!ok()) await new Promise((done) => setTimeout(done, 25)); } return ok(); }"""
@@ -179,7 +173,7 @@ class Game(Waits):
         Back when the page has them."""
         x, y = self.pos()
         self.rpc("dev_stamp", x=x + dx, y=y + dy, rows=rows, levels=levels or [], roofs=roofs or [], heads=heads or [])
-        self.settle(STAMPED, [x + dx, y + dy, rows, levels or [], roofs or []])
+        stamped(self, STAMPED, [x + dx, y + dy, rows, levels or [], roofs or []])
         # (and nothing of the stamp itself left in the air: the dust of what it took away, the bounce of what it put.
         # A sleep let them go; a fall's dust was counted with the stamp's, a wall read through it)
         self.js("(() => { parts.length = 0; puffs.length = 0; pops.clear(); return 1; })()")
