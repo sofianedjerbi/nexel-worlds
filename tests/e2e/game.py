@@ -11,6 +11,7 @@ import time
 import warnings
 
 import clock
+from nexel_worlds.cells import col_runs, runs_col
 from playwright.sync_api import TimeoutError as NotYet
 from waits import ANSWERED, MADE, QUIET, Waits
 
@@ -35,6 +36,10 @@ STAMPED = """([x0, y0, rows, levels, roofs]) => rows.every((row, j) => [...row].
   const lc = levels[j] && levels[j][i] !== undefined ? levels[j][i] : '0', lv = /[0-9]/.test(lc) ? +lc : lc === lc.toUpperCase() ? lc.charCodeAt(0) - 55 : 96 - lc.charCodeAt(0);
   const rf = roofs[j] && roofs[j][i] !== undefined ? +roofs[j][i] : 0; if ("W%".includes(ch)) return putAt(x, y, lv + 1) && putAt(x, y, lv + 2);      // (a wall's char: the two blocks a wall is, #457: both on the page)
   return combAt(x, y) === ch && floorAt(x, y) === lv && (rf < 2 || roofAt(x, y) === rf); }))"""
+# The columns a dev_col laid, on the page: each tile's column there is the one asked for (as the server keeps and sends
+# it: cells.col_runs), of the tiles in a block the page has. Not there: the tiles still as they were, said in the error
+LAID = """([tiles, col]) => tiles.every(([x, y]) => !blockOf(x, y) || colSame(colAt(x, y), col))"""
+LATE = """([tiles, col]) => { const l = tiles.filter(([x, y]) => blockOf(x, y) && !colSame(colAt(x, y), col)); return `${l.length} of ${tiles.length} tiles not ${JSON.stringify(col)} yet: ${l.slice(0, 6).map(([x, y]) => x + ',' + y + ' is ' + JSON.stringify(colAt(x, y))).join('; ')}; the world's last message ${typeof clock === 'object' ? JSON.stringify(clock) : clock}, the land's tiles to draw ${dirtyTiles.length}`; }"""
 # Ask for your pack again until it has what was given (the page asks every 0.7 s by itself)
 HAS = """async (inv) => { const ok = () => meObs && Object.entries(inv).every(([k, n]) => (meObs.self.inventory[k] || 0) === n);
   for (let i = 0; i < 40 && !ok(); i++) { await refresh(); if (!ok()) await new Promise((done) => setTimeout(done, 25)); } return ok(); }"""
@@ -119,7 +124,17 @@ class Game(Waits):
         elif op == "dev_col" and kw.get("tiles"):
             t = kw["tiles"]
             BUILT.append([min(a for a, _ in t), min(b for _, b in t), max(a for a, _ in t), max(b for _, b in t), self.url])
-        return self.js(f"(a) => rpc({json.dumps(op)}, a)", kw)
+        r = self.js(f"(a) => rpc({json.dumps(op)}, a)", kw)
+        if op == "dev_col" and kw.get("tiles"):
+            # (back when the page has them: the rpc's answer comes before the tiles it changed do, with the world's next
+            # message, and a rest begun between the two is the rest of the land before the layout: it goes on after
+            # 1000 ms of the page's time without a message, waits.py REST. #551's seam was read on such a land, #583)
+            laid = [[int(a), int(b)] for a, b in kw["tiles"]], col_runs(runs_col([int(v) for v in kw["col"]]))
+            try:
+                self._until(LAID, 8000, laid)
+            except NotYet as e:
+                raise AssertionError(f"dev_col's tiles did not reach the page: {self.js(LATE, laid)}") from e
+        return r
 
     def wait(self, expr, timeout=5000):
         self._until(expr, timeout)
