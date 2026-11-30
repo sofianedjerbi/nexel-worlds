@@ -241,3 +241,20 @@ def test_earth_or_stone_goes_on_a_floor_whatever_stands_on_the_land_under_it(wor
     assert run(s, a, "place", {"x": x, "y": y, "item": "dirt", "z": lv + 4})["ok"] and s.world.solid(x, y, lv + 4)
     assert run(s, a, "place", {"x": x, "y": y, "item": "stone_block", "z": lv + 5})["ok"]
     assert s.world.block(x, y) == "door"                                              # (the door stands under it all)
+
+
+def test_land_laid_over_a_built_cell_is_seen_at_its_top_once(world):
+    """A plank on the ground, stone laid on it as land: the tile is seen two up, its top. The height was the level plus
+    the land over the tile's lowest ground, which counted the stone again (four up): nexel-agent dug at that height,
+    air, and was refused as tilling (#585)."""
+    from nexel_worlds.sim.observe import height_char
+    s, a = world
+    a.add("plank", 1)
+    a.add("stone_block", 1)
+    x, y = a.x + 1, a.y
+    lv = s.world.level(x, y)
+    assert run(s, a, "place", {"x": x, "y": y, "item": "plank", "z": lv + 1})["ok"]
+    assert run(s, a, "place", {"x": x, "y": y, "item": "stone_block", "z": lv + 2})["ok"]
+    o = s.observe(a)
+    R = len(o["heights"]) // 2
+    assert o["heights"][R][R + 1] == height_char(lv + 2), (o["heights"][R][R - 2:R + 3], height_char(lv + 2))
