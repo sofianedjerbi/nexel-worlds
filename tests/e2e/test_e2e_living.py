@@ -128,16 +128,23 @@ def test_hit_a_chicken_while_walking_and_it_runs(game):
         raise AssertionError((game.js(f"(() => {{ const q = ents.get('chicken{hen}'); return q ? [q.tx, q.ty, q.e.hp] : null; }})()"), x0, y0))
 
 
+@pytest.mark.stepped        # (the poof lasts half a second of the page's time: at 1/60 s a frame that is thirty frames, whatever the machine's)
 def test_killing_leaves_a_poof_and_drops(game):
     game.lucky()
     game.give(iron_sword=1)
     game.hold_item("iron_sword")
     hen = game.spawn("chicken", 1, 0, still=10 ** 6)
-    game.wait(f"ents.has('chicken{hen}')", 4000)
+    game.until(f"ents.has('chicken{hen}')")
     game.face(1, 0)
     game.press("x", 300)
+    # gone, and its poof there: looked at once a frame, on the frame the hen goes (it was looked at once the land was
+    # drawn again after it, and on a slow runner the poof, half a second of it, was over by then)
+    poof = f"!ents.has('chicken{hen}') && puffs.length + dying.length > 0"
+    try:
+        game.until(poof)
+    except AssertionError as e:
+        raise AssertionError(f"{e}; " + game.js(f"JSON.stringify({{hen: ents.has('chicken{hen}'), puffs: puffs.length, dying: dying.length, me: [me.x, me.y], doing: myAction, hand: meObs && meObs.self.inventory}})")) from None
     game.settle(f"!ents.has('chicken{hen}')")
-    assert game.js(f"!ents.has('chicken{hen}')") and game.js("puffs.length + dying.length > 0")
     game.until_world(lambda s: s["inventory"].get("meat", 0) >= 1)      # (dropped, then drawn into your bag: not 2 s)
     assert game.inv("meat") >= 1                              # meat (and an egg) dropped, then drawn into your bag
 
