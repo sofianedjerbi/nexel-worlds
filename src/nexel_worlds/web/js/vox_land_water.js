@@ -2,8 +2,18 @@
 // Split out of VoxStyleLand's create (#154): the same code, given what it reads (host: the world's water, flow and columns;
 // emit and TRI: VoxStyleLand's vertex writer and a quad's two triangles).
 //   VoxLandWater(host, emit, TRI) -> waterFaces(dst, x, y, col, solidAt, fromZ): the water's faces of tile (x, y) onto dst, how many
+//   VoxWaterDepth(host) -> corner(X, Y): how deep the still water is at the corner (X, Y) of the tiles, 1 to 4 levels
+const VoxWaterDepth = (host) => {
+  // ITS DEPTH AT EACH CORNER (#347, the owner's pick: "pixel bands"): a tile's one tint by its whole depth changed in a step at every tile's edge. A still tile's corner is
+  // as deep as the still water's tiles that meet there, 1 to 4 levels, their mean: the same for every tile at that corner, so the depth runs on across tiles with no edge.
+  // Carried in the uv's u past the side (s + depth / 10: under s + .5, read as the side as ever); the painter lays it in quarter levels, whole art px (vox_style_fs.js)
+  const deep = (x, y) => { if (!(host.water && host.water(x, y))) return null; const c = host.column(x, y); return c && c.length ? Math.max(1, Math.min(4, (host.waterTop ? host.waterTop(x, y) : 0) - c[c.length - 1])) : null; };
+  const corner = (X, Y) => { let n = 0, s = 0; for (const [i, j] of CORNER) { const d = deep(X + i, Y + j); if (d !== null) { s += d; n++; } } return n ? s / n : 1; };
+  const CORNER = [[-1, -1], [0, -1], [-1, 0], [0, 0]];
+  return corner;
+};
 const VoxLandWater = (host, emit, TRI) => {
-  const H = VoxStyleGLSL.H;
+  const H = VoxStyleGLSL.H; const corner = VoxWaterDepth(host);   // (its depth at each corner: VoxWaterDepth, above)
   // WATER, STILL OR RUNNING, DRAWN ONE WAY. A tile's water is its wet cells (wetOf: cell z -> level 1 to 8): the still water's (the sea, a river, a pond: its bed up to its face,
   // full) and what runs (flow.js: 1 to 7, 8 full). Over a still face the cells are water as high as the water beside it is full, and up to running water over it (flow.py keeps
   // nothing there: over the sea it is the sea. Filled, a river in a flood is no trench, a pond under it no second face, no light box).
@@ -15,12 +25,6 @@ const VoxLandWater = (host, emit, TRI) => {
   // show by its height, the colour stays), and never over a pond's (2): the deeper bands are the still water's own, 3 a lake's, 4 the open sea's dark, OPAQUE (a pit filled 5 deep
   // under a river, a flood over the meadow: a flat navy slab). A still tile keeps its own depth; risen under a flood, a lake's at most.
   // Still water keeps its look: a side of its own only where running water lies beside it lower. Drawn as the sea's face, kind 3
-  // ITS DEPTH AT EACH CORNER (#347, the owner's pick: "pixel bands"): a tile's one tint by its whole depth changed in a step at every tile's edge. A still tile's corner is
-  // as deep as the still water's tiles that meet there, 1 to 4 levels, their mean: the same for every tile at that corner, so the depth runs on across tiles with no edge.
-  // Carried in the uv's u past the side (s + depth / 10: under s + .5, read as the side as ever); the painter lays it in quarter levels, whole art px (vox_style_fs.js)
-  const deep = (x, y) => { if (!(host.water && host.water(x, y))) return null; const c = host.column(x, y); return c && c.length ? Math.max(1, Math.min(4, (host.waterTop ? host.waterTop(x, y) : 0) - c[c.length - 1])) : null; };
-  const corner = (X, Y) => { let n = 0, s = 0; for (const [i, j] of CORNER) { const d = deep(X + i, Y + j); if (d !== null) { s += d; n++; } } return n ? s / n : 1; };
-  const CORNER = [[-1, -1], [0, -1], [-1, 0], [0, 0]];
   const wq = (dst, q, lv, e, s = 0, oc = 0, still = false) => { const d = q.map((p) => s + (still ? corner(p[0], p[1]) : Math.max(1, Math.min(4, e))) / 10);
     for (const t of TRI) { const p = q[t]; emit(dst, p[0], p[2] * H, p[1], d[t], oc, 1, 1, 3, lv, e); } };
   const SIDES = [[0, 1, 1, (x, y, a, b) => [[x, y + 1, a], [x + 1, y + 1, a], [x + 1, y + 1, b], [x, y + 1, b]]], [1, 0, 2, (x, y, a, b) => [[x + 1, y + 1, a], [x + 1, y, a], [x + 1, y, b], [x + 1, y + 1, b]]], [-1, 0, 3, (x, y, a, b) => [[x, y, a], [x, y + 1, a], [x, y + 1, b], [x, y, b]]]];
