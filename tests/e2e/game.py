@@ -12,7 +12,7 @@ import warnings
 
 import clock
 from playwright.sync_api import TimeoutError as NotYet
-from waits import ANSWERED, MADE, QUIET, Waits
+from waits import ANSWERED, MADE, QUIET, Waits, laid
 
 
 SERVER_LOG = None        # the test server's log (conftest.py)
@@ -119,7 +119,7 @@ class Game(Waits):
         elif op == "dev_col" and kw.get("tiles"):
             t = kw["tiles"]
             BUILT.append([min(a for a, _ in t), min(b for _, b in t), max(a for a, _ in t), max(b for _, b in t), self.url])
-        return self.js(f"(a) => rpc({json.dumps(op)}, a)", kw)
+        return laid(self, op, kw, self.js(f"(a) => rpc({json.dumps(op)}, a)", kw))   # (a dev_col: back when the page has its columns, waits.py)
 
     def wait(self, expr, timeout=5000):
         self._until(expr, timeout)
