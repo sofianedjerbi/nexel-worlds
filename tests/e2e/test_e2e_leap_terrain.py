@@ -31,7 +31,10 @@ def test_a_jump_that_comes_down_against_a_step_goes_on_up_it(game, run):
         game.page.keyboard.press("Space")
         # (on until up on the step and past its edge: it was 900 ms, and a runner whose world came late (the walk waits
         # for it, walk.js LEAD) let go of you on the edge, x + 6)
-        game.wait(f"myAt && myAt.z === 1 && myPos().x > {x + 6}", 5000)
+        # (and DOWN on it, the keys still held: in the air over the step myAt.z is the ground under you, 1 already: keys
+        # let go there, and a landing with no way held goes to its tile's middle, as it
+        # should: "landed at -4.69, put to -5", `h: null` in the landing's own words, #162)
+        game.wait(f"myAt && myAt.z === 1 && myPos().x > {x + 6} && !Leap.on()", 5000)
         for k in reversed(keys):
             game.page.keyboard.up(k)
     # (every landing and what it decided, leap.js land: past, bump, can, up, to, room; shown whole, as JSON, when you
