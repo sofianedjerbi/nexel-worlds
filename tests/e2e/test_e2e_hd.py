@@ -58,7 +58,12 @@ green = lambda c: c[1] > c[0] + 12 and c[1] > c[2] + 20   # (the meadow is 192, 
 # A pond's water as words for a red: all 16 px one light colour says the water is drawn over something else than its
 # bed, and these say what the page holds there (#551)
 WATER = """([x, y]) => { const b = blocks.get(bkey(Math.floor(x / B), Math.floor(y / B)));
-  return `the water's top ${Voxels.host.waterTop(x, y)}, the ground ${gndAt(x, y)}, its top ${topAt(x, y)}, standing at ${standAt(x, y)}, its block's ver ${b && b.ver}, water made at ${b && b.seaAt}, made ${b && Voxels.made(b)}, the water's picture ${Voxels.wver}, busy ${HdLook.busy}, bare ${HdLook.bare()}, zoom ${zoom}, the hour ${clock.phase}`; }"""
+  // (and the tile read, the pond's corner, north-west of the bridge: its bed, and the game's own picture of the water over
+  //  it, 4 px across its middle: all one colour there too says the picture is wrong, else what lays it on the water)
+  const at = () => { const wx = x - 1, wy = y - 1, v = waterView, c = WaterBed.column(wx, wy);
+    const px = v && waterCv ? [2, 6, 10, 14].map((i) => Array.from(waterCv.getContext('2d').getImageData(wx * P + i - v.x, wy * P + P / 2 - v.y, 1, 1).data).join(' ')).join(' / ') : 'none';
+    return `the tile read: ground ${gndAt(wx, wy)}, its bed ${WaterBed.depth(wx, wy)} deep, a column of ${c && c.length}, clear water ${WaterBed.on}, the water's picture from ${v && [v.x, v.y]}, ${waterCv && [waterCv.width, waterCv.height]} px, its px there ${px}`; };
+  return `the water's top ${Voxels.host.waterTop(x, y)}, the ground ${gndAt(x, y)}, its top ${topAt(x, y)}, standing at ${standAt(x, y)}, its block's ver ${b && b.ver}, water made at ${b && b.seaAt}, made ${b && Voxels.made(b)}, the water's picture ${Voxels.wver}, busy ${HdLook.busy}, bare ${HdLook.bare()}, zoom ${zoom}, the hour ${clock.phase}, ${at()}`; }"""
 
 
 def test_two_walls_side_by_side_touch_and_a_bridge_is_drawn(browser, server):
