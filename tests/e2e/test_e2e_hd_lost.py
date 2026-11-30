@@ -1,7 +1,7 @@
 """A land made while the GPU has taken the land's context back is the land shown when a context is given again
 (#551: the land before it was, the hill laid meanwhile on the page and not in the picture, until a tile changed)."""
 
-from test_e2e_hd_faces import ALL, brown, green
+from test_e2e_hd_faces import brown, green
 from test_e2e_hd_sun import hd
 
 # The GPU takes the land's context back and gives no new one (window.__none) -> the lands made so far
@@ -27,7 +27,7 @@ def test_a_hill_laid_while_the_context_is_lost_is_in_the_picture_when_one_is_giv
         g.js("(() => { window.__none = false; return 1; })()")       # the GPU gives a context again (asked for once a second)
         g.until("!HdLook.lost && HdLook.drew")
         g.rest()
-        (top, front, riser), said = g.js(ALL, [[x + .5, y - 5.5, 3], [x + .5, y - 4, 2.5], [x + .5, y - 3, 1.5]])
+        (top, front, riser), said = g.snap([[x + .5, y - 5.5, 3], [x + .5, y - 4, 2.5], [x + .5, y - 3, 1.5]])   # (with the state the picture was drawn from: waits.py snap)
         seen = f"top {top}, front {front}, riser {riser}; {said}; {g.js(WORDS)}"      # (a string: pytest cuts a dict to "...")
         assert green(top), seen                                      # the hill's top: its grass
         assert brown(front) and brown(riser), seen                   # its edge and its step: earth (the flat meadow has grass or the sky there)
