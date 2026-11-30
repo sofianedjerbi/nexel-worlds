@@ -13,8 +13,8 @@
 // Rows of the cat's frame (the standing one): ears over the skull at top..top+1, the collar from k (its colour, f), the
 // body k+2..bottom-2, the feet the last two rows.
 
-const JumpArt = (() => {
-  const POSES = ["crouch", "takeoff", "rise", "apex", "fall", "land", "settle"];
+// The rows a pose is made of: the standing frame measured, and a row of it redrawn (the ears, the feet, the legs tucked)
+const JumpRows = (() => {
   const LINE = [92, 78, 146], COLLAR = [118, 109, 170];
   const same = (d, i, c) => d[i + 3] && d[i] === c[0] && d[i + 1] === c[1] && d[i + 2] === c[2];
 
@@ -60,6 +60,12 @@ const JumpArt = (() => {
     for (let x = 0; x < CELL; x++) if (out[x * 4 + 3]) out.set([...LINE, 255], x * 4);
     return out;
   }
+  return {measure, earRow, splay, closed};
+})();
+
+const JumpArt = (() => {
+  const POSES = ["crouch", "takeoff", "rise", "apex", "fall", "land", "settle"];
+  const {measure, earRow, splay, closed} = JumpRows;
   // One pose of a standing frame d (its facing: 0 down, 1 up, 2 right, 3 left) -> a new frame, its feet on the same row
   function pose(d, name, facing, moved) {
     const M = measure(d), {rows, top, bottom, k} = M;
