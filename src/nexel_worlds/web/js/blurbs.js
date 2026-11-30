@@ -59,7 +59,7 @@ const BLURB = {
   stew: "Everything good, in the order it fell in.",
   skewers: "Dinner, on a stick, as it should be.",
   meat_pie: "A crust keeping a warm secret.",
-  roast: "A whole evening on one plate.",
+  burger: "Everything good, held in two hands.",
   iron_ingot: "A rock, melted down to its good part.",
   copper_ingot: "Soft, warm-coloured, and it carries a spark.",
   titanium_ingot: "Light as a feather. Hard as a grudge.",
