@@ -16,22 +16,9 @@
 // (how small pixel games carry one: Hyper Light Drifter, Secret of Mana); the spear: upright as a staff. At each step
 // of the walk (or the run) the blade sways a few degrees and the hand a px. The body aims; the weapon does not.
 
-const HoldArt = (() => {
-  const SS = 4, KINDS = ["axe", "pickaxe", "hoe", "sword", "spear", "torch", "watering_can"];
-  // degrees on the screen, facing [down, up, right] (left: right's mirror); the paw is on the left of the picture facing us
-  const ANG = {rest: [-120, -75, -60], up: [-100, -80, -80], ahead: [110, -90, -10], down: [100, 80, 45]};
-  const UPRIGHT = {rest: [-100, -80, -75], up: [-95, -85, -80], ahead: [-110, -90, -50], down: [-115, -75, -65]};   // (a torch)
-  // the paw's grip when the tool has no swing of the sheet's (a sword's, a spear's, a torch's): at the side of the belly
-  const PAW = [[18, 28], [30, 28], [27, 27]];
+// The sheet's own swings read for where they start (HoldArt's swingStarts, below): it holds what it read.
+const HoldStarts = (() => {
   const ROW = {axe: "axe", pickaxe: "pickaxe", hoe: "hoe", watering_can: "water"};
-  // LOW: [grip x, grip y, angle, sway in degrees at the walk's swing, the hand's px of it] facing [down, up, right]
-  const LOW = {sword: [[18.5, 28.5, 150, 8, 0], [29.5, 28.5, 30, -8, 0], [26.5, 28.5, 35, 10, 1]],
-    spear: [[18.5, 28.5, -95, 4, 0], [29.5, 28.5, -85, -4, 0], [26.5, 28.5, -80, 5, 1]]};
-  // the walk's swing at frame f of its 8 (-1: standing): -1 .. 1
-  const swing = (f) => f < 0 ? 0 : Math.round(Math.sin(f / 8 * 2 * Math.PI) * 4) / 4;
-  function low(kind, row, f) { const [x, y, a, sa, sx] = LOW[kind][R(row)], w = swing(f); return [x + Math.round(w * sx), y, rad(a + w * sa)]; }
-  const rad = (a) => a * Math.PI / 180, R = (row) => row === 3 ? 2 : row;
-
   // where the swing of `kind` starts (frame 0 of its rows of the cat's sheet): the end of the handle nearest the body,
   // in the picture facing right for the left (its mirror). Read once.
   let starts = null;
@@ -57,19 +44,12 @@ const HoldArt = (() => {
     });
     return starts;
   }
-  // the rest pose of `kind` facing `row`: [grip x, grip y (the middle of its px), angle] in the picture facing right for the left
-  function rest(kind, row) {
-    if (LOW[kind]) return low(kind, row, -1);
-    const p = PAW[R(row)];
-    return [p[0] + .5, p[1] + .5, rad((kind === "torch" ? UPRIGHT : ANG).rest[R(row)])];
-  }
-  function place(kind, row, pose, paw, step = -1) {
-    if (LOW[kind]) return low(kind, row, step);
-    if (pose === "rest" || !paw) return rest(kind, row);
-    const x = row === 3 ? CELL - 1 - paw[0] : paw[0];
-    return [x + .5, paw[1] + .5, rad((kind === "torch" ? UPRIGHT : ANG)[pose][R(row)])];
-  }
+  return swingStarts;
+})();
 
+// The tools' shapes and how they are painted into a frame (HoldArt's, below): each takes the frame's px and holds nothing.
+const HoldPaint = (() => {
+  const SS = 4;
   // The tools drawn as the swings draw theirs (tool_art.js, swing_art.js: the same colours, sizes and way of drawing):
   // solid shapes along the tool's axis, u from the hand out, v across (+v: the way the blade faces), each px the colour
   // that covers most of it. (Their 16 px icons read two px to one were a few px of mush: a torch was one px of flame.)
@@ -115,6 +95,36 @@ const HoldArt = (() => {
     }
   }
   const mirror = (d) => { const o = new Uint8ClampedArray(d.length); for (let y = 0; y < CELL; y++) for (let x = 0; x < CELL; x++) o.set(d.subarray((y * CELL + x) * 4, (y * CELL + x) * 4 + 4), (y * CELL + CELL - 1 - x) * 4); return o; };
+  return {paint, hand, mirror};
+})();
+
+const HoldArt = (() => {
+  const KINDS = ["axe", "pickaxe", "hoe", "sword", "spear", "torch", "watering_can"];
+  const swingStarts = HoldStarts, {paint, hand, mirror} = HoldPaint;
+  // degrees on the screen, facing [down, up, right] (left: right's mirror); the paw is on the left of the picture facing us
+  const ANG = {rest: [-120, -75, -60], up: [-100, -80, -80], ahead: [110, -90, -10], down: [100, 80, 45]};
+  const UPRIGHT = {rest: [-100, -80, -75], up: [-95, -85, -80], ahead: [-110, -90, -50], down: [-115, -75, -65]};   // (a torch)
+  // the paw's grip when the tool has no swing of the sheet's (a sword's, a spear's, a torch's): at the side of the belly
+  const PAW = [[18, 28], [30, 28], [27, 27]];
+  // LOW: [grip x, grip y, angle, sway in degrees at the walk's swing, the hand's px of it] facing [down, up, right]
+  const LOW = {sword: [[18.5, 28.5, 150, 8, 0], [29.5, 28.5, 30, -8, 0], [26.5, 28.5, 35, 10, 1]],
+    spear: [[18.5, 28.5, -95, 4, 0], [29.5, 28.5, -85, -4, 0], [26.5, 28.5, -80, 5, 1]]};
+  // the walk's swing at frame f of its 8 (-1: standing): -1 .. 1
+  const swing = (f) => f < 0 ? 0 : Math.round(Math.sin(f / 8 * 2 * Math.PI) * 4) / 4;
+  function low(kind, row, f) { const [x, y, a, sa, sx] = LOW[kind][R(row)], w = swing(f); return [x + Math.round(w * sx), y, rad(a + w * sa)]; }
+  const rad = (a) => a * Math.PI / 180, R = (row) => row === 3 ? 2 : row;
+  // the rest pose of `kind` facing `row`: [grip x, grip y (the middle of its px), angle] in the picture facing right for the left
+  function rest(kind, row) {
+    if (LOW[kind]) return low(kind, row, -1);
+    const p = PAW[R(row)];
+    return [p[0] + .5, p[1] + .5, rad((kind === "torch" ? UPRIGHT : ANG).rest[R(row)])];
+  }
+  function place(kind, row, pose, paw, step = -1) {
+    if (LOW[kind]) return low(kind, row, step);
+    if (pose === "rest" || !paw) return rest(kind, row);
+    const x = row === 3 ? CELL - 1 - paw[0] : paw[0];
+    return [x + .5, paw[1] + .5, rad((kind === "torch" ? UPRIGHT : ANG)[pose][R(row)])];
+  }
 
   // one tool held: 48 x 48 RGBA, the way it is faced (row: 0 down, 1 up, 2 right, 3 left)
   function frame(kind, row, pose, paw, h, step = -1) {

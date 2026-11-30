@@ -98,6 +98,7 @@ KEPT = {
     "goals.js GOALS": "words: the player's first goals and their icons (kept on the page, localStorage)",
     "hd_blocks.js STANDS": "art: how much of a level a built block's box stands in the HD look (a roof's shingles none): which neighbour hides a side",
     "hd_cards.js CARD": "art: the things drawn as an upright card",
+    "hold_art.js KINDS": "art: the tools that have a held picture (it stood after `const SS = 4,`, where this look did not see it)",
     "hold_art.js ROW": "art: a tool's row in the held sheet",
     "hold_art.js SHAPES": "art: the shapes of the held tools",
     "intent.js FILL_TEXT": "words: what a fill is called, by the ground it makes",
@@ -129,7 +130,7 @@ KEPT = {
 # the kept tables with keys of their own besides the world's (a group's title, a goal's words, a material, a pose, the
 # kind a tiered tool is drawn as: vocab.js toolArt, every sword the "sword"): in
 # every other one, each key is a tile, an item or a creature the world has (a name dropped or changed there fails here)
-MIXED = {"assets.js LATE", "characters.js SWING_ROW", "tool_art.js METAL", "craft.js RECIPE_GROUPS", "effects.js PCOL", "goals.js GOALS", "sound_of.js STRIKE", "sound_of.js BREAK",
+MIXED = {"assets.js LATE", "characters.js SWING_ROW", "hold_art.js KINDS", "tool_art.js METAL", "craft.js RECIPE_GROUPS", "effects.js PCOL", "goals.js GOALS", "sound_of.js STRIKE", "sound_of.js BREAK",
          "keyboard.js BOOK_KEYS", "keyboard.js HELD", "mouse.js FACE", "target_box.js FACES", "race_list.js BASE", "wear.js BASE", "render.js WATCH", "voxpaint.js SLIM"}
 
 
