@@ -31,7 +31,7 @@ function closeChest() {
   const took = Object.fromEntries(Object.entries(chestMoved).filter(([, n]) => n > 0)), put = Object.fromEntries(Object.entries(chestMoved).filter(([, n]) => n < 0).map(([k, n]) => [k, -n]));
   const said = [fmt(took) && "took " + fmt(took), fmt(put) && "put " + fmt(put)].filter(Boolean).join(", ");
   if (said) toast(`${chestName()}: ${said}`);
-  chestTile = null;
+  chestTile = null; worksShut();      // (a furnace's window is this one too: works.js)
 }
 // One stack across: `n` of the kind out of the chest (zone "chest") or into it. One at a time: the next waits for the server's word
 async function chestMove(zone, name, n) {
@@ -68,6 +68,7 @@ function chestCell(zone, name, i) {
 }
 function drawChest() { if (isOpen("chest")) chestDraw(); }      // (ui.js: what you carry changed)
 function chestDraw() {
+  if (worksTile) return worksDraw();
   if (!meObs || !chestTile) return;
   if (!"Cq".includes(combAt(chestTile.x, chestTile.y))) return closeChest();      // (broken open, or burnt, under your hands)
   for (const zone of ["chest", "pack"]) {
@@ -87,6 +88,7 @@ function chestDraw() {
 }
 // Keys while it is open
 function chestKey(k, e) {
+  if (worksTile) return worksKey(k, e);
   const dir = KEYDIR[k], list = chestList(chestAt.zone);
   if (dir) {
     const c = chestAt.i % CHEST.cols, r = Math.floor(chestAt.i / CHEST.cols), other = chestAt.zone === "chest" ? "pack" : "chest", rows = Math.max(1, Math.ceil(list.length / CHEST.cols));
@@ -102,5 +104,5 @@ function chestKey(k, e) {
   return true;
 }
 $("chestclose").onclick = () => closeChest();
-$("chestall").onclick = () => chestTakeAll();
+$("chestall").onclick = () => worksTile ? worksMove("take") : chestTakeAll();
 $("chestalike").onclick = () => chestPutAlike();

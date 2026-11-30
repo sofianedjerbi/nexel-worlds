@@ -2,6 +2,7 @@
 
 from .. import tiles as T
 from ..tiles import BLOCKS, GROUNDS, PLACEABLE, RECIPES
+from ..works import WORKERS
 from .constants import CROP_STAGE, MAX_TEXT, sec
 from .entities import ActionError
 from .progress import XP_CRAFT, XP_DIG
@@ -107,6 +108,8 @@ class Building:
             drops = {kind: 3, T.SEED_OF[kind]: 2} if block.name == "ripe_crop" else {T.SEED_OF[kind]: 1}
         if block.name in ("chest", "basket", "trough"):
             drops = self._merge(drops, self.world.meta.get((x, y), {}).get("items", {}))
+        if block.name in WORKERS:                    # (a furnace, a campfire: what was in it, burning or made: working.py)
+            drops = self._merge(drops, self.work_left(x, y))
         for k, n in drops.items():
             a.add(k, n)
         self.gain_xp(a, XP_DIG.get(block.name, 0), x, y)

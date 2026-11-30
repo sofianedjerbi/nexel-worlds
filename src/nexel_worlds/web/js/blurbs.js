@@ -1,6 +1,7 @@
 // A line about each thing that can be made, for the recipe book (craft.js). Short, and not too serious.
 const BLURB = {
   workbench: "A table with ambitions. Tools are made on it.",
+  furnace: "Ore goes in rock. It comes out useful.",
   campfire: "Warm, bright, and it cooks. Do not hug it.",
   torch: "A stick that is afraid of the dark for you.",
   rope: "Three plants holding hands very tightly.",

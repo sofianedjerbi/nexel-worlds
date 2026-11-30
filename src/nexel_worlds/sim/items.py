@@ -1,6 +1,7 @@
 """Carrying things: picking up, dropping, giving, chests/baskets/troughs."""
 
 from .. import tiles as T
+from ..works import WORKERS
 from .entities import ActionError, Agent
 
 
@@ -76,7 +77,7 @@ class Items:
 
     def _chest(self, a, args):
         x, y = self.target(a, args)
-        if self.world.block(x, y) not in ("chest", "basket", "trough"):
+        if self.world.block(x, y) not in ("chest", "basket", "trough", *WORKERS):
             raise ActionError("no_chest", f"{args.get('dir') or 'that tile'} is {self.describe(x, y)}")
         return x, y
 
@@ -89,6 +90,8 @@ class Items:
             raise ActionError("bad_item", "troughs take animal feed: hay or food")
         yield from self.wait(a, 0.2)
         self._chest(a, args)
+        if self.world.block(x, y) in WORKERS:               # a furnace, a campfire: into the place that takes it (working.py)
+            return self.work_store(a, x, y, item, n)
         n = min(n, a.count(item))
         m = dict(self.world.meta.get((x, y), {}))
         m["items"] = self._merge(m.get("items", {}), {item: n})
@@ -101,6 +104,8 @@ class Items:
         x, y = self._chest(a, args)
         yield from self.wait(a, 0.2)
         self._chest(a, args)
+        if self.world.block(x, y) in WORKERS:
+            return self.work_take(a, x, y, args)
         m = dict(self.world.meta.get((x, y), {}))
         items = dict(m.get("items", {}))
         item = args.get("item")
