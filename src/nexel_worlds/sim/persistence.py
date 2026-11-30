@@ -2,12 +2,14 @@
 
 import json
 import sqlite3
+from functools import cached_property
 
 from ..cells import HIGH, LOW
 from ..floors import KINDS
 from ..gen import CHUNK
 from ..ores import RENAMED
 from ..tiles import B
+from .gamerules import GameRules
 
 WALLS = {"wood_wall": "plank", "stone_wall": "stone_block"}   # a wall of before, and the block it is two of now (#457)
 
@@ -117,6 +119,11 @@ class Persistence:
             print(f"walls to blocks (#457): {n['ground']} walls on the ground and {n['floors']} on built floors are two blocks each now, "
                   f"{n['cells_skipped']} cells were taken already and left as they were, {n['items']} walls in packs, piles and chests "
                   f"are {2 * n['items']} blocks; the save as it was: {aside}", flush=True)
+
+    @cached_property
+    def rules(self) -> GameRules:
+        """The world's settings, an admin's to set (gamerules.py), read from its save once."""
+        return GameRules(self.store)
 
     def flush(self):
         db = self.store.db
