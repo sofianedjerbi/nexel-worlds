@@ -12,6 +12,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 REPO = "sofianedjerbi/nexel-worlds"
@@ -56,24 +57,33 @@ def table(rows: list[tuple[str, int, int, str]], runs: int) -> str:
 
 
 def gh(*args: str) -> str:
-    return subprocess.run(["gh", *args], check=True, capture_output=True, text=True).stdout
+    """`gh`'s output; asked again twice, 10 s apart, when GitHub answers an error (some hundred log fetches in a row met its
+    rate limit once in a while), then its own error said."""
+    for k in range(3):
+        r = subprocess.run(["gh", *args], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        if r.returncode == 0:
+            return r.stdout
+        if k < 2:
+            time.sleep(10)
+    raise SystemExit(f"gh {' '.join(args)}: {r.stderr.strip()}")
 
 
 def fetch(n: int) -> list[tuple[str, dict[str, tuple[bool, str]]]]:
-    """main's last n full runs, newest first: (run id, its tests)."""
+    """main's last n full runs, newest first: (run id, its tests), as its first attempt had them: a red rerun green is a
+    red of the run (the one-offs of #606 were green on main after their rerun, and gone from the last attempt's jobs)."""
     runs = json.loads(gh("run", "list", "-R", REPO, "-w", "CI", "-b", "main", "-e", "push", "-L", "60",
-                         "--json", "databaseId,status,conclusion"))
+                         "--json", "databaseId,status,conclusion,attempt"))
     out = []
     for r in runs:
         if len(out) == n:
             break
         if r["status"] != "completed" or r["conclusion"] == "cancelled":
             continue
-        jobs = json.loads(gh("run", "view", str(r["databaseId"]), "-R", REPO, "--json", "jobs"))["jobs"]
+        jobs = json.loads(gh("api", "-X", "GET", "-f", "per_page=100", f"repos/{REPO}/actions/runs/{r['databaseId']}/attempts/1/jobs"))["jobs"]
         tests = {}
         for job in jobs:
             if job["name"].startswith("Browser tests (") and job["conclusion"] in ("success", "failure", "timed_out"):
-                tests |= parse(gh("api", "--allow-escape-sequences", f"repos/{REPO}/actions/jobs/{job['databaseId']}/logs"))
+                tests |= parse(gh("api", "--allow-escape-sequences", f"repos/{REPO}/actions/jobs/{job['id']}/logs"))
         if tests:
             out.append((str(r["databaseId"]), tests))
     return out
