@@ -12,6 +12,7 @@ import warnings
 
 import clock
 from playwright.sync_api import TimeoutError as NotYet
+from said import server_said
 from waits import ANSWERED, MADE, QUIET, STAMPED, Waits, laid, stamped
 
 
@@ -71,10 +72,7 @@ class Game(Waits):
                 self.wait("meObs && myPos()", 25000)         # (however busy the machine)
         except Exception as e:                               # not in: say what the page has, so that the cause can be read afterwards
             state = self.js(state)
-            said = []
-            if SERVER_LOG and SERVER_LOG.exists():           # what the server said of them, anything that went wrong in it, and its last words
-                lines = SERVER_LOG.read_text(errors="replace").splitlines()
-                said = [ln[:200] for ln in lines if name in ln or "Traceback" in ln or "ERROR" in ln or "Error" in ln][-12:] + ["...the log's end:"] + [ln[:160] for ln in lines[-14:]]
+            said = server_said(SERVER_LOG, name)               # what the server said of them, anything that went wrong in it, and its last words
             raise AssertionError(f"{name} did not get in: {state}; page errors: {self.errors}; server: {said}") from e
         self.js(clock.DAY)
         # (morning, set by the test's first page only: dev_time only goes forward, so a second page of the same test set it
@@ -113,7 +111,13 @@ class Game(Waits):
         elif op == "dev_col" and kw.get("tiles"):
             t = kw["tiles"]
             BUILT.append([min(a for a, _ in t), min(b for _, b in t), max(a for a, _ in t), max(b for _, b in t), self.url])
-        return laid(self, op, kw, self.js(f"(a) => rpc({json.dumps(op)}, a)", kw))   # (a dev_col: back when the page has its columns, waits.py)
+        self.answer = answer = self.js(f"(a) => rpc({json.dumps(op)}, a)", kw)   # (the last rpc's answer: a red's words, waits.py stamped)
+        if op.startswith("dev_") and isinstance(answer, dict) and answer.get("ok") is False:   # (refused, or never sent: the page's agent socket
+            raise AssertionError(f"{op} was not done: {answer}; server: {server_said(SERVER_LOG)}")   # not open. A red that says so, never a wait on what it did not do, #615)
+        return laid(self, op, kw, answer)   # (a dev_col: back when the page has its columns, waits.py)
+
+    def said(self) -> list[str]:
+        return server_said(SERVER_LOG)                       # (what the server said: anything that went wrong in it, its last words)
 
     def wait(self, expr, timeout=5000):
         self._until(expr, timeout)
