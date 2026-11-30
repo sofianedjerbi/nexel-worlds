@@ -131,7 +131,8 @@ def test_a_frame_costs_a_phone_little_one_small_picture_nothing_the_screens_size
         assert 1 <= g.js("HdLook.made") <= 9, f"before the tile: {was}, after: {g.js(READ)}"       # a tile changed: its chunk and the ones round it, not the land (some 40 chunks)
         # and on a chunk's border as anywhere (chunks of 8 tiles: the tile whose x is a multiple of 8): the look is told the changed tile
         # alone, not the tiles the classic picture draws again round it, which reached a fourth column of chunks from there (12, #472)
-        bx = 8 - g.pos()[0] % 8; was = g.js(READ); b0 = g.js("HdLook.builds"); g.stamp(bx, 0, ["%"]); g.wait(f"HdLook.builds > {b0} && !HdLook.busy")
+        bx = 8 - g.pos()[0] % 8 + (8 if g.pos()[0] % 8 == 7 else 0)   # (the next border when the first tile, x + 1, is on one: the same tile walled twice changed nothing, no land was made, #538)
+        was = g.js(READ); b0 = g.js("HdLook.builds"); g.stamp(bx, 0, ["%"]); g.wait(f"HdLook.builds > {b0} && !HdLook.busy")
         assert 1 <= g.js("HdLook.made") <= 9, f"a tile {bx} east, on a chunk's border: before it: {was}, after: {g.js(READ)}"
         x, y = g.pos(); b0 = g.js("HdLook.builds"); g.page.keyboard.down("a"); g.wait(f"myAt.x <= {x - 1}"); g.page.keyboard.up("a"); g.wait(f"HdLook.builds > {b0} && !HdLook.busy")
         assert g.js("HdLook.made") <= 16 and g.js("HdLook.catSeen()") > .8, f"from {(x, y)}, seen {g.js('HdLook.catSeen()')}: {g.js(READ)}"   # a tile walked: only the chunks coming into view (a column or a row of them at the most, and where a tile just changed)
