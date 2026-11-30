@@ -57,6 +57,27 @@ function lookAt(p, c, now) {
   if ((want[0] !== cur[0] || want[1] !== cur[1]) && now - (p.turnT || 0) >= 150) { p.lookD = want; p.turnT = now; }
   return p.lookD;
 }
+// WHO SLEEPS in the bed at (x, y), if someone does; and that bed's picture with their head on its pillow (#502: a bed
+// whose head is not to the north. Its sleeper is in its picture, not drawn as a body beside it: a body stands on its
+// own tile, behind a bed to its south and under the ground where that bed lies). One picture a bed, a blanket, a
+// sleeper's sheet and a breath, kept: the HD look knows a picture by the canvas it is (hd_sheet.js pix).
+function sleeperIn(x, y) {
+  for (const p of ents.values()) { const e = p.e; if (!e || e.kind !== "agent") continue;
+    const a = me && e.id === myId ? myAction : e.doing === "sleep" ? e : null, d = a && (a.tool || a.doing) === "sleep" && DIRV[a.dir];
+    if (d && Math.round(p.tx) + d[0] === x && Math.round(p.ty) + d[1] === y) return p; }
+  return null;
+}
+const SLEPT = new WeakMap();
+function sleptIn(c, v, p, t) {
+  const e = p.e, sheet = wornReady(agentTint(e.name), e.worn, e.race, e.bot); if (!sheet) return null;
+  const [s, bx, by, w, h, , , vx, vy, hx, hy, over] = BED_AT[c], f = Math.floor(t * 2.5) % 2, k = c + v + f, X = bx + v * vx, Y = by + v * vy;
+  let m = SLEPT.get(sheet); if (!m) SLEPT.set(sheet, m = new Map());
+  let cv = m.get(k); if (cv) return cv;
+  cv = document.createElement("canvas"); cv.width = w; cv.height = h; const g = cv.getContext("2d"); g.imageSmoothingEnabled = false;
+  g.drawImage(IMG[s], X, Y, w, h, 0, 0, w, h); g.drawImage(sheet, f * 48 + 17, 16, 14, 9, hx, hy, 14, 9);      // (their head: the sheet's first two frames, breathing)
+  g.drawImage(IMG[s], X, Y + over, w, h - over, 0, over, w, h - over);                                        // (the bed's board and rail, over their chin)
+  m.set(k, cv); return cv;
+}
 function drawBody(p, sx, sy, S, t, now) {
   const e = p.e, z = zoom;
   let x = Math.round(sx(p.x));
@@ -172,6 +193,7 @@ function drawBody(p, sx, sy, S, t, now) {
         ctx.drawImage(bed[0], bed[1], bed[2] + 14, 16, 18, px0, py0 + (bed[6] + 14) * z, 16 * z, 18 * z);
         return;
       }
+      if (BED_AT[combAt(bx, by)]) return;             // (a bed turned another way: their head is in the bed's own picture, sleptIn)
     }
     if (pl.mode === "swim") { drawSwimmer(p, e, sheetImg, x, y, z, now, sx, sy); return; }      // (swim.js; still in the air of a fall over water: not swimming yet: the swimmer lay on the water at once, its name still coming down from the rim)
     BodyPlace.state(p).swam = false;

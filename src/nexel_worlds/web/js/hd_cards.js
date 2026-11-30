@@ -4,7 +4,7 @@
 const HdCards = (S, LEAN) => {
   const {room, pix, solid, cut, push, span, flat} = S;
   // ---- furniture: a card (see the top). CARD: char -> [r0, rS, r2]: its top's first row, its front's first row, the row under its foot. PLAIN: char -> the row under its foot where that is not its last row (a coop's ramp runs on past its legs)
-  const CARD = {B: [10, 28, 32], C: [3, 8, 14], L: [1, 12, 15], "&": [2, 7, 13], e: [1, 8, 15], y: [1, 7, 15], q: [1, 7, 14]}, PLAIN = {J: 42, ...Object.fromEntries(Object.entries(TORCH_AT).map(([c, a]) => [c, a[1]]))}, cards = new Map();
+  const CARD = {B: [10, 28, 32], 3: [0, 14, 17], 5: [0, 15, 19], $: [0, 14, 17], C: [3, 8, 14], L: [1, 12, 15], "&": [2, 7, 13], e: [1, 8, 15], y: [1, 7, 15], q: [1, 7, 14]}, PLAIN = {J: 42, ...Object.fromEntries(Object.entries(TORCH_AT).map(([c, a]) => [c, a[1]]))}, cards = new Map();
   // -> {canvas, fx, fy, y, lean, b}: its picture where it is on the screen (X: art px right of the middle), the px of it that is its foot's middle, how far south in its tile its foot is (tiles), its bounds in it
   function card(c, x, y, spr, X = 0) {
     const S = CARD[c]; if (!S || !spr || !spr[0] || !spr[0].width) return null;

@@ -110,10 +110,25 @@ BLOCKS = [
     Block("torch_e", "]", solid=False, flammable=True, hardness=2, drops={"torch": 1}),
     Block("torch_s", "}", solid=False, flammable=True, hardness=2, drops={"torch": 1}),
     Block("torch_w", "[", solid=False, flammable=True, hardness=2, drops={"torch": 1}),
+    # a bed with its head to the east, the south, the west ("bed" is the one with its head to the north: BEDS)
+    Block("bed_e", "3", flammable=True, hardness=8, drops={"bed": 1}, tool="axe", wall=True),
+    Block("bed_s", "5", flammable=True, hardness=8, drops={"bed": 1}, tool="axe", wall=True),
+    Block("bed_w", "$", flammable=True, hardness=8, drops={"bed": 1}, tool="axe", wall=True),
 ]
 # A torch's block, by the side of its tile the wall it hangs on is (None: it stands on the floor). What it hangs on:
 # a block somebody put (sim/building.py put_at; there are no wall pieces, #457)
 TORCHES = {None: "torch", **{d: "torch_" + d.lower() for d in DIRS}}
+# A bed's block, by the way its head points (#502: "a bed works in all 4 directions"). It stands on one tile, its foot's
+BEDS = {"N": "bed", "E": "bed_e", "S": "bed_s", "W": "bed_w"}
+BED_BLOCKS = frozenset(BEDS.values())
+
+
+def bed_block(face, dx: int = 0, dy: int = 0) -> str | None:
+    """The bed set down with its head to `face` (N, E, S or W); with none said, away from who sets it down, (dx, dy)
+    tiles from them (the longer way of the two; north when they stand on it). None: `face` is no way."""
+    if face is None:
+        face = ("E" if dx > 0 else "W") if abs(dx) > abs(dy) else "S" if dy > 0 else "N"
+    return BEDS.get(str(face).upper())
 
 # Picking these leaves them bare (block, seconds until the fruit is back); digging the bare one removes it.
 PICKED = {"berry_bush": ("bare_bush", 180), "fruit_tree": ("bare_fruit_tree", 240)}
