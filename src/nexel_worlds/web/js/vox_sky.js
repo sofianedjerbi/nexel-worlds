@@ -13,7 +13,8 @@
 //         audit: under the horizon, magenta (to count what the land leaves open)
 //         mid, glow: the sky's middle colour, the horizon's; shade, rim: a cloud's shaded and lit px; dusk: the sunset's
 //         share (0 to 1); day: false at night (the moon); moon: its phase, 0 new, .5 full (each defaults when not said)}
-const VoxSky = (() => {
+// The sky's two shaders, as text (VoxSky, below, makes its program of them) -> {VS, FS}
+const VoxSkyGLSL = (() => {
   const VS = `#version 300 es\nin vec2 p; void main() { gl_Position = vec4(p, .9998, 1.); }`;
   const HEAD = `#version 300 es
 precision highp float;
@@ -63,6 +64,10 @@ void main() {` + PRE + `
     if (length(a + .5 - sh) > r || k > .97) { c = uOrb; if (v == vec2(-2., -1.) || v == vec2(1., 1.) || v == vec2(0., -3.)) c = uOrb * .86; } else c = mix(c, uOrb, .16); }
   o = vec4(hills(c, ax, ax1, band, dn), 1.);
 }`;
+  return {VS, FS};
+})();
+const VoxSky = (() => {
+  const {VS, FS} = VoxSkyGLSL;
   let prog = null, quad = null, bad = false, gen = 0;
   // Drawn over the whole picture, behind everything (the caller has cleared it): w, h px of the picture, pw px of
   // the canvas across, k px of the picture a px of the paint
