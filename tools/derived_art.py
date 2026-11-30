@@ -1,4 +1,5 @@
-"""Sprites derived from the pack's own sheets at build time (bare fruit trees, the thin tree's stump and felling)."""
+"""Sprites derived from the pack's own sheets at build time (bare fruit trees, the thin tree's stump and felling, the fences a
+block high)."""
 
 from pathlib import Path
 
@@ -110,3 +111,21 @@ def largest_shape(img: Image.Image) -> Image.Image:
     for x, y in best:
         op[x, y] = px[x, y]
     return out
+
+
+# The fences a block high (#609, the owner's pick A): the pack draws a post 12 px tall, rows 2 to 13 of its 16 px cell, and the
+# HD look stood it a level (16 px) high by stretching it 4/3. Here each row of a cell is taken whole from the pack's: four more
+# rows of the post's body (under its cap, between its rails, two over its foot), the rails as drawn. Row r of a tall cell is
+# the pack's row TALL[r] of the same cell
+TALL = (2, 3, 4, 4, 5, 6, 7, 7, 8, 9, 10, 11, 11, 11, 12, 13)
+
+
+def tall_fences(assets: Path) -> Image.Image:
+    """fences.png, every 16x16 cell's post 16 px tall (TALL): what the HD look draws a fence with (hd_fences.js)."""
+    src = Image.open(assets / "fences.png").convert("RGBA")
+    out = Image.new("RGBA", src.size)
+    for cy in range(0, src.height, 16):
+        for r, sr in enumerate(TALL):
+            out.alpha_composite(src.crop((0, cy + sr, src.width, cy + sr + 1)), (0, cy + r))
+    return out
+
