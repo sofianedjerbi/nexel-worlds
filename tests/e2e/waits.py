@@ -262,9 +262,13 @@ UNSTAMPED = """([x0, y0, rows, levels]) => { const l = []; rows.forEach((row, j)
   if (ch !== '/' && tile(x, y) && (combAt(x, y) !== ch || floorAt(x, y) !== lv)) l.push(`${x},${y} ${combAt(x, y)} ${floorAt(x, y)} for ${ch} ${lv}`); }));
   return `${l.length} tiles not as stamped: ${l.slice(0, 8).join('; ')}`; }"""
 
-# The blocks the page holds under a stamp at (x0, y0), asked for again (as `known` asks the far land's): told of as they are now
-AGAIN = """([x0, y0, rows]) => { const w = Math.max(...rows.map((r) => r.length)), h = rows.length;
-  for (const b of blocks.values()) if (b.bx * B < x0 + w && (b.bx + 1) * B > x0 && b.by * B < y0 + h && (b.by + 1) * B > y0) b.at = -1e9; return 1; }"""
+# The blocks the page holds under a stamp at (x0, y0), asked for again now, as the page asks for the land on its screen (a plain
+# region: always answered, where a far ask can be told "later", server.py): told of as they are now. (Only made stale, a block was
+# asked for when the far land's timer reached it, the nearest 4 a turn inside the far box: a phone's far hill never was)
+AGAIN = """([x0, y0, rows]) => { const w = Math.max(...rows.map((r) => r.length)), h = rows.length, now = performance.now();
+  for (const [k, b] of blocks) if (b.bx * B < x0 + w && (b.bx + 1) * B > x0 && b.by * B < y0 + h && (b.by + 1) * B > y0) {
+    requested.set(k, now); b.at = now; sendSpec({op: "region", x: b.bx * B, y: b.by * B, w: B, h: B}); }
+  return 1; }"""
 
 def stamped(game, expr, arg):
     """Until the page holds a dev_stamp's tiles as stamped (`expr`, game.py STAMPED), then until the land is drawn. Not
