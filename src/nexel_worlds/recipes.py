@@ -51,13 +51,9 @@ RECIPES = {
         Recipe("hoe", {"wood": 2, "stone": 1}, {"hoe": 1}, 5, "workbench"),
         Recipe("spear", {"wood": 2, "stone": 1, "fiber": 1}, {"spear": 1}, 5, "workbench"),
         Recipe("chest", {"wood": 6}, {"chest": 1}, 6, "workbench"),
-        Recipe("cooked_meat", {"meat": 1}, {"cooked_meat": 1}, 5, "campfire"),
-        Recipe("bread", {"wheat": 3}, {"bread": 1}, 5, "campfire"),
-        Recipe("iron_ingot", {"iron_ore": 1, "coal": 1}, {"iron_ingot": 1}, 10, "campfire"),     # smelting: an ore and coal to burn
-        Recipe("copper_ingot", {"copper_ore": 1, "coal": 1}, {"copper_ingot": 1}, 8, "campfire"),
-        Recipe("titanium_ingot", {"titanium_ore": 2, "coal": 2}, {"titanium_ingot": 1}, 14, "campfire"),
-        Recipe("gold_coin", {"gold_ore": 1, "coal": 1}, {"gold_coin": 3}, 10, "campfire"),       # gold is money: minted, never a tool
-        Recipe("gold_ingot", {"gold_ore": 1, "coal": 1}, {"gold_ingot": 1}, 10, "campfire"),     # or cast, for gold armour
+        # (cooking and smelting are no recipes: a campfire cooks and a furnace smelts over time, works.py, #506)
+        Recipe("furnace", {"stone": 8}, {"furnace": 1}, 8, "workbench"),
+        Recipe("gold_coin", {"gold_ingot": 1}, {"gold_coin": 3}, 4, "workbench"),       # gold is money: struck from an ingot, never a tool
         Recipe("wire", {"copper_ingot": 1}, {"wire": 3}, 4, "workbench"),                      # copper's electrical parts
         Recipe("watering_can", {"stone": 3, "wood": 1}, {"watering_can": 1}, 6, "workbench"),
         Recipe("bed", {"wood": 6, "fiber": 3}, {"bed": 1}, 8, "workbench"),

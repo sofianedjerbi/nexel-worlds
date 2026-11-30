@@ -9,7 +9,7 @@ function sfxPlaced(block, ground, x, y) {
 }
 
 // The material a tile char is made of: picks the strike and break sounds.
-const WOOD_CHARS = "TUtH#+&CBhLKgWVXJeqy?!rmFpz35$", STONE_CHARS = "M*%Y^Z", PLANT_CHARS = "bvfQ;\"wo";
+const WOOD_CHARS = "TUtH#+&CBhLKgWVXJeqy?!rmFpz35$", STONE_CHARS = "M*%Y^Z89", PLANT_CHARS = "bvfQ;\"wo";
 function material(c) {
   return WOOD_CHARS.includes(c) ? "wood" : STONE_CHARS.includes(c) ? "stone" : PLANT_CHARS.includes(c) ? "plant" : "soil";
 }

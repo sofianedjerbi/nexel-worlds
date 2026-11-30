@@ -9,6 +9,7 @@
   "stone_wall": "place_stone",
   "well": "place_stone",
   "workbench": "place_furniture",
+  "furnace": "place_furniture",
   "table": "place_furniture",
   "chair": "place_furniture",
   "chest": "place_furniture",

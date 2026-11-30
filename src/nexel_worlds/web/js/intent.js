@@ -16,7 +16,7 @@ const FILL_HELP = {dirt: "Dirt fills holes and shallow water", stone_block: "Sto
 const HARVEST = {t: "Dig up stump", U: "Chop tree", v: "Cut bush", e: "Take down trough", y: "Take hay bale", Y: "Take down well", J: "Take down coop", m: "Roll up blanket", q: "Take basket", X: "Take down mailbox", V: "Take boat", W: "Take down wall", l: "Take ladder", f: "Pick flower", B: "Take down bed", h: "Take down chair", L: "Take down table", p: "Take plant",
   K: "Take down clock", r: "Roll up rug", g: "Take down gate", F: "Pick fruit", ";": "Uproot sprout", T: "Chop tree", b: "Pick berries", M: "Mine rock", R: "Mine rock wall", "*": "Mine ore", H: "Cut thicket", Q: "Pick mushroom",
   w: "Harvest wheat", "\"": "Uproot young wheat", "#": "Take down fence", "%": "Take down wall", "+": "Take down door",
-  "^": "Take down campfire", "&": "Take down workbench", "?": "Take down sign", "!": "Take down flag", C: "Break chest open", x: "Fire!"};
+  "^": "Take down campfire", "&": "Take down workbench", 8: "Take down furnace", 9: "Take down furnace", "?": "Take down sign", "!": "Take down flag", C: "Break chest open", x: "Fire!"};
 const inHand = () => (selected && meObs && meObs.self.inventory[selected] ? selected : null);   // what's in your hand
 // The creature or person at a tile: where it stands, or where it is drawn right now (moving animals stay clickable).
 function entityAt(p) {                        // (who stands there, near your own height: a tusker on the mountain over your tunnel, twenty layers up, was on your tile: "Punch tusker", "i shouldn't be able to select the tusker here !". As far as a hand or a bite goes: sim/wild.py BITE_HIGH)
@@ -109,6 +109,7 @@ function intent0(p, brk, t, c, g, flower, ent, s) {
   // placing the selected item
   if (selected && !brk) {
     const it = selected, block = PLACEABLE_BLOCK[it];
+    if (worksOf(c) && it !== "torch") return worksOffer(p);      // (a furnace, a campfire: what goes in is chosen in its window)
     // containers first: clicking a chest, basket or trough with anything selected puts it in (`uses`: what you hold
     // goes there, so E does not eat it: keyboard.js facingNow; `uses` "faced": only the one you face)
     if (c === "e" && it !== "torch") return FEEDS.includes(it) ? {text: "Fill trough", uses: true, run: (d) => act("store", {dir: d, item: it, n: meObs.self.inventory[it] || 1})}
@@ -175,7 +176,8 @@ function intent0(p, brk, t, c, g, flower, ent, s) {
     if ((c === "?" || c === "!") && !brk) return {text: "Read", run: (d) => act("read_sign", {dir: d})};
     if (c === "X" && !brk) return {text: mailAt.has(p.x + "," + p.y) ? "Read mail" : "Mailbox", run: () => openMailPanel(actTarget)};
     if (BED_FACE[c] && !brk) return {text: "Sleep", run: sleepIn};
-    if ((c === "&" || c === "^") && !brk) return {text: c === "&" ? "Craft" : "Cook", run: () => openCraft()};
+    if (worksOf(c) && !brk) return worksOffer(p);      // (a furnace, a campfire: its window, works.js)
+    if (c === "&" && !brk) return {text: "Craft", run: () => openCraft()};
     const crop = cropSpecies(p.x, p.y);
     const text = c === "w" ? `Harvest ${crop}` : c === '"' ? `Uproot ${crop}` : c === ";" ? `Uproot ${crop} sprout` : HARVEST[c] || (TORCH_AT[c] ? "Take down torch" : label(CH[c]));
     if (brk === GATHER.includes(c)) return {text: label(CH[c]), info: true, quiet: true};      // (E takes nothing apart; what is picked is E's, not X's)

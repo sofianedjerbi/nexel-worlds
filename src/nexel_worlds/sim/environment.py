@@ -5,9 +5,10 @@ from ..gen import gen_tile
 from ..tiles import BLOCKS, DIRS, GROUNDS
 from .constants import CROP_STAGE, TICK_HZ, sec
 from .entities import CREATURES, ActionError, Creature
+from .working import Working
 
 
-class Environment:
+class Environment(Working):
     """Simulation mixin: the world on its own: fire, growth timers, flooding and regrowth."""
 
     # -------------------------------------------------------- environment
@@ -41,6 +42,7 @@ class Environment:
         return {}
 
     def step_environment(self):
+        self.step_works()                              # (a furnace smelting, a campfire cooking: working.py)
         if self.fires:
             for pos in sorted(self.fires):
                 x, y = pos

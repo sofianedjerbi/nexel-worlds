@@ -18,8 +18,8 @@ const RECIPE_GROUPS = [
   ["Tools", "pickaxe", ["wood_axe", "wood_pickaxe", "wood_sword", "axe", "pickaxe", "stone_sword", "copper_axe", "copper_pickaxe", "copper_sword", "iron_axe", "iron_pickaxe", "iron_sword",
     "titanium_axe", "titanium_pickaxe", "titanium_sword", "hoe", "watering_can", "spear"]],
   ["Build", "plank", ["stone_block", "door", "glass", "roof", "stairs", "ladder", "fence", "gate", "sign", "flag", "chest"]],
-  ["Home", "bed", ["bed", "chair", "table", "plant", "clock", "rug", "well", "coop", "trough", "hob", "hay", "name_tag", "picnic_blanket", "basket", "cooked_meat", "bread"]],
-  ["Metal", "iron_ingot", ["iron_ingot", "copper_ingot", "gold_ingot", "titanium_ingot", "gold_coin", "wire"]],      // (smelting at a fire, one coal each: ores.py)
+  ["Home", "bed", ["bed", "chair", "table", "plant", "clock", "rug", "well", "coop", "trough", "hob", "hay", "name_tag", "picnic_blanket", "basket"]],
+  ["Metal", "iron_ingot", ["furnace", "gold_coin", "wire"]],      // (the ingots are smelted in a furnace: works.js)
   ["Wear", "straw_hat", []],             // (clothes, armor and charms: wear_items.js)
 ];
 const CRAFT_ROWS = 5, NEED_ROWS = 4, NEED_COLS = 3;
