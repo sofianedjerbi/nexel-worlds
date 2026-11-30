@@ -28,6 +28,8 @@ def run(sim, a, tool, args=None, limit=500):
 
 
 def sim_ripen_ticks():
-    """Ticks for a sprout to become a ripe crop (two 150 s stages), with a little slack."""
+    """Ticks for a sprout to become a ripe crop whatever the hour it is sown at: two stages of a day's light, and
+    the nights waited out (two at the most, as a crop with no fire by it does): two days, with a little slack."""
     from nexel_worlds.sim import sec
-    return 2 * sec(150) + sec(4)
+    from nexel_worlds.sim.constants import DAY_TICKS
+    return 2 * DAY_TICKS + sec(4)

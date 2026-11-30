@@ -2,7 +2,7 @@
 
 from .. import tiles as T
 from ..tiles import BLOCKS, GROUNDS, PLACEABLE, RECIPES
-from .constants import MAX_TEXT, sec
+from .constants import CROP_STAGE, MAX_TEXT, sec
 from .entities import ActionError
 from .progress import XP_CRAFT, XP_DIG
 
@@ -193,7 +193,7 @@ class Building:
         self.set_tile(x, y, block=block, by=a, cause="place")
         if block == "sprout":
             self.world.set_meta(x, y, {"crop": T.SEEDS[item]})
-            self.timers[(x, y)] = [self.tick + sec(150), "ripen"]
+            self.timers[(x, y)] = [self.tick + CROP_STAGE, "ripen"]
         if block == "mailbox":
             self.world.set_meta(x, y, {"owner": a.name, "letters": []})
         if block == "flag" or (block == "sign" and str(args.get("text") or "").strip()):     # ("Signs = write when placing")

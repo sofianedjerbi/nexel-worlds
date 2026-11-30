@@ -19,6 +19,9 @@ def toward(c, a) -> tuple:
     return ((dx > 0) - (dx < 0), 0) if abs(dx) >= abs(dy) else (0, (dy > 0) - (dy < 0))
 
 DAY_TICKS = sec(1200)  # a 20-minute day
+# A stage of a crop (sprout to crop, crop to ripe): a day's light. So two days dry, one day where each stage is
+# watered (#507: "2 days dry, 1 day wet"); through an unlit night it waits (environment.py)
+CROP_STAGE = DAY_TICKS * 3 // 4   # (the day before its night: core.py is_night, the last quarter)
 
 PACE = {"walk": 5, "sprint": 10, "sail": 1 / 0.15}   # tiles a second (Movement.stride; a screen walks at the same: rules.py)
 STEP = sec(1 / PACE["walk"])

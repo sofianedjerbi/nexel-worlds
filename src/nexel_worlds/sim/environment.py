@@ -3,7 +3,7 @@
 from .. import tiles as T
 from ..gen import gen_tile
 from ..tiles import BLOCKS, DIRS, GROUNDS
-from .constants import TICK_HZ, sec
+from .constants import CROP_STAGE, TICK_HZ, sec
 from .entities import CREATURES, ActionError, Creature
 
 
@@ -60,8 +60,12 @@ class Environment:
                                 self.timers[(x + i, y - j)] = [self.tick + sec(240), "regrass"]   # the scar heals
         self.step_water()                                  # (waters.py: four steps a second)
         if self.timers and self.tick % sec(2) == 0:
+            dark = self.is_night()
             for pos in sorted(self.timers):
                 due, kind = self.timers[pos]
+                if kind == "ripen" and dark and self.tick < due and not self.lit(*pos):
+                    self.timers[pos][0] = due + sec(2)          # a crop waits out the night, unless a fire or a torch lights it
+                    continue
                 if self.tick < due:
                     continue
                 del self.timers[pos]
@@ -72,7 +76,7 @@ class Environment:
                     self.set_tile(*pos, ground=dry, block=nxt, cause="grew")
                     self.world.set_meta(*pos, {"crop": kind})
                     if nxt == "crop":
-                        self.timers[pos] = [self.tick + sec(150), "ripen"]
+                        self.timers[pos] = [self.tick + CROP_STAGE, "ripen"]
                 elif kind == "hatch" and self.items.get(pos, {}).get("egg") and (self.crowded(*pos) or not self.room_for("chick", *pos)):
                     self._take_items(pos, "egg")            # crowded, or enough animals round whoever is near (or nobody is): it rots away
                     self.emit("fade", *pos, item="egg")
@@ -103,3 +107,12 @@ class Environment:
                     orig = BLOCKS[gen_tile(self.world.seed, x, y, self.world.level(x, y))[1]].name
                     if orig in ("berry_bush", "flower", "mushroom"):
                         self.set_tile(x, y, block=orig, cause="grew")
+
+    def trample(self, b):
+        """`b` (a person, an animal) came down on its tile out of the air: a jump's landing, a step up onto it, a drop
+        down onto it. What grows there (a sprout, a crop, a ripe one) is flattened: it withers, gone with its seed,
+        the soil left as it is. Walked through on the level, a crop stands (#507: "only when jumping on a crop")."""
+        if self.world.block(b.x, b.y) in ("sprout", "crop", "ripe_crop"):
+            self.timers.pop((b.x, b.y), None)
+            self.set_tile(b.x, b.y, block="none", cause="trampled")
+            self.emit("trample", b.x, b.y, name=getattr(b, "name", None) or b.kind)
