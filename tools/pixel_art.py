@@ -241,6 +241,37 @@ def _torches():
 
 _torches()
 
+# The dishes (#507, the owner's go on the mockup): bowls, pies and plates in the manner of the bread and the cooked
+# meat, with colours of their own (carrot a/A, cream q/Q, eggplant v/V, a roast's browns z/Z).
+DISH = {"a": hexc("d9772e"), "A": hexc("f2a24e"), "q": hexc("efe6c8"), "Q": hexc("d8cba0"), "v": hexc("5e437f"), "V": hexc("8f6cb0"),
+        "z": hexc("7a4a2e"), "Z": hexc("a8683c")}
+E = " " * 16
+
+
+def _bowl(F, f, g):
+    """A steaming bowl: its soup `F`, with bits `f` and `g` in it."""
+    rows = [E, "      e   e     ", "     e   e      ", "      e   e     ", E, "   ooooooooooo  ", "  oFFfFFFFgFFFo ", "  oFgFFFfFFFfFo ",
+            "  owWWWWWWWWWwo ", "   owWWWWWWWwo  ", "    owwwwwwwo   ", "     ooooooo    ", E, E, E, E]
+    return [r.replace("F", F).replace("f", f).replace("g", g) for r in rows]
+
+
+GEN.update({
+    "carrot_soup": _bowl("A", "a", "t"), "cauliflower_soup": _bowl("q", "Q", "t"), "stew": _bowl("Z", "a", "z"),
+    "salad": [E, E, E, "      t  tt     ", "    ttTttTTtt   ", "  oTttrTttTtTto ", "  otTTttTtrtTto ", "  ottTtTTttTtto ",
+              "  owWWWWWWWWWwo ", "   owWWWWWWWwo  ", "    owwwwwwwo   ", "     ooooooo    ", E, E, E, E],
+    "roast_eggplant": [E, E, "           TT   ", "          TtT   ", "        vvTT    ", "      vvVVvv    ", "     vVVVkVv    ", "    vVVkVVvv    ",
+                       "   vVkVVVVv     ", "   vVVVVkv      ", "   vvVkVvv      ", "    vvvvv       ", E, E, E, E],
+    "skewers": [E, E, "             o  ", "            oW  ", "          mMo   ", "         mMMm   ", "        vVmm    ", "       vVVv     ",
+                "      mMvv      ", "     mMMm       ", "    vVmm        ", "   vVVv         ", "  oWvv          ", " oW             ", E, E],
+    "meat_pie": [E, "      e  e      ", "     e  e       ", E, "     cccccc     ", "   ccBbbbbBcc   ", "  cbbbcbbcbbbc  ", "  cbbbbbbbbbbc  ",
+                 "  cmMmmMmmMmmc  ", "  cBBBBBBBBBBc  ", "   cccccccccc   ", E, E, E, E, E],
+    "roast": [E, E, E, "    zzzzz       ", "  zzZZZZZzz     ", " zZZMMZZZZZz    ", " zZZZZZZmZZz  t ", " zzZZZZZZZzzaaT ", "  ozzzzzzzoaAAo ",
+              " oeeeeeeeaAAaeo ", " oQeeeeeeeaaeQo ", "  oQQQQQQQQQQo  ", "   oooooooooo   ", E, E, E],
+    "pumpkin_pie": [E, E, E, E, "     cccccc     ", "   ccAAaAAAcc   ", "  cAAaAAAAAaAc  ", "  cAAAAAaAAAAc  ", "  cbBbBbBbBbBc  ", "  cBBBBBBBBBBc  ",
+                    "   cccccccccc   ", E, E, E, E, E],
+})
+PAL.update({n: DISH for n in ("carrot_soup", "cauliflower_soup", "stew", "salad", "roast_eggplant", "skewers", "meat_pie", "roast", "pumpkin_pie")})
+
 def gen_sheet():
     """The generated sprites in one strip, 16 px each, and their names in its order (web/assets gen.png, gen.txt)."""
     names = list(GEN)

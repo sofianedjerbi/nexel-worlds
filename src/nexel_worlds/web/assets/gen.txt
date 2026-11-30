@@ -69,3 +69,12 @@ torch_w_lit0
 torch_e_lit0
 torch_w_lit1
 torch_e_lit1
+carrot_soup
+cauliflower_soup
+stew
+salad
+roast_eggplant
+skewers
+meat_pie
+roast
+pumpkin_pie
