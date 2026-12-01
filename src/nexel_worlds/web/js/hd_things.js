@@ -10,7 +10,7 @@
 //   HdThings.at(x, y) -> the boxes of the tile; is(c) -> a char that is boxes (no billboard); card(c, x, y, spr, X);
 //   loose(x, y) -> [[char, z]...]: what stands on a built block and is not boxes; key() -> changes when the boxes must be made again
 const HdThings = (() => {
-  const S = HdSheet(), {sheet, room, pix, painted} = S, UP = RELIEF_STEP, LEAN = 0, PITCH = 4, plans = new Set(), FH = 16 + UP;   // (FH: a built block's picture: its 16 rows of top, a level of face under them) (KF: a front's px on the screen a px of its height, hd.js cam.pitch; LEAN: px a top's row leans, a px off the middle: none, it read as broken; PITCH: px a roof rises a tile; plans: walls only planned, "x,y,z")
+  const S = HdSheet(), {sheet, room, pix, painted} = S, UP = RELIEF_STEP, LEAN = 0, PITCH = 12, plans = new Set(), FH = 16 + UP;   // (FH: a built block's picture: its 16 rows of top, a level of face under them) (KF: a front's px on the screen a px of its height, hd.js cam.pitch; LEAN: px a top's row leans, a px off the middle: none, it read as broken; PITCH: px a roof rises a tile; plans: walls only planned, "x,y,z")
   let ghosting = false;
   const KF = () => Math.cos((HdLook.cam.base || HdLook.cam.pitch) * Math.PI / 180);   // (a front's px on the screen a px of its height: the eye's pitch, 36 degrees, up to 52 on a screen held upright: at 36 always, a wall's 12 rows of planks would squeeze into 9 px on a phone)
   const cast = (out, x, y, zl, r, h0, h1, built) => { if (!ghosting && (built || zl === thingZ(x, y))) HdSun.box(out, x, y, built ? floorAt(x, y) : zl, r, h0, h1, built); };   // (what is built throws the shadow of the box it is, a px wider so that a run's are one)
