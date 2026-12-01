@@ -58,6 +58,7 @@ def test_an_agent_s_view_made_from_its_stream_is_observe_s(tmp_path):
     dev_op(sim, a, "dev_stamp", {"x": a.x + 2, "y": a.y - 4, "rows": ["...."] * 3, "levels": ["3333", "3443", "3333"]})   # (a hill)
     dev_op(sim, a, "dev_col", {"tiles": [[a.x - 3, a.y + 2]], "col": [1, 3, 6]})   # (a cave: land over a floor)
     sim.world.set_meta(a.x - 2, a.y, {"text": "keep out", "by": "Ash"})
+    sim.world.set_meta(a.x + R + 5, a.y, {"text": "far off", "by": "Ash"})      # (past the view: neither observe nor the stream tells it)
     sim.add_items(a.x + 1, a.y + 1, {"wood": 2})
     w = 2 * R + 1
     got = stream(gs, a, [{"op": "watch", "x": x0, "y": y0, "w": w, "h": w}, {"op": "region", "x": x0, "y": y0, "w": w, "h": w}])
@@ -81,9 +82,14 @@ def test_an_agent_s_view_made_from_its_stream_is_observe_s(tmp_path):
     bodies = {O.YOU, O.ITEMS, O.WATER, "P", *hello["rules"]["chars"]["bodies"].values()}     # (the grid's own chars, over the land's)
     lands = {(i, j) for j in range(w) for i in range(w) if obs["grid"][j][i] not in bodies}
     assert all(region["rows"][j][i] == obs["grid"][j][i] for i, j in lands if region["rows"][j][i] not in "Zz"), "the land's chars"
-    signs = {int(k): t for k, t in region.get("signs", {}).items()}
-    near = sorted(((k % w - R, k // w - R, t) for k, t in signs.items()), key=lambda s: (abs(s[0]) + abs(s[1]), s[1], s[0]))   # (observe's order)
+    assert "signs" not in region                            # (a region is the land: a sign's text is not, wherever it is)
+    near = sorted(((x - a.x, y - a.y, t) for x, y, t in tick["signs"]), key=lambda s: (abs(s[0]) + abs(s[1]), s[1], s[0]))   # (observe's order)
     assert near[:10] == [(s["dx"], s["dy"], s["text"]) for s in obs["signs"]]
+    screen = asyncio.Queue()                                 # (a screen's watch: no sign's text, as before: its player reads the one beside it)
+    gs.spectators[screen] = (x0, y0, w, w)
+    gs.push_ticks()
+    assert "signs" not in json.loads(screen.get_nowait()) and "far off" not in json.dumps(tick)
+    del gs.spectators[screen]
     assert me["z"] == sim.height(a) and [p[:2] for p in tick["items"]] == [[a.x + 1, a.y + 1]]
     assert gs.spectators == {} and gs.players == {}          # (the socket gone: its stream with it)
     gs.sim.close()

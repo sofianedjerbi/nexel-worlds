@@ -4,7 +4,7 @@ import json
 from types import SimpleNamespace
 
 from .gen import HIGH, SEA, col_floor, col_runs
-from .sim.constants import TICK_HZ
+from .sim.constants import TICK_HZ, VIEW_R
 from .sim.hearing import LAND, hears
 from .sim.wild import WILD
 from .tiles import BLOCKS, DIRS, GROUNDS, B
@@ -59,6 +59,13 @@ class Views:
     def items_in(self, x, y, w, h) -> list:
         return [[ix, iy, pile] for (ix, iy), pile in self.sim.items.items() if pile and x <= ix < x + w and y <= iy < y + h]
 
+    def signs_near(self, q) -> list:
+        """What is written on the signs and flags within an agent's view (VIEW_R), [x, y, text]: what observe tells it, the
+        same distance. Only an agent's own socket is told (its `watch`, #624); a screen reads a sign beside it (read_sign)."""
+        a = self.sim.agents.get(self.players.get(q))
+        return [] if a is None else [[i, j, m["text"]] for (i, j), m in self.sim.world.meta.items()
+                                    if "text" in m and abs(i - a.x) <= VIEW_R and abs(j - a.y) <= VIEW_R]
+
     @staticmethod
     def far_near(watch, x, y, w, h) -> bool:
         """Is a far region within FAR_VIEW tiles of the rectangle the page watches (its screen and the land its HD look shows,
@@ -96,9 +103,7 @@ class Views:
         # the blocks that stand over open land dug under them (standing.py): {tile's index: the height}
         stood = {str((j - y) * w + i - x): z for (i, j), z in world.stood.items() if x <= i < x + w and y <= j < y + h and z == world.stands(i, j) != world.level(i, j)}
         water = [[(j - y) * w + i - x, z, v] for i, j, z, v in self.sim.water.within(x, y, w, h)]       # (water that runs, and what was poured: [tile's index, height, level], flow.py)
-        # what is written on a sign or a flag ({tile's index: its text}): read, as a screen's player reads it (#624: an agent's view from the stream)
-        signs = {str((j - y) * w + i - x): m["text"] for (i, j), m in self.sim.world.meta.items() if "text" in m and x <= i < x + w and y <= j < y + h}
-        return {**({"cols": cols} if cols else {}), **({"signs": signs} if signs else {}), **({"mats": mats} if mats else {}), **({"floors": floors} if floors else {}), **({"water": water} if water else {}), **({"ores": ores} if ores else {}), **({"stood": stood} if stood else {}), "sea": SEA, "x": x, "y": y, "w": w, "h": h, "rows": rows, "ground": ground, "stones": stones, "levels": levels, "entities": self.entities_in(x, y, w, h), "tick": self.sim.tick, "time": self.sim.clock(),
+        return {**({"cols": cols} if cols else {}), **({"mats": mats} if mats else {}), **({"floors": floors} if floors else {}), **({"water": water} if water else {}), **({"ores": ores} if ores else {}), **({"stood": stood} if stood else {}), "sea": SEA, "x": x, "y": y, "w": w, "h": h, "rows": rows, "ground": ground, "stones": stones, "levels": levels, "entities": self.entities_in(x, y, w, h), "tick": self.sim.tick, "time": self.sim.clock(),
                 "night": self.sim.is_night(), "phase": round(self.sim.time_of_day(), 4)}
 
     # ----------------------------------------------------------- what they are sent, as it happens
@@ -152,5 +157,6 @@ class Views:
                 q.put_nowait(json.dumps({**head, "entities": self.entities_in(*rect), "items": self.items_in(*rect),
                                          "mail": self.mail_in(*rect), "troughs": self.troughs_in(*rect), "crops": self.crops_in(*rect),
                                          "fires": [[fx, fy] for fx, fy in self.sim.fires
-                                                   if rect[0] <= fx < rect[0] + rect[2] and rect[1] <= fy < rect[1] + rect[3]]},
+                                                   if rect[0] <= fx < rect[0] + rect[2] and rect[1] <= fy < rect[1] + rect[3]],
+                                         **({"signs": self.signs_near(q)} if q in self.agent_watch else {})},
                                         separators=(",", ":")))
