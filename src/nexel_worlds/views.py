@@ -96,7 +96,9 @@ class Views:
         # the blocks that stand over open land dug under them (standing.py): {tile's index: the height}
         stood = {str((j - y) * w + i - x): z for (i, j), z in world.stood.items() if x <= i < x + w and y <= j < y + h and z == world.stands(i, j) != world.level(i, j)}
         water = [[(j - y) * w + i - x, z, v] for i, j, z, v in self.sim.water.within(x, y, w, h)]       # (water that runs, and what was poured: [tile's index, height, level], flow.py)
-        return {**({"cols": cols} if cols else {}), **({"mats": mats} if mats else {}), **({"floors": floors} if floors else {}), **({"water": water} if water else {}), **({"ores": ores} if ores else {}), **({"stood": stood} if stood else {}), "sea": SEA, "x": x, "y": y, "w": w, "h": h, "rows": rows, "ground": ground, "stones": stones, "levels": levels, "entities": self.entities_in(x, y, w, h), "tick": self.sim.tick, "time": self.sim.clock(),
+        # what is written on a sign or a flag ({tile's index: its text}): read, as a screen's player reads it (#624: an agent's view from the stream)
+        signs = {str((j - y) * w + i - x): m["text"] for (i, j), m in self.sim.world.meta.items() if "text" in m and x <= i < x + w and y <= j < y + h}
+        return {**({"cols": cols} if cols else {}), **({"signs": signs} if signs else {}), **({"mats": mats} if mats else {}), **({"floors": floors} if floors else {}), **({"water": water} if water else {}), **({"ores": ores} if ores else {}), **({"stood": stood} if stood else {}), "sea": SEA, "x": x, "y": y, "w": w, "h": h, "rows": rows, "ground": ground, "stones": stones, "levels": levels, "entities": self.entities_in(x, y, w, h), "tick": self.sim.tick, "time": self.sim.clock(),
                 "night": self.sim.is_night(), "phase": round(self.sim.time_of_day(), 4)}
 
     # ----------------------------------------------------------- what they are sent, as it happens

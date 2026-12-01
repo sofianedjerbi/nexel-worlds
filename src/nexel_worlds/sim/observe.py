@@ -5,6 +5,7 @@ from .constants import VIEW_R
 
 YOU, ITEMS, WATER = "@", "$", "~"   # the grid's own chars, over the land's: you, items lying there, running water
 LOW, HIGH = -26, 35                 # the heights height_char tells apart (deeper or higher reads as the end one)
+ORES_SEEN = {"r": 4, "below": 3, "above": 4}   # the ore an agent is told of: this far round it, this far under and over its height
 
 
 def height_char(lv: int) -> str:
@@ -140,7 +141,7 @@ class Observation:
             "events": events,
         }
 
-    def ores_seen(self, a: Agent, r: int = 4, below: int = 3, above: int = 4) -> list[dict]:
+    def ores_seen(self, a: Agent, r: int = ORES_SEEN["r"], below: int = ORES_SEEN["below"], above: int = ORES_SEEN["above"]) -> list[dict]:
         """The ore in the rock round you that shows (underground.py shown_ores: a cell of it with air on a side), the
         nearest first: where it is (dx, dy, its cell z) and what it is (ores.py ORES). What is shut in the rock is not seen."""
         h, out = self.height(a), []
