@@ -11,7 +11,9 @@ SEEN = """(() => { window.__heard = []; const f = onEvent; window.onEvent = (e) 
 # ...and what the page had when no orb came: your doing, what is asked and unanswered, the tile south of you, the orbs
 ORBS = """(() => { const p = myPos(); return `your action ${JSON.stringify(meObs && meObs.self.action)}, myAction ${JSON.stringify(myAction)}, pendingAct ${JSON.stringify(pendingAct)}, `
   + `asked and unanswered ${Object.keys(pending).length}, held ${meObs && meObs.self.held}, the tile south ${combAt(p.x, p.y + 1)}, heard ${JSON.stringify(__heard)}, `
-  + `orbs ${orbs.length}, HdFx.last ${JSON.stringify(HdFx.last)}, tick ${clock.tick}`; })()"""
+  + `orbs ${orbs.length}, HdFx.last ${JSON.stringify(HdFx.last)}, tick ${clock.tick}; the key's: facing ${(() => { const f = facingNow(true); return f ? JSON.stringify({p: f.p, text: f.it.text, ok: f.it.ok, info: !!f.it.info}) : 'nothing'; })()}, `
+  + `you facing ${(() => { const q = ents.get('agent' + myId); return q && [q.fx, q.fy]; })()}, walking ${JSON.stringify(walking)}, the way ${JSON.stringify(WayShow.offer && WayShow.offer())}, `
+  + `the last toast ${JSON.stringify($('toast').style.display === 'block' ? $('toastt').innerText : '')}`; })()"""
 COW_AT = """(id) => { const q = ents.get('cow' + id); return q ? HdLook.screenOf(q.x + .5, q.y + .5, floorAt(q.tx, q.ty)) : null; }"""
 # the px of the picture a tile's flames would be in, CSS px [x0, y0, x1, y1]: over the tile, two tiles high
 FLAMES = """([x, y]) => { const a = HdLook.screenOf(x, y + 1, floorAt(x, y)), b = HdLook.screenOf(x + 1, y + 1, floorAt(x, y)); if (!a || !b) return -1;
