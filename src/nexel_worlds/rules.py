@@ -85,7 +85,7 @@ def rules_table() -> dict:
         # again (#624): how far it sees, what is accepted past a screen's offer, the grid's chars (you, items, running water,
         # each creature's), the heights its chars tell apart, the ore it is told of round it, the legend
         "view": C.VIEW_R, "lead": T.LEAD, "legend": LEGEND,
-        "chars": {"you": O.YOU, "items": O.ITEMS, "water": O.WATER, "bodies": {k: v["char"] for k, v in CREATURES.items()}},
+        "chars": {"you": O.YOU, "items": O.ITEMS, "water": O.WATER, "agent": O.AGENT, "bodies": {k: v["char"] for k, v in CREATURES.items()}},
         "height_chars": {"low": O.LOW, "high": O.HIGH}, "ores_seen": O.ORES_SEEN,
         "stairs": STAIRS,     # (the kind of a built cell that is a flight of stairs: observe's built leaves it out, built_low)
     }

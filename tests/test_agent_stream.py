@@ -18,7 +18,7 @@ from nexel_worlds.sim.specs import LEGEND
 def test_the_rules_an_agent_s_view_is_made_with_are_in_the_hello():
     from nexel_worlds.server import RULES_TABLE as R
     assert R["view"] == VIEW_R and R["lead"] == T.LEAD and R["legend"] == LEGEND and R["ores_seen"] == O.ORES_SEEN
-    assert R["chars"]["you"] == O.YOU and R["chars"]["items"] == O.ITEMS and R["chars"]["water"] == O.WATER
+    assert R["chars"]["you"] == O.YOU and R["chars"]["items"] == O.ITEMS and R["chars"]["water"] == O.WATER and R["chars"]["agent"] == O.AGENT
     assert R["height_chars"] == {"low": O.LOW, "high": O.HIGH} and R["reach"] == T.REACH and "layer" in R and "wide" in R
     from nexel_worlds.sim.climbing import STAIRS
     assert R["stairs"] == STAIRS
@@ -82,7 +82,8 @@ def test_an_agent_s_view_made_from_its_stream_is_observe_s(tmp_path):
     lands = {(i, j) for j in range(w) for i in range(w) if obs["grid"][j][i] not in bodies}
     assert all(region["rows"][j][i] == obs["grid"][j][i] for i, j in lands if region["rows"][j][i] not in "Zz"), "the land's chars"
     signs = {int(k): t for k, t in region.get("signs", {}).items()}
-    assert [(k % w - R, k // w - R, t) for k, t in sorted(signs.items())] == [(s["dx"], s["dy"], s["text"]) for s in obs["signs"]]
+    near = sorted(((k % w - R, k // w - R, t) for k, t in signs.items()), key=lambda s: (abs(s[0]) + abs(s[1]), s[1], s[0]))   # (observe's order)
+    assert near[:10] == [(s["dx"], s["dy"], s["text"]) for s in obs["signs"]]
     assert me["z"] == sim.height(a) and [p[:2] for p in tick["items"]] == [[a.x + 1, a.y + 1]]
     assert gs.spectators == {} and gs.players == {}          # (the socket gone: its stream with it)
     gs.sim.close()
