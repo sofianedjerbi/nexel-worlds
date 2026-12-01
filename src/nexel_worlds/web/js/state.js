@@ -61,7 +61,7 @@ const fmt = (o) => Object.entries(o || {}).map(([k, v]) => `${v} ${label(k)}`).j
 let spec, sid = 0, lastWatch = "", webStamp = 0;
 function connectSpec() {
   spec = openSocket("/spectate");
-  spec.onopen = () => { lastWatch = ""; requested.clear(); sendSpec({op: "agents"}); if (myId !== null) sendSpec({op: "me", id: myId}); };   // (me: who plays on this screen, for what it is sent: it hears what you hear)
+  spec.onopen = () => { lastWatch = ""; requested.clear(); sendSpec({op: "agents"}); if (myId !== null) sendSpec({op: "me", agent: myId}); };   // (me: who plays on this screen, for what it is sent: it hears what you hear)
   spec.onmessage = (m) => {
     const d = JSON.parse(m.data);
     if (d.type === "hello") {                     // back after the server restarted with newer code: this page is stale (it would draw the new world wrong)
@@ -83,7 +83,7 @@ function connectSpec() {
   };
   spec.onclose = () => setTimeout(connectSpec, 1000);
 }
-const sendSpec = (o) => spec && spec.readyState === 1 && spec.send(JSON.stringify({...o, id: ++sid}));
+const sendSpec = (o) => spec && spec.readyState === 1 && spec.send(JSON.stringify({...o, id: ++sid}));   // (`id` is the message's own, last: an op's own `id` would be lost. `me` says its agent as `agent`, #627)
 // The tiles of the screen: what is loaded, watched and drawn. Round where you are drawn (near) and round where you
 // are (far): the two are a few rows apart, as you stand high or low (a hill's top, a pit). Far from the land that is
 // drawn where you are (away: more than APART layers under it or over it, a tunnel forty down, a tower), that land is

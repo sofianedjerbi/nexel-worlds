@@ -59,6 +59,11 @@ def test_nyxwing_comes_through_a_rift_fights_and_breaks_into_stars(game):
 
 
 
+# What a page hears of the Nyxwing from now on (its events: what, and the page's time), for a red's words: a page that heard
+# it come had it dated from its event, not from the server's `came` (#627: every screen was the second agent's, and heard it)
+HEARD = """(() => { window.__nyxHeard = []; const f = onEvent; window.onEvent = (e) => { if (e.type === 'boss') __nyxHeard.push([e.what, Math.round(performance.now())]); return f(e); }; return 1; })()"""
+
+
 def test_a_player_who_comes_late_sees_its_entrance_where_it_is(game, browser, server):
     """(#88) Someone walks in while it is coming through: their page timed its entrance, and its song, from when it first
     saw it, so it showed them the start of it and played the song from its start, out of step with the fight. Now the
@@ -70,12 +75,14 @@ def test_a_player_who_comes_late_sees_its_entrance_where_it_is(game, browser, se
     late = open_game(browser, server)
     try:
         late.rpc("dev_teleport", x=x + 300, y=y); late.arrive()
+        late.js(HEARD)                                         # (what the late page hears of it from now on: a red's words)
         game.clear_area(12)
         cid = game.spawn("nyxwing", 6, 0)
         nyx = NYX.format(cid)
         game.wait(f"(() => {{ const q = {nyx}; return q && q.e.act === 'arrive' && q.e.came >= 4; }})()", 30000)
         late.rpc("dev_teleport", x=x, y=y + 1)
         late.wait(f"(() => {{ const q = {nyx}; return q && Nyx.began(q.e) !== undefined; }})()", 15000)
+        assert late.js(f"!!Nyx.dated({cid})"), "the late page did not date its entrance from the server's `came`: " + late.js(f"(() => `it heard ${{JSON.stringify(__nyxHeard)}}, dated ${{JSON.stringify(Nyx.dated({cid}))}}, you ${{JSON.stringify(myPos())}}, watching ${{lastWatch}}, e ${{JSON.stringify(({nyx} || {{}}).e)}}`)()")
         # (both numbers of the one frame that dated it, Nyx.dated: how long before that frame the entrance began on this page, and the
         #  `came` the server had said by then. `came` read now is the server's seconds since: on a runner's 117 ms frames the page's
         #  clock, 1/60 s a frame, is 0.64 s behind it by this line, and the check failed by the frames between, #521)
