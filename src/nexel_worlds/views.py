@@ -4,7 +4,7 @@ import json
 from types import SimpleNamespace
 
 from .gen import HIGH, SEA, col_floor, col_runs
-from .sim.constants import TICK_HZ
+from .sim.constants import TICK_HZ, VIEW_R
 from .sim.hearing import LAND, hears
 from .sim.wild import WILD
 from .tiles import BLOCKS, DIRS, GROUNDS, B
@@ -58,6 +58,13 @@ class Views:
 
     def items_in(self, x, y, w, h) -> list:
         return [[ix, iy, pile] for (ix, iy), pile in self.sim.items.items() if pile and x <= ix < x + w and y <= iy < y + h]
+
+    def signs_near(self, q) -> list:
+        """What is written on the signs and flags within an agent's view (VIEW_R), [x, y, text]: what observe tells it, the
+        same distance. Only an agent's own socket is told (its `watch`, #624); a screen reads a sign beside it (read_sign)."""
+        a = self.sim.agents.get(self.players.get(q))
+        return [] if a is None else [[i, j, m["text"]] for (i, j), m in self.sim.world.meta.items()
+                                    if "text" in m and abs(i - a.x) <= VIEW_R and abs(j - a.y) <= VIEW_R]
 
     @staticmethod
     def far_near(watch, x, y, w, h) -> bool:
@@ -150,5 +157,6 @@ class Views:
                 q.put_nowait(json.dumps({**head, "entities": self.entities_in(*rect), "items": self.items_in(*rect),
                                          "mail": self.mail_in(*rect), "troughs": self.troughs_in(*rect), "crops": self.crops_in(*rect),
                                          "fires": [[fx, fy] for fx, fy in self.sim.fires
-                                                   if rect[0] <= fx < rect[0] + rect[2] and rect[1] <= fy < rect[1] + rect[3]]},
+                                                   if rect[0] <= fx < rect[0] + rect[2] and rect[1] <= fy < rect[1] + rect[3]],
+                                         **({"signs": self.signs_near(q)} if q in self.agent_watch else {})},
                                         separators=(",", ":")))

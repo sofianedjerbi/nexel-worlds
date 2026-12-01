@@ -101,7 +101,7 @@ def report():
     src = sources()
     funcs = [f for name, lines in src.items() for f in functions(name, lines)]
     hd = next(f for f in funcs if f[3] == "HdLook" and f[4] == "hd.js")
-    per = {name: special(lines) for name, lines in src.items()}
+    per = {name: special(lines) for name, lines in src.items() if name not in GENERATED}   # (a generated table's words are no branch: rules.js's legend says "ladder" by a "?")
     patches = {name: sum(len(PATCH.findall(line)) for line in lines) for name, lines in src.items()}
     big = [f for f in funcs if f[0] > 60 or f[1] > 6000]
     long = sorted((f for f in big if not wrapper(f, funcs)), key=lambda f: -f[1])

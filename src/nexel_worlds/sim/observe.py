@@ -3,8 +3,9 @@
 from .. import tiles as T
 from .constants import VIEW_R
 
-YOU, ITEMS, WATER = "@", "$", "~"   # the grid's own chars, over the land's: you, items lying there, running water
+YOU, ITEMS, WATER, AGENT = "@", "$", "~", "P"   # the grid's own chars, over the land's: you, items lying there, running water, another agent
 LOW, HIGH = -26, 35                 # the heights height_char tells apart (deeper or higher reads as the end one)
+ORES_SEEN = {"r": 4, "below": 3, "above": 4}   # the ore an agent is told of: this far round it, this far under and over its height
 
 
 def height_char(lv: int) -> str:
@@ -54,7 +55,7 @@ class Observation:
         here = self.height(a)      # (each body's dz: its height less yours, in layers - reach counts it, bodies.in_reach)
         for o in self.agents.values():
             if o is not a and o.online and abs(o.x - a.x) <= R and abs(o.y - a.y) <= R:
-                ents[(o.x, o.y)] = "P"
+                ents[(o.x, o.y)] = AGENT
                 out_ents.append({"id": o.id, "kind": "agent", "name": o.name, "dx": o.x - a.x, "dy": o.y - a.y,
                                  "dz": self.height(o) - here, "hp": o.hp, "holding": self.best_weapon(o) or "nothing",
                                  "doing": o.action.tool if o.action else "idle"})
@@ -110,6 +111,7 @@ class Observation:
             if abs(x - a.x) <= R and abs(y - a.y) <= R and "text" in m:
                 signs.append({"dx": x - a.x, "dy": y - a.y, "kind": self.world.block(x, y), "text": m["text"]})
         items.sort(key=lambda e: abs(e["dx"]) + abs(e["dy"]))
+        signs.sort(key=lambda e: (abs(e["dx"]) + abs(e["dy"]), e["dy"], e["dx"]))   # (the nearest first, then north to south, west to east: the 10 kept are the same 10 an agent picks from its regions, #624)
         ores = self.ores_seen(a)
         events = a.events
         if consume_events:
@@ -140,7 +142,7 @@ class Observation:
             "events": events,
         }
 
-    def ores_seen(self, a: Agent, r: int = 4, below: int = 3, above: int = 4) -> list[dict]:
+    def ores_seen(self, a: Agent, r: int = ORES_SEEN["r"], below: int = ORES_SEEN["below"], above: int = ORES_SEEN["above"]) -> list[dict]:
         """The ore in the rock round you that shows (underground.py shown_ores: a cell of it with air on a side), the
         nearest first: where it is (dx, dy, its cell z) and what it is (ores.py ORES). What is shut in the rock is not seen."""
         h, out = self.height(a), []
