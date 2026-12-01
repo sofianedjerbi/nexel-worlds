@@ -24,6 +24,9 @@ from .sim.storeys import Storeys
 from .tiles import BLOCKS, GROUNDS
 from .world import World
 
+# how many tiles round its view an agent's regions reach: sheltered's room is 14 tiles across at most (Simulation.sheltered),
+# and a tile round it more for a step's landing (Bodies.lands) and the room's walls
+ROUND = 16
 BLOCK_OF = {b.char: i for i, b in enumerate(BLOCKS)}
 GROUND_OF = {g.char: i for i, g in enumerate(GROUNDS)}
 NAME_OF = {b.char: b.name for b in BLOCKS}
@@ -90,7 +93,7 @@ class RegionWorld(World):
 
 class StreamLand(Bodies, Storeys, Climbing):
     """The server's rules over an agent's copy of the land. (sheltered looks up to 160 tiles round the one asked, some 13
-    tiles out: the regions sent must reach that far round the view.)"""
+    tiles out: the regions sent must reach that far round the view, ROUND.)"""
 
     ENCLOSE = Simulation.ENCLOSE
     put_at = Building.put_at

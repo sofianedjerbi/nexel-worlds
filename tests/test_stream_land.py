@@ -8,7 +8,7 @@ import pytest
 
 from nexel_worlds.devtools import dev_op
 from nexel_worlds.server import GameServer
-from nexel_worlds.stream_land import StreamLand
+from nexel_worlds.stream_land import ROUND, StreamLand
 
 
 @pytest.fixture
@@ -35,7 +35,7 @@ def test_the_agent_s_copy_says_where_a_step_lands_higher_and_what_is_sheltered(b
     gs, a = built
     sim, R = gs.sim, 10
     land = StreamLand()
-    land.add(gs.region(a.x - R - 16, a.y - R - 16, 2 * R + 33, 2 * R + 33))   # (the view and 16 tiles round it: what sheltered may look at)
+    land.add(gs.region(a.x - R - ROUND, a.y - R - ROUND, 2 * (R + ROUND) + 1, 2 * (R + ROUND) + 1))   # (the view and ROUND tiles round it: what sheltered may look at)
     wrong = []
     for y in range(a.y - R, a.y + R + 1):
         for x in range(a.x - R, a.x + R + 1):
