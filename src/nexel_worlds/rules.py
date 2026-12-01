@@ -35,6 +35,8 @@ from .works import FUEL, WORKERS, WORKS
 
 
 FILE = Path(__file__).parent / "web" / "js" / "rules.js"
+# what only an agent reads, to make its view from the stream (#624, nexel-agent rl/stream.py): a screen draws without them
+FOR_AGENTS = ("view", "lead", "legend", "chars", "height_chars", "ores_seen", "stairs")
 
 
 def char(name: str) -> str:
