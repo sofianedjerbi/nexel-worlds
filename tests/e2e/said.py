@@ -1,4 +1,5 @@
-"""What the test server said (its log, conftest.py: game.SERVER_LOG), for a red's words."""
+"""What the test server said (its log, conftest.py: game.SERVER_LOG), for a red's words: a player who did not get in
+(game.py join), a dev op not done (game.py rpc), a stamp's tiles that never came (waits.py stamped)."""
 
 
 def server_said(path, name=None) -> list[str]:
