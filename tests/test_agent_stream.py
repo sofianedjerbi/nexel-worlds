@@ -20,6 +20,8 @@ def test_the_rules_an_agent_s_view_is_made_with_are_in_the_hello():
     assert R["view"] == VIEW_R and R["lead"] == T.LEAD and R["legend"] == LEGEND and R["ores_seen"] == O.ORES_SEEN
     assert R["chars"]["you"] == O.YOU and R["chars"]["items"] == O.ITEMS and R["chars"]["water"] == O.WATER
     assert R["height_chars"] == {"low": O.LOW, "high": O.HIGH} and R["reach"] == T.REACH and "layer" in R and "wide" in R
+    from nexel_worlds.sim.climbing import STAIRS
+    assert R["stairs"] == STAIRS
 
 
 def stream(gs, a, ops):

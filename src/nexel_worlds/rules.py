@@ -19,7 +19,7 @@ from .chunks import EARTH, STONE_FROM
 from .floors import KINDS
 from .landblocks import LAND_BLOCKS
 from .sim import constants as C
-from .sim.climbing import CLIMB, RISE
+from .sim.climbing import CLIMB, RISE, STAIRS
 from .sim.durability import LIFE
 from .sim.entities import CREATURES
 from .sim import observe as O
@@ -85,6 +85,7 @@ def rules_table() -> dict:
         "view": C.VIEW_R, "lead": T.LEAD, "legend": LEGEND,
         "chars": {"you": O.YOU, "items": O.ITEMS, "water": O.WATER, "bodies": {k: v["char"] for k, v in CREATURES.items()}},
         "height_chars": {"low": O.LOW, "high": O.HIGH}, "ores_seen": O.ORES_SEEN,
+        "stairs": STAIRS,     # (the kind of a built cell that is a flight of stairs: observe's built leaves it out, built_low)
     }
 
 
