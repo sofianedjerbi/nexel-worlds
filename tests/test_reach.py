@@ -117,3 +117,14 @@ def test_what_you_see_of_a_body_says_its_height_as_reach_counts_it(world):
     seen = next(e for e in sim.observe(a)["entities"] if e["id"] == cow.id)
     assert seen["dz"] == 0 and in_reach(seen["dx"], seen["dy"], seen["dz"], reach_of("melee"))
     assert run(sim, a, "attack", {"target": cow.id})["ok"]
+
+
+def test_you_see_whether_a_block_is_over_your_head(world):
+    """over_head: the cell over your head solid, as the jump's own refusal reads it ('no room over your head'): an
+    agent sees when a step up needs dig dir=up first, and when there is nothing up there to dig."""
+    sim, a = world
+    assert sim.observe(a)["self"]["over_head"] is False
+    sim.world.set(a.x + 1, a.y, level=sim.height(a) + 1)              # (a step up, E)
+    sim.world.set_cell(a.x, a.y, sim.height(a) + 2, True)             # (a block over your head)
+    assert sim.observe(a)["self"]["over_head"] is True
+    assert "no room over your head" in run(sim, a, "jump", {"dir": "E"}).get("detail", "")
