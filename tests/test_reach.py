@@ -117,3 +117,42 @@ def test_what_you_see_of_a_body_says_its_height_as_reach_counts_it(world):
     seen = next(e for e in sim.observe(a)["entities"] if e["id"] == cow.id)
     assert seen["dz"] == 0 and in_reach(seen["dx"], seen["dy"], seen["dz"], reach_of("melee"))
     assert run(sim, a, "attack", {"target": cow.id})["ok"]
+
+
+def test_you_see_whether_a_block_is_over_your_head(world):
+    """over_head: the cell over your head solid, as the jump's own refusal reads it ('no room over your head'): an
+    agent sees when a step up needs dig dir=up first, and when there is nothing up there to dig."""
+    sim, a = world
+    assert sim.observe(a)["self"]["over_head"] is False
+    sim.world.set(a.x + 1, a.y, level=sim.height(a) + 1)              # (a step up, E)
+    sim.world.set_cell(a.x, a.y, sim.height(a) + 2, True)             # (a block over your head)
+    assert sim.observe(a)["self"]["over_head"] is True
+    assert "no room over your head" in run(sim, a, "jump", {"dir": "E"}).get("detail", "")
+
+
+def test_you_see_where_a_step_or_a_jump_takes_you_up(world):
+    """step_up / jump_up: the game's own landing (bodies.lands), for what the heights cannot say: a notch cut at head
+    height into a cliff (the heights show its top), a ladder walked up (sofianedjerbi/nexel-agent#217's review)."""
+    sim, a = world
+    x, y, h = a.x, a.y, sim.height(a)
+    o = sim.observe(a)["self"]
+    assert o["step_up"] == [] and o["jump_up"] == []
+    sim.world.set(x + 1, y, level=h + 1)                                 # (a step E)
+    sim.world.set(x - 1, y, level=h + 3)                                 # (a cliff W...)
+    sim.world.set_cell(x - 1, y, h + 2, False)                           # (...with a notch cut at head height)
+    sim.world.set(x, y - 1, level=h + 3)                                 # (a cliff N, no notch)
+    o = sim.observe(a)["self"]
+    assert sorted(o["jump_up"]) == ["E", "W"] and o["step_up"] == [], o
+    assert run(sim, a, "jump", {"dir": "W"})["ok"] and sim.height(a) == h + 1     # (what it says is what the jump does)
+
+
+def test_a_ladder_shows_as_a_step_up(world):
+    sim, a = world
+    x, y = a.x, a.y
+    for i in (-1, 0, 1):
+        sim.world.set(x + i, y - 2, level=6)
+    a.add("ladder", 1)
+    assert run(sim, a, "place", {"dir": "N", "item": "ladder"})["ok"]
+    assert run(sim, a, "step", {"dir": "N"})["ok"]
+    assert sim.observe(a)["self"]["step_up"] == ["N"]
+    assert run(sim, a, "step", {"dir": "N"})["ok"] and sim.height(a) == 6

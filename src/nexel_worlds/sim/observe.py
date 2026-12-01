@@ -39,6 +39,14 @@ class Observation:
             z -= 1
         return z + 1 if z < lv else None
 
+    def ways_up(self, a, jump: bool) -> list:
+        """The directions a step (or with `jump`, a jump) from here lands higher, as the game lands it (bodies.lands:
+        up a ladder or a flight of stairs; a jump onto a step with room over it and your head, a notch cut at head
+        height): what the heights alone cannot say (the column's top shows, not the notch, not the ladder's reach)."""
+        h = self.height(a)
+        return [d for d, (dx, dy) in T.DIRS.items()
+                if (land := self.lands(h, a.x, a.y, a.x + dx, a.y + dy, climbs=True, jump=jump)) is not None and land > h]
+
     def observe(self, a: Agent, consume_events=True) -> dict:
         R = VIEW_R
         ents = {}
@@ -113,7 +121,9 @@ class Observation:
             "self": {"id": a.id, "name": a.name, "x": a.x, "y": a.y, "hp": a.hp, "hunger": a.hunger, "saturation": round(a.sat, 1),
                      "inventory": dict(sorted(a.inventory.items())), "wearing": dict(a.worn), "armor": self.armor(a), **({"used": dict(a.used)} if a.used else {}), "race": a.race, "swimming": self.swimming(a), "deaths": a.deaths, **({"held": a.held} if a.held else {}),
                      "action": a.action.tool if a.action else a.aside.tool if a.aside else None,
-                     "spawn": a.spawn, "sailing": a.sailing, "can": a.can, "xp": a.xp, "level": level_of(a.xp)[0], "in_cave": self.in_cave(a), "z": self.height(a), "vn": a.via_done,
+                     "spawn": a.spawn, "sailing": a.sailing, "can": a.can, "xp": a.xp, "level": level_of(a.xp)[0], "in_cave": self.in_cave(a), "z": self.height(a),
+                     "over_head": self.world.solid(a.x, a.y, self.height(a) + 2), "vn": a.via_done,   # (over_head: a jump needs it dug)
+                     "step_up": self.ways_up(a, False), "jump_up": self.ways_up(a, True),   # (what heights alone cannot say)
                      # what you can make now: the stations within reach, and how many times your bag allows each recipe (tiles.py can_craft)
                      "stations": self.stations(a), "craftable": {k: n for k, r in T.RECIPES.items() if (n := T.can_craft(r, a.inventory)["n"])},
                      "standing_on": here_g if here_b == "none" else f"{here_g}+{here_b}",
