@@ -2,6 +2,7 @@
 
     python3 tools/flake_rates.py [N]           # main's last N full runs (default 6), through `gh`
     python3 tools/flake_rates.py LOG...        # saved job logs instead, each its own run
+    python3 tools/flake_rates.py --ids [N]     # only the ids of the tests that failed, one a line (.github/workflows/stress.yml)
 
 A full run: a push to main, finished and not cancelled, whose browser jobs ran. Each browser job prints every test's
 end (`-v`, ci.yml) and a short summary (`FAILED tests/e2e/...::test - why`); a test fails in a run when any of its
@@ -90,13 +91,16 @@ def fetch(n: int) -> list[tuple[str, dict[str, tuple[bool, str]]]]:
 
 
 def main(argv: list[str]) -> None:
+    ids = argv[:1] == ["--ids"]
+    argv = argv[1:] if ids else argv
     if argv and not argv[0].isdigit():
         runs = [parse(Path(p).read_text(errors="replace")) for p in argv]
     else:
         got = fetch(int(argv[0]) if argv else 6)
         print("runs: " + " ".join(i for i, _ in got), file=sys.stderr)
         runs = [t for _, t in got]
-    print(table(tally(runs), len(runs)))
+    rows = tally(runs)
+    print("\n".join(t for t, *_ in rows if "::" in t) if ids else table(rows, len(runs)))   # (ids: a file that failed to load has no ::)
 
 
 if __name__ == "__main__":
