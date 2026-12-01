@@ -5,6 +5,7 @@ showed in the game.)"""
 import pytest
 
 from test_e2e_hd_sun import hd
+from waits import QUIET
 
 # The events the page hears from now on (their type, and an xp's name and n), for a red's words
 SEEN = """(() => { window.__heard = []; const f = onEvent; window.onEvent = (e) => { __heard.push(e.type + (e.type === 'xp' ? ` ${e.name} ${e.n}` : '')); return f(e); }; return 1; })()"""
@@ -52,9 +53,13 @@ def test_a_tree_falls_and_ore_sends_orbs(game):
     game.face(1, 0)
     game.press("x", 0)
     game.wait("HdFx.last.falls > 0", 8000)                        # the felling, drawn
+    # (and done: nothing asked, no action, no progress. The tree falls while the felling's last word may still come, and it
+    # turned you back to what it acted on: the key then dug the stump east of you, not the ore, and no orb came, #625)
+    game.until(f"({QUIET})()")
     game.hold_item("pickaxe")
     game.stamp(0, 1, ["*"])
     game.face(0, 1)
+    game.until("(() => { const q = facingTile(), s = myPos(); return !!q && !!s && q.x === s.x && q.y === s.y + 1; })()")   # (the ore is what you face)
     game.press("x", 0)
     try:
         game.wait("HdFx.last.orbs > 0", 6000)
