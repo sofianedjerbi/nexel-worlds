@@ -43,6 +43,7 @@ def test_a_hens_drops_hop_out_and_land(game):
 
 
 def test_a_tree_falls_and_ore_sends_orbs(game):
+    game.js(SEEN)                                                # (from the start: nothing more between the facing and the key than the test has)
     game.give(axe=1, pickaxe=1)
     game.hold_item("axe")
     game.stamp(1, 0, ["T"])
@@ -52,7 +53,6 @@ def test_a_tree_falls_and_ore_sends_orbs(game):
     game.hold_item("pickaxe")
     game.stamp(0, 1, ["*"])
     game.face(0, 1)
-    game.js(SEEN)
     game.press("x", 0)
     try:
         game.wait("HdFx.last.orbs > 0", 6000)
