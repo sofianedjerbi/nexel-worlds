@@ -92,7 +92,8 @@ PUT = """async ([list, stand]) => { const bad = [];
 def test_a_roof_has_two_slopes(browser, server):
     """A roof of three rows on walls: its tops are pitched (hd_things.js `tilt`): the north rows rise towards the
     south, the south rows fall, they meet at one ridge, each row begins at the height the row north of it ended, and
-    the eaves are at the roof block's own height (it was a slab that stepped 4 px a row)."""
+    the eaves are at the roof block's own height (it was a slab that stepped 4 px a row). Each half of a row rises or falls
+    6 px over its 8, a 10 px slope with its 10 rows of paint (#4, the owner's pick)."""
     g = hd(browser, server)
     try:
         x, y = g.pos()
@@ -104,12 +105,13 @@ def test_a_roof_has_two_slopes(browser, server):
         g.rpc("dev_teleport", x=x, y=y, z=0)
         settled(g)
         tops = g.js("""([x, y0]) => { const out = []; for (let j = 0; j < 3; j++) for (const b of HdThings.at(x, y0 + j) || []) if (b.tilt) out.push([j * 16 + b.y, j * 16 + b.y + b.d, b.tilt[0], b.tilt[1], b.k]); return out.sort((a, b) => a[0] - b[0]); }""", [x0 + 1, y0])
-        assert len(tops) == 4, tops                                          # (the ridge's row is two halves)
+        assert len(tops) == 6, tops                                          # (each row two halves, 8 px deep: #4, a row of paint for each px of the slope)
+        assert all(t[1] - t[0] == 8 and abs(t[3] - t[2]) == 6 for t in tops), tops   # each half 6 px up or down over its 8: a 10 px slope, whole px
         assert tops[0][0] == 0 and tops[-1][1] == 48 and tops[0][2] == 0 and tops[-1][3] == 0, tops      # from eave to eave
         assert all(a[1] == b[0] and a[3] == b[2] for a, b in zip(tops, tops[1:])), tops               # one surface, no step
         up = [t for t in tops if t[3] > t[2]]
         down = [t for t in tops if t[3] < t[2]]
-        assert up and down and len(up) + len(down) == 4, tops                # two pitched faces, nothing flat
+        assert up and down and len(up) + len(down) == 6, tops                # two pitched faces, nothing flat
         assert max(t[0] for t in up) < min(t[0] for t in down), tops         # the rising ones north of the falling ones: one ridge
         assert all(t[4] < 1 for t in up) and all(t[4] == 1 for t in down), tops   # the far face in less light: two faces to the eye
     finally:
