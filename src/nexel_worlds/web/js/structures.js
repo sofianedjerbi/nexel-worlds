@@ -43,17 +43,27 @@ const Structures = (() => {
   // are said once, here, not drawn off screen on a 2D canvas and read back out of it.)
   const abgr = (h) => (0xff000000 | parseInt(h.slice(5, 7), 16) << 16 | parseInt(h.slice(3, 5), 16) << 8 | parseInt(h.slice(1, 3), 16)) >>> 0;
   const look = (c) => (c === "%" ? {ink: abgr(STONE[0]), cap: abgr(STONE[1]), front: [IMG.gen, genCell("stone_wall")[0], genCell("stone_wall")[1] + 2]} : {ink: abgr(INK), cap: abgr(CAP), front: [IMG.house_walls, 56, 4]});
-  // One roof block's top, as px (16 wide, 30 high: 7 rows over its tile, its 16, 7 under): the middle of the pack's roof, its edges laid over
-  // it where the roof ends. up, down: how many roof blocks go on north and south of it; w, e: one beside it. (Made as px here, not painted on
-  // a 2D canvas at the zoom and read back.)
+  // One roof block's top, as px (16 wide, 34 high: 7 rows over its tile, its 20, 7 under), its tile two halves of 10 rows: a row
+  // of paint for each px of its slope (#4, the owner's pick: a rise of 6 px for 8 of depth, each half a 10 px slope). up, down: how
+  // many roof blocks go on north and south of it; w, e: one beside it. The pack's middle column is one roof from top to bottom (its
+  // far edge, the shingles over the ridge, the ridge, the shingles under it, the eave): each row of the run is taken from it whole,
+  // the ridge's band (8 rows) centred on the ridge line half way down the run, and from there up and down the pack's own shingles,
+  // which repeat every 6 rows: more of them show, none is stretched. (Made as px here, not painted on a 2D canvas and read back.)
+  const ROOF = {far: 9, north: 16, band: 35, south: 43, end: 63, eave: 64, rows: 20, period: 6};
+  function roofRow(g, ridge) {        // a row of the run (0: the north edge of its first tile) -> the pack's row it is
+    const R = ROOF, b0 = ridge - 4;
+    if (g >= b0 && g < b0 + 8) return R.band + g - b0;
+    if (g < b0) { let r = R.band - (b0 - g); while (r < R.north) r += R.period; return r; }
+    let r = R.south + (g - b0 - 8); while (r > R.end) r -= R.period; return r;
+  }
   function roofPx(up, down, w, e) {
-    const d = sheetData(IMG.house_roof), px = new Uint32Array(16 * 30), row = up + down >= 2 && up === Math.floor((up + down) / 2) ? 2 : up % 2 ? 3 : 1;      // (the ridge half way down its run)
-    const lay = (sx, sy, h, at, dx) => { for (let k = 0; k < h; k++) for (let i = 0; i < 16; i++) { const X = i + dx, v = d.px[(sy + k) * d.w + sx + i]; if (X >= 0 && X < 16 && v >>> 24 > 127) px[(at + k) * 16 + X] = v; } };
-    const piece = (r, y0, h, at) => { lay(16, r * 16 + y0, h, at, 0); if (!w) lay(0, r * 16 + y0, h, at, -11); if (!e) lay(32, r * 16 + y0, h, at, 11); };
-    piece(row, 0, 16, 7);
-    if (!up) piece(0, 9, 7, 0);
-    if (!down) piece(4, 0, 7, 23);
-    return {px, w: 16, h: 30, key: "roof" + [up, down, w, e]};
+    const d = sheetData(IMG.house_roof), H = ROOF.rows, px = new Uint32Array(16 * (H + 14)), ridge = (up + down + 1) * H / 2;
+    const lay = (sx, sy, at, dx) => { for (let i = 0; i < 16; i++) { const X = i + dx, v = d.px[sy * d.w + sx + i]; if (X >= 0 && X < 16 && v >>> 24 > 127) px[at * 16 + X] = v; } };
+    const row = (sy, at) => { lay(16, sy, at, 0); if (!w) lay(0, sy, at, -11); if (!e) lay(32, sy, at, 11); };   // (the middle, and the run's west and east edges laid over it)
+    for (let j = 0; j < H; j++) row(roofRow(up * H + j, ridge), 7 + j);
+    if (!up) for (let j = 0; j < 7; j++) row(ROOF.far + j, j);
+    if (!down) for (let j = 0; j < 7; j++) row(ROOF.eave + j, 7 + H + j);
+    return {px, w: 16, h: H + 14, key: "roof" + [up, down, w, e]};
   }
   return {WALLS, INK, look, roofPx, sideDoor, doorFrame};
 })();

@@ -35,7 +35,7 @@ const HdSheet = () => {
   function push(out, b) {
     for (let i = 0; i < b.w; i += 16) for (let j = 0; j < b.d; j += 16) for (let k = 0; k < (b.fh ? 1 : Math.max(1, b.h)); k += 16) {      // (fh: its front is that many rows of paint, whatever its height: one piece)
       const w = Math.min(16, b.w - i), d = Math.min(16, b.d - j), h = b.fh ? b.h : Math.min(16, b.h - k), o = (p, a, c) => (p ? [p[0] + a, p[1] + c] : null);
-      out.push({x: b.x + i, y: b.y + j, z: b.z + b.h - k - h, w, d, h, fh: b.fh, shade: b.shade, tilt: b.tilt, k: b.k, sheet, top: k === 0 ? o(b.top, i, j) : null, front: j + 16 >= b.d ? o(b.front, i, k) : null, west: i === 0 ? o(b.west, j, k) : null, east: i + 16 >= b.w ? o(b.east, j, k) : null});
+      out.push({x: b.x + i, y: b.y + j, z: b.z + b.h - k - h, w, d, h, fh: b.fh, td: b.td, shade: b.shade, tilt: b.tilt, k: b.k, sheet, top: k === 0 ? o(b.top, i, j) : null, front: j + 16 >= b.d ? o(b.front, i, k) : null, west: i === 0 ? o(b.west, j, k) : null, east: i + 16 >= b.w ? o(b.east, j, k) : null});
     }
   }
   const span = (P, r0, r1) => { let c0 = P.w, c1 = 0; for (let j = Math.max(0, r0); j < Math.min(P.h, r1); j++) for (let i = 0; i < P.w; i++) if (solid(P.px[j * P.w + i])) { c0 = Math.min(c0, i); c1 = Math.max(c1, i + 1); } return c1 > c0 ? [c0, c1] : [0, P.w]; };

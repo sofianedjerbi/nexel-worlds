@@ -6,7 +6,7 @@ const HdBlocks = (S, T) => {
   // ---- built blocks (floors.js): a floor's planks, a step, a roof's shingles. The game's own picture of the block: its 16 rows the top, the rows under them its face
   // a roof tile's place in its run north-south: up, down: tiles of roof north and south of it; yr: where the ridge is (tiles from the run's north edge); hat(v): px the roof stands over its eave there; split: the ridge crosses this tile
   function pitch(x, y, z) { const same = (dy) => { const c = Floors.get(x, y + dy, z); return !!c && c[0] === "roof" && !hid(x, y + dy, z); }; let up = 0, down = 0; while (up < 14 && same(-up - 1)) up++; while (down < 14 && same(down + 1)) down++;
-    const n = up + down + 1, yr = Math.floor((n - 1) / 2) + .5, pk = PITCH * n / 2; return {up, down, yr, split: up === Math.floor(yr), hat: (v) => Math.round(v <= yr ? pk * v / yr : pk * (n - v) / (n - yr))}; }
+    const n = up + down + 1, yr = n / 2; return {up, down, yr, split: up === Math.floor(yr) && yr % 1 > 0, hat: (v) => PITCH * Math.min(v, n - v)}; }   // (PITCH px a tile, the ridge half way down the run: on the middle of a tile when the run is odd, between two when even; every half of a tile 6 px up or down over its 8, whole px)
   // a block of glass at level z into `out`: g(dx, dy, dz): the kind of block beside it, "" for none (block, below)
   function glass(out, g, z) {
     const N = FH - UP, TINT = 0xfff2eacf, WHITE = 0xffffffff, gl = (dx, dy, dz = 0) => g(dx, dy, dz) === "glass";      // (N: a tile's px, the block's picture less its face. All glass: a pale edge, no frame; the edge only where the glass ends, so panes side by side are one sheet)
@@ -22,9 +22,9 @@ const HdBlocks = (S, T) => {
       const rz = (z - 1) * UP + 7; cast(out, x, y, 0, [-1, -1, 17, 17], 0, rz - floorAt(x, y) * UP + hat(up + .5), true);   // (rz: the shingles' foot line: 7 px over its cell's floor, the walls' top: a roof lies on them, never hangs over a gap)
       const P = Structures.roofPx(up, down, w, e), E = pix(IMG.house_roof, 16, 64, 16, 7);
       const eave = room("eave", 16, 7, (put) => { for (let j = 0; j < 7; j++) for (let i = 0; i < 16; i++) put(i, j, E.px[j * 16 + i]); }), S = {px: sheet.px, w: SW, key: "eaveS"};
-      for (const [y0, y1] of up === Math.floor(yr) ? [[0, 8], [8, 16]] : [[0, 16]]) { const d = y1 - y0, last = y1 === 16;
-        push(out, {x: 0, y: y0, z: rz - 7, w: 16, d, h: 7, tilt: [hat(up + y0 / 16), hat(up + y1 / 16)], k: up + y0 / 16 < yr ? .7 : 1, top: cut(P, 0, 16, 7 + y0, 7 + y1), front: last && !down ? eave : null,
-          west: w ? null : side(S, eave[0], eave[0] + 16, eave[1], eave[1] + 7, d, 0), east: e ? null : side(S, eave[0], eave[0] + 16, eave[1], eave[1] + 7, d, 1)}); }
+      for (const y0 of [0, 8]) { const y1 = y0 + 8, last = y1 === 16, r0 = 7 + y0 / 8 * 10;      // (two halves, 8 px deep and 6 up or down: a 10 px slope, its 10 rows of paint, td: structures.js roofPx)
+        push(out, {x: 0, y: y0, z: rz - 7, w: 16, d: 8, td: 10, h: 7, tilt: [hat(up + y0 / 16), hat(up + y1 / 16)], k: up + y0 / 16 < yr ? .7 : 1, top: cut(P, 0, 16, r0, r0 + 10), front: last && !down ? eave : null,
+          west: w ? null : side(S, eave[0], eave[0] + 16, eave[1], eave[1] + 7, 8, 0), east: e ? null : side(S, eave[0], eave[0] + 16, eave[1], eave[1] + 7, 8, 1)}); }
       if (!up) push(out, {x: 0, y: -7, z: rz - 2, w: 16, d: 7, h: 2, top: cut(P, 0, 16, 0, 7)});      // (its scalloped far edge: over the wall's back)
       return;
     }
