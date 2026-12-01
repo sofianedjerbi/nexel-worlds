@@ -19,9 +19,11 @@ from .chunks import EARTH, STONE_FROM
 from .floors import KINDS
 from .landblocks import LAND_BLOCKS
 from .sim import constants as C
-from .sim.climbing import CLIMB, RISE
+from .sim.climbing import CLIMB, RISE, STAIRS
 from .sim.durability import LIFE
 from .sim.entities import CREATURES
+from .sim import observe as O
+from .sim.specs import LEGEND
 from .sim.leaping import LEAP_G, LEAP_TOP
 from .sim.persistence import WALLS
 from .sim.progress import LEVEL
@@ -33,6 +35,8 @@ from .works import FUEL, WORKERS, WORKS
 
 
 FILE = Path(__file__).parent / "web" / "js" / "rules.js"
+# what only an agent reads, to make its view from the stream (#624, nexel-agent rl/stream.py): a screen draws without them
+FOR_AGENTS = ("view", "lead", "legend", "chars", "height_chars", "ores_seen", "stairs")
 
 
 def char(name: str) -> str:
@@ -77,6 +81,13 @@ def rules_table() -> dict:
         # what works over time, and what burns under it (works.py; a screen's window: web/js/works.js)
         "works": {kind: {k: {"n": w.n, "out": w.out, "s": w.s} for k, w in t.items()} for kind, t in WORKS.items()}, "fuel": FUEL, "workers": WORKERS,
         "recipes": {k: {"inputs": r.inputs, "output": r.output, "station": r.station} for k, r in T.RECIPES.items()},
+        # what an agent's view is made with (sim/observe.py), so that it can be made from the stream with no number typed
+        # again (#624): how far it sees, what is accepted past a screen's offer, the grid's chars (you, items, running water,
+        # each creature's), the heights its chars tell apart, the ore it is told of round it, the legend
+        "view": C.VIEW_R, "lead": T.LEAD, "legend": LEGEND,
+        "chars": {"you": O.YOU, "items": O.ITEMS, "water": O.WATER, "agent": O.AGENT, "bodies": {k: v["char"] for k, v in CREATURES.items()}},
+        "height_chars": {"low": O.LOW, "high": O.HIGH}, "ores_seen": O.ORES_SEEN,
+        "stairs": STAIRS,     # (the kind of a built cell that is a flight of stairs: observe's built leaves it out, built_low)
     }
 
 

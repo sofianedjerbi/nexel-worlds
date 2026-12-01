@@ -50,6 +50,7 @@ class GameServer(Views, Ticking):
         self.spectators: dict = {}  # queue -> watched rect (x, y, w, h) or None
         self.players: dict = {}     # queue -> the id of who plays on that screen (the page says: `me`), for what it hears (views.py)
         self.behind: set = set()    # spectators that missed events (Views._broadcast)
+        self.agent_watch: set = set()   # the agents' own sockets that watch (#624): told the signs within their view
         self.sim.listeners.append(self._broadcast)
         self.sim.screens = lambda: [r for r in self.spectators.values() if r]   # (nothing comes or goes on a screen: spawning.py)
         self.tick_ms = collections.deque(maxlen=250)
@@ -178,7 +179,7 @@ class GameServer(Views, Ticking):
                     self.conns[agent.id] = ws
                     self.notify[agent.id] = lambda m: out.put_nowait(json.dumps(m, separators=(",", ":")))
                     log.info("agent %s (#%d) connected from %s", agent.name, agent.id, ws.remote_address)
-                    reply(mid, agent=agent.to_json(), tick=self.sim.tick, protocol=PROTOCOL, tick_hz=TICK_HZ)
+                    reply(mid, agent=agent.to_json(), tick=self.sim.tick, protocol=PROTOCOL, tick_hz=TICK_HZ, rules=RULES_TABLE)   # (rules: as a screen's hello, #624)
                     continue
                 if op == "observe":
                     if not limits.allow("observe"):
@@ -214,14 +215,27 @@ class GameServer(Views, Ticking):
                     t0 = self.sim.tick
                     reply(mid, **(self.admin.run(agent, str(msg.get("line", ""))) if op == "cmd" else self.admin.cmds(agent)))
                     self.jumped(t0)
+                elif op == "watch":                               # the world's stream on this socket, as a screen gets it (#624): every tick's
+                    self.spectators[out] = (int(msg["x"]), int(msg["y"]), min(int(msg["w"]), 256), min(int(msg["h"]), 256))
+                    self.players[out] = agent.id                   # bodies, items and fires in that rect, and the events this agent hears;
+                    self.agent_watch.add(out)                      # and the signs' text within its view (views.py signs_near), as observe
+                    reply(mid)
+                elif op == "region":                              # the land of a rect, as a screen asks for it (views.py region)
+                    if not limits.allow("region"):
+                        reply(mid, False, error="rate_limited", detail="region: 3000/min")
+                        continue
+                    a = (int(msg["x"]), int(msg["y"]), int(msg.get("w", 64)), int(msg.get("h", 48)))
+                    near = not msg.get("far") or self.far_near(self.spectators.get(out), *a)
+                    reply(mid, **(self.region(*a) if near and (not msg.get("far") or self.far_ready(*a)) else {"later": True, "x": a[0], "y": a[1], "out": not near}))
                 elif op == "tools":
                     reply(mid, tools=TOOL_SPECS)
                 elif op == "recipes":
                     reply(mid, recipes={k: {"inputs": r.inputs, "output": r.output, "station": r.station,
                                             "ticks": r.ticks} for k, r in RECIPES.items()})
                 else:
-                    reply(mid, False, error="unknown_op", detail="ops: hello, observe, act, hold, tools, recipes, metrics, ping")
+                    reply(mid, False, error="unknown_op", detail="ops: hello, observe, act, hold, watch, region, tools, recipes, metrics, ping")
         finally:
+            self.spectators.pop(out, None); self.players.pop(out, None); self.behind.discard(out); self.agent_watch.discard(out)   # (its stream, if it watched)  # noqa: E702
             if self.driver is ws:                                 # (a driver gone: the world back on the wall's clock, never left frozen)
                 self.lockstep(ws, {"on": False})
             if agent is not None and self.conns.get(agent.id) is ws:
