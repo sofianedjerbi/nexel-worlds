@@ -1,0 +1,86 @@
+# The stress lane (#606): the browser tests red on main's first attempts this week, each run again and again alone, its
+# page's CPU slowed by turns (1, 2, 4, 6 times: frames of every length, uneven from run to run), to make a red come on
+# purpose, not wait for main to show it again. A fix is proven here: red before, green after (tests/e2e/README.md).
+# Nightly, and by hand with the tests to stress (ids, space apart) and how many runs each. Standard runners: a public
+# repository's minutes are free (#606: no paid per-run runners).
+name: Stress
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: "test ids, space apart (empty: the ones red on main's last 60 runs, first attempts)"
+        required: false
+        default: ""
+      runs:
+        description: "runs of each test"
+        required: false
+        default: "20"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: stress
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Tests to stress
+    runs-on: ubuntu-latest
+    outputs:
+      tests: ${{ steps.plan.outputs.tests }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASKED: ${{ inputs.tests }}
+        # (the ones red on main: tools/flake_rates.py reads each run's first attempt; ten at the most, the worst first)
+        run: |
+          if [ -n "$ASKED" ]; then ids=$(echo "$ASKED" | tr ' ' '\n'); else ids=$(python3 tools/flake_rates.py --ids 60 | head -10); fi
+          echo "tests=$(echo "$ids" | grep . | python3 -c 'import json, sys; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))')" >> "$GITHUB_OUTPUT"
+          echo "to stress: $(echo "$ids" | grep -c .)" >> "$GITHUB_STEP_SUMMARY"
+
+  stress:
+    name: Stress
+    needs: plan
+    if: needs.plan.outputs.tests != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        test: ${{ fromJSON(needs.plan.outputs.tests) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: "3.14"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked
+      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends mesa-vulkan-drivers
+      - name: The test, run after run, its frames slowed by turns
+        env:
+          TEST: ${{ matrix.test }}
+          RUNS: ${{ inputs.runs || '20' }}
+          E2E_CHROME_ARGS: --use-angle=vulkan --enable-features=Vulkan --ignore-gpu-blocklist
+        # (E2E_RUNNER_LIKE: the page's CPU slowed that many times, conftest.py runner_like; 1: as the runner draws. Each
+        # run's end and the first lines of a red go to the summary; the job is red when any run is)
+        run: |
+          red=0
+          for k in $(seq 1 "$RUNS"); do
+            rate=$(echo "1 2 4 6" | cut -d' ' -f$(( (k - 1) % 4 + 1 )))
+            if E2E_RUNNER_LIKE=$rate uv run pytest -m e2e -n 0 -p no:randomly -p no:cacheprovider -q --timeout=300 "$TEST" > run.txt 2>&1; then
+              echo "run $k (cpu x$rate): pass"
+            else
+              red=$((red + 1)); echo "run $k (cpu x$rate): RED"; grep -m3 -E '^E ' run.txt | cut -c1-400
+            fi
+          done
+          printf '| test | red |\n|---|---|\n| %s | %s / %s |\n' "\`${TEST#tests/e2e/}\`" "$red" "$RUNS" >> "$GITHUB_STEP_SUMMARY"
+          [ "$red" -eq 0 ]
