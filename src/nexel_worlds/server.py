@@ -105,7 +105,7 @@ class GameServer(Views, Ticking):
                     self.spectators[q] = (int(msg["x"]), int(msg["y"]), min(int(msg["w"]), 256), min(int(msg["h"]), 256))
                     continue
                 if op == "me":
-                    self.players[q] = msg.get("id")
+                    self.players[q] = msg.get("agent")   # (who: `agent`. Its `id` is the message's own, sendSpec's count: every screen was the second agent's, and heard what it heard, #627)
                     continue
                 if op == "region":
                     a = (int(msg["x"]), int(msg["y"]), int(msg.get("w", 64)), int(msg.get("h", 48)))
