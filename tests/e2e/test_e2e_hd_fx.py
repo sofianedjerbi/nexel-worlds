@@ -5,13 +5,16 @@ showed in the game.)"""
 import pytest
 
 from test_e2e_hd_sun import hd
+from waits import QUIET
 
 # The events the page hears from now on (their type, and an xp's name and n), for a red's words
 SEEN = """(() => { window.__heard = []; const f = onEvent; window.onEvent = (e) => { __heard.push(e.type + (e.type === 'xp' ? ` ${e.name} ${e.n}` : '')); return f(e); }; return 1; })()"""
 # ...and what the page had when no orb came: your doing, what is asked and unanswered, the tile south of you, the orbs
 ORBS = """(() => { const p = myPos(); return `your action ${JSON.stringify(meObs && meObs.self.action)}, myAction ${JSON.stringify(myAction)}, pendingAct ${JSON.stringify(pendingAct)}, `
   + `asked and unanswered ${Object.keys(pending).length}, held ${meObs && meObs.self.held}, the tile south ${combAt(p.x, p.y + 1)}, heard ${JSON.stringify(__heard)}, `
-  + `orbs ${orbs.length}, HdFx.last ${JSON.stringify(HdFx.last)}, tick ${clock.tick}`; })()"""
+  + `orbs ${orbs.length}, HdFx.last ${JSON.stringify(HdFx.last)}, tick ${clock.tick}; the key's: facing ${(() => { const f = facingNow(true); return f ? JSON.stringify({p: f.p, text: f.it.text, ok: f.it.ok, info: !!f.it.info}) : 'nothing'; })()}, `
+  + `you facing ${(() => { const q = ents.get('agent' + myId); return q && [q.fx, q.fy]; })()}, walking ${JSON.stringify(walking)}, the way ${JSON.stringify(WayShow.offer && WayShow.offer())}, `
+  + `the last toast ${JSON.stringify($('toast').style.display === 'block' ? $('toastt').innerText : '')}`; })()"""
 COW_AT = """(id) => { const q = ents.get('cow' + id); return q ? HdLook.screenOf(q.x + .5, q.y + .5, floorAt(q.tx, q.ty)) : null; }"""
 # the px of the picture a tile's flames would be in, CSS px [x0, y0, x1, y1]: over the tile, two tiles high
 FLAMES = """([x, y]) => { const a = HdLook.screenOf(x, y + 1, floorAt(x, y)), b = HdLook.screenOf(x + 1, y + 1, floorAt(x, y)); if (!a || !b) return -1;
@@ -50,9 +53,13 @@ def test_a_tree_falls_and_ore_sends_orbs(game):
     game.face(1, 0)
     game.press("x", 0)
     game.wait("HdFx.last.falls > 0", 8000)                        # the felling, drawn
+    # (and done: nothing asked, no action, no progress. The tree falls while the felling's last word may still come, and it
+    # turned you back to what it acted on: the key then dug the stump east of you, not the ore, and no orb came, #625)
+    game.until(f"({QUIET})()")
     game.hold_item("pickaxe")
     game.stamp(0, 1, ["*"])
     game.face(0, 1)
+    game.until("(() => { const q = facingTile(), s = myPos(); return !!q && !!s && q.x === s.x && q.y === s.y + 1; })()")   # (the ore is what you face)
     game.press("x", 0)
     try:
         game.wait("HdFx.last.orbs > 0", 6000)

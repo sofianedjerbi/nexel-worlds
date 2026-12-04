@@ -48,3 +48,17 @@ def test_a_bed_taken_down_is_a_bed_again(world, block):
     sim.world.set(a.x + 1, a.y, block=block)
     assert run(sim, a, "dig", {"dir": "E"})["ok"] and sim.world.block(a.x + 1, a.y) == "none"
     assert a.count("bed") == 1 or any("bed" in pile for pile in sim.items.values())
+
+
+def test_no_block_shares_a_char_with_the_grid_s_own_marks():
+    """The observation grid writes its own chars over the land's (sim/observe.py: you, items lying there, running water,
+    another agent): a block with one of them reads as that mark, and the legend names one or the other. A bed laid with
+    its head to the west had the items' "$" (#593): an agent saw a pile, and the legend called every pile a bed."""
+    from nexel_worlds.sim import observe as O
+    from nexel_worlds.sim.specs import LEGEND
+    from nexel_worlds.tiles import BLOCKS, GROUNDS
+    marks = {O.YOU: "you", O.ITEMS: "items", O.WATER: "water", O.AGENT: "agent"}
+    own = {O.WATER: "water"}                              # (running water's mark is water's own char: the same thing)
+    clash = [(t.name, t.char, marks[t.char]) for t in (*BLOCKS, *GROUNDS) if t.char in marks and own.get(t.char) != t.name]
+    assert not clash, f"blocks or grounds with a grid mark's char [name, char, mark]: {clash}"
+    assert LEGEND[O.ITEMS] == "items on ground", f"the legend's {O.ITEMS!r}: {LEGEND[O.ITEMS]!r}"

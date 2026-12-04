@@ -115,7 +115,7 @@ BLOCKS = [
     # a bed with its head to the east, the south, the west ("bed" is the one with its head to the north: BEDS)
     Block("bed_e", "3", flammable=True, hardness=8, drops={"bed": 1}, tool="axe", wall=True),
     Block("bed_s", "5", flammable=True, hardness=8, drops={"bed": 1}, tool="axe", wall=True),
-    Block("bed_w", "$", flammable=True, hardness=8, drops={"bed": 1}, tool="axe", wall=True),
+    Block("bed_w", "7", flammable=True, hardness=8, drops={"bed": 1}, tool="axe", wall=True),
 ]
 # A torch's block, by the side of its tile the wall it hangs on is (None: it stands on the floor). What it hangs on:
 # a block somebody put (sim/building.py put_at; there are no wall pieces, #457)
