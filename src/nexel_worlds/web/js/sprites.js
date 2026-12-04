@@ -78,7 +78,7 @@ function torchSprite(c, x, t) {
 // drawn again over it (characters.js sleptIn: the three other ways; in the pack's bed the sleeper is drawn whole and
 // the blanket over them: characters.js)]
 const BED_AT = {B: ["furniture", 0, P, P, 2 * P, 0, -P, P, 0], 5: ["beds", 0, 0, P, 19, 0, -3, 0, 20, 1, 6, 14],
-  $: ["beds", P, 0, 2 * P, 17, -P, -1, 0, 20, 3, 3, 13], 3: ["beds", 3 * P, 0, 2 * P, 17, 0, -1, 0, 20, 15, 3, 13]};
+  7: ["beds", P, 0, 2 * P, 17, -P, -1, 0, 20, 3, 3, 13], 3: ["beds", 3 * P, 0, 2 * P, 17, 0, -1, 0, 20, 15, 3, 13]};
 // a tree (T): the round one, animated and shaken when hit, or the young one, by its tile
 function treeSprite(x, y, t, h) {
   if (h < .7) {                                                                       // animated round tree
@@ -101,7 +101,7 @@ function flowerSprite(x, y, h) {
   const [fx, fy] = FLOWERS[Math.floor(hash(x, y, 44) * FLOWERS.length)];
   return S7(IMG.nature, fx * 16, fy * 16, 16, 16, 0, -1);
 }
-// bed: foot on this tile (B, 5, $, 3: BED_AT), and who sleeps in it
+// bed: foot on this tile (B, 5, 7, 3: BED_AT), and who sleeps in it
 function bedSprite(c, x, y, t, h) {
   const [s, bx, by, w, hh, dx, dy, vx, vy, hx] = BED_AT[c], v = Math.floor(h * 3), in_ = hx !== undefined && typeof sleeperIn === "function" && sleeperIn(x, y), k = in_ && sleptIn(c, v, in_, t);
   if (k) return S7(k, 0, 0, w, hh, dx, dy);
