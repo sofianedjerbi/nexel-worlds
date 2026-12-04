@@ -49,8 +49,7 @@ class Movement(Leaping):
         """Move to an adjacent tile, boarding or leaving a boat when crossing the shoreline."""
         if not a.sailing and self.world.block(x, y) == "boat":
             self.set_tile(x, y, block="none", by=a, cause="board")
-            a.sailing = True
-            self.emit("board", x, y, name=a.name)
+            self.board(a, x, y)
         elif a.sailing and not GROUNDS[self.world.get(x, y)[0]].liquid:
             self.set_tile(a.x, a.y, block="boat", by=a, cause="moor")   # leave the boat where you got off
             a.sailing = False

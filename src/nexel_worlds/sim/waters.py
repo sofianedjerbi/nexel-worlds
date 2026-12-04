@@ -100,6 +100,14 @@ class Waters:
                 best, way = v, (dx, dy)
         return way
 
+    def board(self, a, x: int, y: int, placed: bool = False) -> dict:
+        """`a` is in a boat at (x, y): stepped into it (Movement.move), or put it down where they swim (Building's place)."""
+        a.sailing = True
+        if placed:
+            a.bump("placed")
+        self.emit("board", x, y, name=a.name)
+        return {}
+
     def carry(self):
         """Running water gently carries who stands in it doing nothing, a tile along it (people, not boats)."""
         for aid in sorted(self.agents):

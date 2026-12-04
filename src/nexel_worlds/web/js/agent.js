@@ -143,9 +143,17 @@ function struckOnce(a, r) {
   if (q && q.strikeAt >= a.pressed) return;
   sfx(strikeSound(a.was, a.with && SWING_ROW[toolArt(a.with)]), a.at[0], a.at[1]);
 }
+// Acts go out in the order they are asked: each waits for the one asked before it to be sent. Each waits for the
+// server to come to where you stopped in a loop of its own timers, and those wake in any order: without its turn, a
+// walk asked after a place goes first, and the place lands where the walk has taken you
+let actTurn = Promise.resolve();
 async function act(tool, args, quiet) {
   if (!me || (eating() && !RULES.meanwhile.includes(tool))) return null;
-  while (pred && performance.now() < pred.until) await new Promise((ok) => setTimeout(ok, 16));   // the server is still coming to where you stopped: what you do, you do from there
+  const turn = actTurn; let sent; actTurn = new Promise((ok) => { sent = ok; });
+  try {
+    await turn;
+    while (pred && performance.now() < pred.until) await new Promise((ok) => setTimeout(ok, 16));   // the server is still coming to where you stopped: what you do, you do from there
+  } finally { sent(); }                               // (what follows up to the send runs at once: the next can't go before it)
   if (actTarget && "dir" in args) { args = {...args, x: actTarget.x, y: actTarget.y}; delete args.dir; }
   const look = actTarget ? facingTo(actTarget) : args.dir;
   const s0 = myPos(), dv = args.dir && DIRV[args.dir];
