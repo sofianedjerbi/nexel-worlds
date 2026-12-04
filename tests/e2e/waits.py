@@ -86,13 +86,13 @@ UNTIL = """([e, n]) => new Promise((ok) => { const f = new Function("return (" +
 # picture and the HD look's `seen` (what screenOf projects with) are both the last frame's. Read once that state has
 # held for `n` frames in a row with no land begun meanwhile (a tile touched starts one the frame after): you drawn on
 # your tile, the view on you, the eye at your level and its pitch, the land made, no tile to draw, and the picture the
-# land's now (not lost, not held). `cap` frames at the most -> {cols, px, off: the px read outside the picture, words}
-# or {late: words}
-SNAP = """async ([pts, n, cap]) => { const frame = () => new Promise(requestAnimationFrame), k = cv.width / innerWidth;
+# land's now (not lost, not held). `cap` frames at the most; `say`: an expression of the page, its words read in the same
+# task, for a red -> {cols, px, off: the px read outside the picture, words} or {late: words}
+SNAP = """async ([pts, n, cap, say]) => { const frame = () => new Promise(requestAnimationFrame), k = cv.width / innerWidth;
   const col = (X, Y) => Array.from(HdLook.read(X, Y, 1, 1).data).slice(0, 3);
   const state = () => { const p = ents.get('agent' + myId), s = myPos();
     return {drawn: p && [p.x, p.y], tile: s && [s.x, s.y], view: [cam.x - camT.x, cam.y - camT.y], level: [...HdLook.level], box: HdLook.box, pitch: [HdLook.cam.pitch, HdLook.cam.want],
-      busy: HdLook.busy, lost: HdLook.lost, held: HdLook.held, live: HdLook.live, builds: HdLook.builds, tiles: dirtyTiles.length, zoom}; };
+      busy: HdLook.busy, lost: HdLook.lost, held: HdLook.held, live: HdLook.live, builds: HdLook.builds, tiles: dirtyTiles.length, zoom, win: HdLook.win && [HdLook.win.n, HdLook.win.a]}; };
   const good = (s) => !!s.drawn && !!s.tile && s.drawn[0] === s.tile[0] && s.drawn[1] === s.tile[1] && Math.abs(s.view[0]) < .004 && Math.abs(s.view[1]) < .004
     && s.level[0] !== null && s.level[1] === s.level[0] && Math.abs(s.pitch[0] - s.pitch[1]) <= .01 && s.live && !s.busy && !s.lost && !s.held && !s.tiles;
   let run = 0, b = null, s = null;
@@ -102,8 +102,8 @@ SNAP = """async ([pts, n, cap]) => { const frame = () => new Promise(requestAnim
     for (let Y = 0; Y < cv.height; Y += 24) down.push(Y + ": " + col(px[0][0], Y).join("."));
     const off = px.filter(([X, Y]) => X < 0 || Y < 0 || X >= cv.width || Y >= cv.height);
     return {cols: px.map(([X, Y]) => col(X, Y)), px, off, words: `read at px ${JSON.stringify(px)} of ${cv.width} x ${cv.height} after ${f} frames; the page's ground under them ${pts.map(([x, y]) => floorAt(Math.floor(x), Math.floor(y))).join()}; `
-      + `the picture down x ${px[0][0]}, ${down.join(", ")}; drawn from ${JSON.stringify(s)}`}; }
-  return {late: JSON.stringify(s)}; }"""
+      + `the picture down x ${px[0][0]}, ${down.join(", ")}; drawn from ${JSON.stringify(s)}` + (say ? `; ${new Function("return (" + say + ")")()}` : "")}; }
+  return {late: JSON.stringify(s) + (say ? `; ${new Function("return (" + say + ")")()}` : "")}; }"""
 
 
 def until(page, expr, frames=1200):
@@ -121,11 +121,11 @@ class Waits:
         """Until `n` more frames are drawn (what was set on the page is in the picture of the next one)."""
         self.js(FRAMES, n)
 
-    def snap(self, points, frames=2, cap=1200):
+    def snap(self, points, frames=2, cap=1200, say=None):
         """The picture's colours at places of the world [x, y, z], and the state it was drawn from, read together once
         it is the page's (SNAP) -> (colours, words for a red). Never a read of another frame, never a read off the
-        picture: either is an AssertionError naming the state, not a colour to check."""
-        r = self.js(SNAP, [points, frames, cap])
+        picture: either is an AssertionError naming the state, not a colour to check. `say`: the page's words to add, read with them."""
+        r = self.js(SNAP, [points, frames, cap, say])
         if "late" in r:
             raise AssertionError(f"the picture did not come to the page's state in {cap} frames: {r['late']}")
         if r["off"]:
