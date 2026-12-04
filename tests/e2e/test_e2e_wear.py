@@ -72,3 +72,21 @@ def test_armor_rims_count_what_you_wear_not_your_hits(game):
     game.until("meObs.self.armor === 13 && $('armor').dataset.sig.startsWith('2.5,')")
     assert game.js(RIMS) == [2, 2, 1, 0, 0, 0, 0, 0, 0, 0], state()
     assert not game.errors
+
+
+# your sheet as it is, then (the same frame) the one for you in an outfit never made yet, then whether that one is made
+NEW_OUTFIT = """() => { const e = ents.get('agent' + myId).e, tint = agentTint(e.name), was = wornReady(tint, e.worn, e.race, e.bot);
+  const worn = {...(e.worn || {}), head: 'wizard_hat', top: 'wizard_robe', shoes: 'moss_slippers'}, now = wornReady(tint, worn, e.race, e.bot);
+  window.__outfit = [tint, worn, e.race, e.bot, was];
+  return {was: !!was, now: now ? (now === was ? 'the last' : 'a new one') : null}; }"""
+
+
+def test_a_body_is_drawn_while_its_new_outfit_is_made(game):
+    """(#532) A dressed body's sheet is made between frames, a few ms at a time: on a slow machine that is seconds. A
+    body was drawn only once its sheet was made: one that changed its outfit was gone from the screen till then (a
+    bunny that put a straw hat on walked 30 tiles with no body, no splash, no wake). Now it is drawn in the sheet it
+    had until the new one is made, then in the new one."""
+    game.until("!!wornReady(agentTint(me), ents.get('agent' + myId).e.worn, ents.get('agent' + myId).e.race, ents.get('agent' + myId).e.bot)")   # (your sheet, made)
+    r = game.js(NEW_OUTFIT)
+    assert r == {"was": True, "now": "the last"}, f"your sheet, then the one for an outfit not made yet, asked the same frame: {r}"
+    game.until("(() => { const [t, w, r, b, was] = __outfit, s = wornReady(t, w, r, b); return !!s && s !== was; })()")   # (and the new one, once made)
