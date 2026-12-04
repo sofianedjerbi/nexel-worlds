@@ -100,6 +100,13 @@ const HoldPaint = (() => {
   return {paint, hand, mirror};
 })();
 
+// a sword's sway never puts its tip lower than at rest: picture `c` goes up the whole px it would be under that of `rest`
+const holdLift = (c, rest) => {
+  const low = (k) => { const d = k.getContext("2d").getImageData(0, 0, CELL, CELL).data; for (let i = d.length - 1; i >= 0; i -= 4) if (d[i] > 128) return Math.floor(i / 4 / CELL); return -1; };
+  const up = low(c) - low(rest), g = c.getContext("2d");
+  if (up > 0) { g.globalCompositeOperation = "copy"; g.drawImage(c, 0, -up); g.globalCompositeOperation = "source-over"; }
+};
+
 const HoldArt = (() => {
   const KINDS = ["axe", "pickaxe", "hoe", "sword", "spear", "torch", "watering_can"];
   const swingStarts = HoldStarts, {paint, hand, mirror} = HoldPaint;
@@ -146,9 +153,6 @@ const HoldArt = (() => {
   const made = new Map();
   // the picture of `kind` held by someone drawn from `sheet` (`paw`: an aim pose's paw; `step`: the walk's frame, -1
   // standing), or null when it is not a tool. A LOW weapon has one pose: the aim is not its
-  // the lowest row with a solid px of a picture, and a copy of it (to be drawn shifted over itself)
-  const lowest = (c) => { const d = c.getContext("2d").getImageData(0, 0, CELL, CELL).data; for (let i = d.length - 1; i >= 0; i -= 4) if (d[i] > 128) return Math.floor(i / 4 / CELL); return -1; };
-  const snap = (c) => { const k = document.createElement("canvas"); k.width = k.height = CELL; k.getContext("2d").drawImage(c, 0, 0); return k; };
   function art(kind, row, pose, sheet, paw, step = -1) {
     if (!KINDS.includes(kind)) return null;
     if (LOW[kind]) { pose = "rest"; paw = null; step = swing(step) ? step % 8 : -1; }
@@ -156,8 +160,7 @@ const HoldArt = (() => {
     if (!made.has(key)) {
       const c = document.createElement("canvas"); c.width = c.height = CELL;
       try { c.getContext("2d").putImageData(new ImageData(frame(kind, row, pose, paw, h, step), CELL, CELL), 0, 0); } catch (e) { return null; }
-      // (a sword's sway never puts its tip lower than at rest: the picture goes up the whole px it would be under it)
-      if (kind === "sword" && step >= 0) { const r = art(kind, row, pose, sheet, paw, -1), up = lowest(c) - lowest(r); if (up > 0) { const k = snap(c), g = c.getContext("2d"); g.clearRect(0, 0, CELL, CELL); g.drawImage(k, 0, -up); } }
+      if (kind === "sword" && step >= 0) holdLift(c, art(kind, row, pose, sheet, paw, -1));
       made.set(key, c);
     }
     return made.get(key);
