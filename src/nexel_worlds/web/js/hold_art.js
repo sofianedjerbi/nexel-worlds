@@ -109,7 +109,7 @@ const HoldArt = (() => {
   // the paw's grip when the tool has no swing of the sheet's (a sword's, a spear's, a torch's): at the side of the belly
   const PAW = [[18, 28], [30, 28], [27, 27]];
   // LOW: [grip x, grip y, angle, sway in degrees at the walk's swing, the hand's px of it] facing [down, up, right]
-  const LOW = {sword: [[18.5, 24.5, 160, 8, 0], [29.5, 24.5, 20, -8, 0], [26.5, 24.5, 25, 10, 1]],
+  const LOW = {sword: [[17.5, 24.5, 160, 8, 0], [30.5, 24.5, 20, -8, 0], [24.5, 24.5, 25, 10, 1]],
     spear: [[18.5, 28.5, -95, 4, 0], [29.5, 28.5, -85, -4, 0], [26.5, 28.5, -80, 5, 1]]};
   // the walk's swing at frame f of its 8 (-1: standing): -1 .. 1
   const swing = (f) => f < 0 ? 0 : Math.round(Math.sin(f / 8 * 2 * Math.PI) * 4) / 4;
