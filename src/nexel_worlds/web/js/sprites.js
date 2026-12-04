@@ -168,7 +168,7 @@ function spriteOf(c, x, y, t) {
     case "\"": return S7(IMG.crops, 32, CROP_ROW[cropSpecies(x, y)] * 16, 16, 16, 0, -3);
     case "w": return S7(IMG.crops, 48, CROP_ROW[cropSpecies(x, y)] * 16, 16, 16, 0, -4);
     case "f": return flowerSprite(x, y, h);
-    case "B": case "5": case "$": case "3": return bedSprite(c, x, y, t, h);
+    case "B": case "5": case "7": case "3": return bedSprite(c, x, y, t, h);
     case "h": return S7(IMG.furniture, CHAIR[chairFaces(x, y)], 32, 16, 16, 0, -3);       // (turned to what it is set at: world_decor.js)
     case "L": return S7(IMG.furniture, 48, 48, 16, 16, 0, -3);
     case "p": return S7(IMG.furniture, 48 + Math.floor(h * 3) * 16, 0, 16, 32, 0, -16);

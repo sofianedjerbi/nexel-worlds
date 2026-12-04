@@ -51,5 +51,5 @@ for (const n of ["bed_e", "bed_s", "bed_w"]) LABEL[n] = "bed";
 const BED_FACE = {B: "N", 3: "E", 5: "S", $: "W"};
 const blockAs = (item, x, y) => { if (item !== "bed") return PLACEABLE_BLOCK[item];
   const p = typeof myPos === "function" && myPos(), dx = p ? x - Math.round(p.x) : 0, dy = p ? y - Math.round(p.y) : 0;
-  return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "3" : "$") : dy > 0 ? "5" : "B"; };
+  return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "3" : "7") : dy > 0 ? "5" : "B"; };
 const label = (n) => LABEL[n] || String(n).replace("_", " ");
