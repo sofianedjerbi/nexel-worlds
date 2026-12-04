@@ -59,3 +59,17 @@ def test_a_tile_not_sent_is_not_guessed(built):   # (but by sheltered: see strea
     land.add(gs.region(a.x - 2, a.y - 2, 5, 5))
     with pytest.raises(KeyError):
         land.ways_up(SimpleNamespace(x=a.x + 200, y=a.y, z=0), False)
+
+
+def test_a_built_cell_dug_away_is_gone_from_the_copy_with_the_next_region(built):
+    """A later region is all there is of its tiles: a roof a first region told and the second no longer has is not kept (#648)."""
+    gs, a = built
+    sim = gs.sim
+    x, y = a.x - 4, a.y - 7                                                   # (a roof cell of the room)
+    land = StreamLand()
+    land.add(gs.region(x - 2, y - 2, 6, 6))
+    assert land.floors.get(x, y, 3) == ["roof", "none"] and land.world.solid(x, y, 3)
+    sim.set_block(x, y, 3, None)
+    land.add(gs.region(x - 1, y - 1, 4, 4))
+    assert land.floors.get(x, y, 3) is None and not land.world.solid(x, y, 3)
+    assert land.world.col(x, y) == sim.world.col(x, y)
