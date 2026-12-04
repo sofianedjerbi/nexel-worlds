@@ -165,3 +165,15 @@ def test_a_put_block_is_told_to_the_screens_as_what_it_is(world):
     assert run(sim, a, "dig", {"dir": "E", "z": 5})["got"] == {"dirt": 1} and last()["mat"] == "s" + stone    # ... and the stone under it again
     assert run(sim, a, "dig", {"dir": "E", "z": 4})["got"] == {"stone_block": 1}
     assert last()["mat"] == stone and mats() == {} and not sim.placed.at                                # the meadow as it was
+
+
+def test_a_built_cell_dug_down_leaves_no_floor_behind(world):
+    """A roof laid in a pit and dug down through goes from `floors` too, so the region tells what the world has (#647)."""
+    sim, a = world
+    flat(sim, a, 0)
+    x, y = a.x, a.y
+    assert run(sim, a, "dig_down", {})["ok"] and sim.world.top(x, y) == -1
+    sim.set_block(x, y, 0, "roof")
+    assert sim.floors.get(x, y, 0) == ["roof", "none"] and sim.height(a) == 0
+    assert run(sim, a, "dig_down", {})["ok"]
+    assert sim.floors.get(x, y, 0) is None and not sim.world.solid(x, y, 0) and sim.floors.mask(x, y) == 0

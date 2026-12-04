@@ -69,11 +69,12 @@ class Client:
         self.agent = r["agent"]
         return r
 
-    async def observe(self) -> dict:
-        r = await self.request("observe")
+    async def me(self) -> dict:
+        """Your own body (the `me` op): where you are, hearts, bag, and what you heard since you last asked."""
+        r = await self.request("me")
         if not r.get("ok"):
             raise ApiError(r)
-        return r["obs"]
+        return r["me"]
 
     async def act(self, tool: str, **args) -> dict:
         """Run one action and return the full reply ({ok, result} or {ok: False, error, detail})."""

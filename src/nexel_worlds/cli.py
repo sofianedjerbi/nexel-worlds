@@ -2,7 +2,7 @@
 
     uv run python -m nexel_worlds.cli --name Me --token secret
 
-Commands: `o` (observe), `<tool> key=value ...` (e.g. `dig dir=N`, `move_to x=3 y=-4`,
+Commands: `o` (me), `<tool> key=value ...` (e.g. `dig dir=N`, `move_to x=3 y=-4`,
 `say text="hello there"`), shorthand `n/e/s/w` to step, `tools`, `recipes`, `q`.
 """
 
@@ -43,7 +43,7 @@ async def main_async(a):
     async with Client(a.url) as c:
         r = await c.hello(a.name, a.token, a.persona)
         print("logged in:", r["agent"])
-        show(await c.observe())
+        show(await c.me())
         while True:
             line = (await loop.run_in_executor(None, input, "> ")).strip()
             if not line:
@@ -51,7 +51,7 @@ async def main_async(a):
             if line == "q":
                 break
             if line == "o":
-                show(await c.observe())
+                show(await c.me())
                 continue
             if line in ("tools", "recipes", "metrics"):
                 print(json.dumps(await c.request(line), indent=1))
@@ -61,7 +61,7 @@ async def main_async(a):
             else:
                 tool, args = parse(line)
             print(json.dumps(await c.act(tool, **args)))
-            show(await c.observe())
+            show(await c.me())
 
 
 def main():

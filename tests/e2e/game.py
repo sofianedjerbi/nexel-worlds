@@ -157,7 +157,7 @@ class Game(Waits):
 
     def server(self):
         """The server's truth about us: position and inventory."""
-        s = self.rpc("observe")["obs"]["self"]
+        s = self.rpc("me")["me"]["self"]
         return s
 
     def tile(self, dx, dy):

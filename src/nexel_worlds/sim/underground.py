@@ -72,6 +72,8 @@ class Underground:
         got = self.placed.take(x, y, z) or self.world.made_of(x, y, z)
         if keep:                                         # (not: ore that crumbled under too low a pickaxe, lost)
             a.add(got)
+        if self.floors.get(x, y, z) is not None:           # (a roof or a floor dug through: it goes from the built cells too, #647)
+            self.set_block(x, y, z, None, by=a, cause=cause)
         self.set_cell(x, y, z, False, by=a, cause=cause)
         return got
 
