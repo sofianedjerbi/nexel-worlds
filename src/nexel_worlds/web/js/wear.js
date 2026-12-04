@@ -213,6 +213,15 @@ const WearParts = (() => {
     if (dl !== undefined) { for (const [k, job] of jobs) { while (performance.now() < until) if (job.next().done) { jobs.delete(k); break; } if (performance.now() >= until) break; } Races.work(until); }
     if (jobs.size || Races.work(0)) { if (window.requestIdleCallback) requestIdleCallback(pump, {timeout: 100}); else setTimeout(() => pump(null), 16); } else pumping = false;
   }
-  return {TOPS, PANTS, SHOES, HEADS, rgb, wornSheet: (tint, worn, race, bot) => made(tint, worn, race, bot), ready: (tint, worn, race, bot) => made(tint, worn, race, bot, false)};
+  // The sheet a body is drawn with: its outfit's once made; till then its last one, so a body whose
+  // outfit changed is drawn on in the old one, never left out of the picture while the new is made (on a slow machine
+  // that takes seconds). Null only for a body never drawn yet.
+  const last = new Map();
+  function ready(tint, worn, race = "cat", bot = false) {
+    const who = tint + race + (bot ? "bot" : ""), s = made(tint, worn, race, bot, false);
+    if (s) last.set(who, s);
+    return s || last.get(who) || null;
+  }
+  return {TOPS, PANTS, SHOES, HEADS, rgb, ready, wornSheet: (tint, worn, race, bot) => made(tint, worn, race, bot)};
 })();
 const wornSheet = WearParts.wornSheet, wornReady = WearParts.ready;
