@@ -17,7 +17,7 @@ ASLEEP = """([c, x, y]) => { window.slept = null; const turn = BodyPlace.faceAct
   BodyPlace.faceAction = (...a) => { turn(...a);
     if (myAction && myAction.tool === 'sleep') { BodyPlace.faceAction = turn;
       window.slept = {inbed: sleeperIn(x, y) === ents.get('agent' + myId), picture: (%s)([c, x, y]), doing: JSON.stringify(myAction)}; } }; }""" % PICTURE
-WAYS = {(0, -1): ("B", "furniture", 16, 32), (1, 0): ("3", "beds", 32, 17), (0, 1): ("5", "beds", 16, 19), (-1, 0): ("$", "beds", 32, 17)}
+WAYS = {(0, -1): ("B", "furniture", 16, 32), (1, 0): ("3", "beds", 32, 17), (0, 1): ("5", "beds", 16, 19), (-1, 0): ("7", "beds", 32, 17)}
 
 
 def test_a_bed_points_away_from_you_as_its_ghost_showed_and_any_is_slept_in(game):

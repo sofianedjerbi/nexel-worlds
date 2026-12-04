@@ -4,7 +4,7 @@ so these only stop floods."""
 import collections
 import time
 
-LIMITS = {"act": (900, 60.0), "observe": (900, 60.0), "say": (20, 60.0), "shout": (3, 60.0), "region": (3000, 60.0)}   # (region: a screen asks up to 40 a second, its far land)
+LIMITS = {"act": (900, 60.0), "observe": (900, 60.0), "me": (900, 60.0), "say": (20, 60.0), "shout": (3, 60.0), "region": (3000, 60.0)}   # (region: a screen asks up to 40 a second, its far land)
 
 
 class RateLimiter:

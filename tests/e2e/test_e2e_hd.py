@@ -197,6 +197,7 @@ PUT = """async ([list, stand]) => { const bad = [];
   for (const [x, y, z, item] of list) { const s = stand.find((q) => (q[0] - x) ** 2 + (q[1] - y) ** 2 + ((z - q[2]) * .5) ** 2 <= 6 && !(q[0] === x && q[1] === y));
     await rpc('dev_teleport', {x: s[0], y: s[1], z: s[2]}); const r = await rpc('act', {tool: 'place', args: {x, y, item, z}}); if (!r.ok) bad.push([x, y, z, item, r.detail || r.error]); } return bad; }"""
 ROOF = "([x, y]) => (HdThings.at(x, y) || []).some((b) => b.z >= 16)"
+ROOFS = """`the roof's tiles' boxes [z, h] ${JSON.stringify([[%d, %d], [%d, %d]].map(([x, y]) => (HdThings.at(x, y) || []).map((b) => [b.z, b.h])))}, the things' key ${HdThings.key()}, floors ver ${Floors.ver}, the built place you are in ${JSON.stringify(Floors.eye())}`"""   # (...as words, read with the picture: waits.py snap)
 # until the HD look's land is made (not being made, the look live), `n` frames at the most -> the frames it took, -1 if it was not
 MADE = """(n) => new Promise((ok) => { let k = 0; const f = () => { if (HdLook.live && !HdLook.busy) ok(k); else if (++k > n) ok(-1); else requestAnimationFrame(f); }; f(); })"""
 
@@ -217,9 +218,8 @@ def test_a_built_house_has_its_roof_outside_and_is_open_inside(browser, server):
         # (outside: read once the page has the roof, the window you had in the room while it was laid is shut, and the land is
         # made again: read before, it was the meadow under it, [174, 212, 153]: the roof came a tick later, or still cut by the window)
         g.wait(f"({ROOF})([{x0 + 1}, {y0 + 1}]) && HdLook.win.a === 0", timeout=8000)
-        g.rest()
-        out = g.js(AT, over)
-        assert g.js(ROOF, [x0 + 1, y0 + 1]) and not green(out), out                # outside: the roof, drawn
+        g.rest(); (out,), said = g.snap([over], say=(say := ROOFS % (x0 + 1, y0 + 1, x0 + 3, y0 + 2)))   # (the px with the state its frame was drawn from, in one task: AT read one frame's picture with another's projection and land, the meadow under the roof with the roof in the look's things, [174, 212, 153] then [151, 187, 142], #606)
+        assert g.js(ROOF, [x0 + 1, y0 + 1]) and not green(out), f"outside, the roof's top {out}: {said}"   # outside: the roof, drawn
         wall = max(b["z"] + b["h"] for b in g.js("([x, y]) => HdThings.at(x, y)", [x0, y0 + 1]) if b["z"] < 32)
         assert wall == 32                                                    # (the wall under it: up to the roof block's underside, two blocks of 16 px)
         g.rpc("dev_teleport", x=x0 + 1, y=y0 + 1, z=0); g.arrive()
@@ -242,9 +242,9 @@ def test_a_built_house_has_its_roof_outside_and_is_open_inside(browser, server):
               doorBoxes: (HdThings.at(dx, dy) || []).map((b) => [b.z, b.h]), wallBoxes: (HdThings.at(dx + 1, dy) || []).map((b) => [b.z, b.h]),
               cells: [...(Floors.cells(dx, dy) || new Map()).keys()], thing0: Floors.thingAt(dx, dy, 0) }}; }})()""")
             raise AssertionError(("you are not seen whole in the room", g.js("HdLook.catSeen()"), "frames to make the land", made, probe)) from None
-        inside = g.js(AT, over)
-        assert not g.js(ROOF, [x0 + 1, y0 + 1]) and not g.js(ROOF, [x0 + 3, y0 + 2]), "the roof is still there inside"
-        assert sum(abs(p - q) for p, q in zip(out, inside)) > 20, (out, inside)   # (the roof's wood, then the north wall's planks seen crisp: nothing nearer than ten tiles is under the lens now)
+        (inside,), isaid = g.snap([over], say=say)
+        assert not g.js(ROOF, [x0 + 1, y0 + 1]) and not g.js(ROOF, [x0 + 3, y0 + 2]), f"the roof is still there inside: {isaid}"
+        assert sum(abs(p - q) for p, q in zip(out, inside)) > 20, f"outside {out}, inside {inside}; outside: {said}; inside: {isaid}"   # (the roof's wood, then the north wall's planks seen crisp: nothing nearer than ten tiles is under the lens now)
     finally:
         g.page.close()
 

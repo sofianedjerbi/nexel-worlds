@@ -88,3 +88,22 @@ def test_off_a_ledge_six_high_into_a_pond_you_come_down_swimming(world):
     assert sim.height(a) == 6 and not sim.swimming(a)
     assert run(sim, a, "step", {"dir": "E"})["ok"]
     assert sim.swimming(a) and sim.observe(a)["self"]["swimming"]
+
+
+def test_a_boat_put_down_where_you_swim_takes_you_in_and_none_goes_under_another(world):
+    """A boat is no wall: put down on a tile with a body in the water it went under them, the body swimming on it, not
+    in it, and no step could board it (you board by stepping onto a boat, movement.py move). The page sent the place
+    after a walk onto its tile (#574: the world had you on 'water+boat', swimming, not sailing). Put down where you
+    swim, you are in it; where another swims, it is refused."""
+    sim, a = world
+    pond(sim, a, ["water", "water"])
+    a.add("boat", 2)
+    x, y = a.x, a.y
+    run(sim, a, "step", {"dir": "E"})
+    r = run(sim, a, "place", {"x": x + 1, "y": y, "item": "boat"})
+    state = f"{r}; at {(a.x - x, a.y - y)}, the block {sim.world.block(a.x, a.y)!r}, sailing {a.sailing}, swimming {sim.swimming(a)}"
+    assert r["ok"] and a.sailing and not sim.swimming(a) and sim.world.block(a.x, a.y) == "none" and a.count("boat") == 1, state
+    b = sim.login("Bo", "tok2")
+    b.x, b.y = x + 2, y
+    r = run(sim, a, "place", {"x": x + 2, "y": y, "item": "boat"})
+    assert not r["ok"] and r["error"] == "occupied" and sim.world.block(x + 2, y) == "none" and a.count("boat") == 1, f"{r}; {sim.world.block(x + 2, y)!r}"

@@ -192,7 +192,12 @@ class Building:
             a.add("flower")
         if BLOCKS[T.B[block]].solid and self.entity_at(x, y):
             raise ActionError("occupied", "someone stepped there", on="body")
+        afloat = block == "boat" and self.entity_at(x, y)  # (a boat is no wall: it goes under who swims there)
+        if afloat and afloat is not a:
+            raise ActionError("occupied", "someone is in the water there", on="body")
         a.add(item, -1)
+        if afloat:                                         # put down where you swim: you are in it, as stepping into it
+            return self.board(a, x, y, placed=True)
         self.set_tile(x, y, block=block, by=a, cause="place")
         if block == "sprout":
             self.world.set_meta(x, y, {"crop": T.SEEDS[item]})

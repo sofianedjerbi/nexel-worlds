@@ -113,6 +113,23 @@ class Observation:
         items.sort(key=lambda e: abs(e["dx"]) + abs(e["dy"]))
         signs.sort(key=lambda e: (abs(e["dx"]) + abs(e["dy"]), e["dy"], e["dx"]))   # (the nearest first, then north to south, west to east: the 10 kept are the same 10 an agent picks from its regions, #624)
         ores = self.ores_seen(a)
+        return {
+            **self.me(a, consume_events),
+            "grid": grid,
+            **({"heights": heights} if heights else {}),
+            **({"roofs": roofs} if roofs else {}),
+            **({"built": built} if built else {}),
+            "legend": {ch: LEGEND[ch] for ch in sorted(used) if ch in LEGEND},
+            "entities": out_ents[:20],
+            "items": items[:15],
+            "signs": signs[:10],
+            **({"ores": ores} if ores else {}),
+        }
+
+    def me(self, a: Agent, consume_events=True) -> dict:
+        """Your own body, as a page and an agent both read it (the `me` op, #643): where you are, your hearts, hunger,
+        bag, what you wear, what you can do and make here, and what you heard since you last asked. The land, the
+        bodies and the things round you are the screen's (hello, watch, region, ticks)."""
         events = a.events
         if consume_events:
             a.events = []
@@ -130,15 +147,6 @@ class Observation:
                      "stations": self.stations(a), "craftable": {k: n for k, r in T.RECIPES.items() if (n := T.can_craft(r, a.inventory)["n"])},
                      "standing_on": here_g if here_b == "none" else f"{here_g}+{here_b}",
                      "sheltered": self.sheltered(a.x, a.y)},
-            "grid": grid,
-            **({"heights": heights} if heights else {}),
-            **({"roofs": roofs} if roofs else {}),
-            **({"built": built} if built else {}),
-            "legend": {ch: LEGEND[ch] for ch in sorted(used) if ch in LEGEND},
-            "entities": out_ents[:20],
-            "items": items[:15],
-            "signs": signs[:10],
-            **({"ores": ores} if ores else {}),
             "events": events,
         }
 

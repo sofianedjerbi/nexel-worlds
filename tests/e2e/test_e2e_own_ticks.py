@@ -1,4 +1,4 @@
-"""Your own place on a page that misses the ticks carrying you (#328): the observe every 700 ms (agent.js refresh) does
+"""Your own place on a page that misses the ticks carrying you (#328): the me every 700 ms (agent.js refresh) does
 what such a tick does (walk.js myTick: the world's word, your trail drained by vn, your tile when you stand), so the page
 comes to where the world has you, whatever its frames. Counted in observes, not in time."""
 
@@ -10,7 +10,7 @@ pytestmark = pytest.mark.e2e
 # than the last tick here apart (the ones the page takes: an older one is passed over, agent.js refresh)
 DROP = """(() => { window.__dropped = 0; window.__fresh = 0; const tick0 = onTick, rpc0 = rpc;
   onTick = (d) => { d.entities = d.entities.filter((e) => !(e.kind === 'agent' && e.id === myId && ++__dropped)); return tick0(d); };
-  rpc = async (op, a) => { const r = await rpc0(op, a); if (op === 'observe' && r && r.ok && !(clock && r.obs.tick < clock.tick)) __fresh++; return r; };
+  rpc = async (op, a) => { const r = await rpc0(op, a); if (op === 'me' && r && r.ok && !(clock && r.me.tick < clock.tick)) __fresh++; return r; };
   return 1; })()"""
 MINE = "(() => { const p = ents.get('agent' + myId); return {at: [p.tx, p.ty], body: [p.x, p.y], walking: !!walking, pred: !!pred, dropped: __dropped}; })()"
 
