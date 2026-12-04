@@ -15,6 +15,8 @@
 // before you, and flipped up when you walked). The sword: the hand at the hip, the blade down and out, forward side on
 // (how small pixel games carry one: Hyper Light Drifter, Secret of Mana); the spear: upright as a staff. At each step
 // of the walk (or the run) the blade sways a few degrees and the hand a px. The body aims; the weapon does not.
+// The sword's blade is almost level at the hip (5-8 degrees under it), the hilt in the paw: its tip, swayed and with the
+// walk's bob, stays above the ground you stand on; the sheet's own paws beside it are drawn over (held.js cover): one hand.
 
 // The sheet's own swings read for where they start (HoldArt's swingStarts, below): it holds what it read.
 const HoldStarts = (() => {
@@ -98,6 +100,13 @@ const HoldPaint = (() => {
   return {paint, hand, mirror};
 })();
 
+// a sword's sway never puts its tip lower than at rest: picture `c` goes up the whole px it would be under that of `rest`
+const holdLift = (c, rest) => {
+  const low = (k) => { const d = k.getContext("2d").getImageData(0, 0, CELL, CELL).data; for (let i = d.length - 1; i >= 0; i -= 4) if (d[i] > 128) return Math.floor(i / 4 / CELL); return -1; };
+  const up = low(c) - low(rest), g = c.getContext("2d");
+  if (up > 0) { g.globalCompositeOperation = "copy"; g.drawImage(c, 0, -up); g.globalCompositeOperation = "source-over"; }
+};
+
 const HoldArt = (() => {
   const KINDS = ["axe", "pickaxe", "hoe", "sword", "spear", "torch", "watering_can"];
   const swingStarts = HoldStarts, {paint, hand, mirror} = HoldPaint;
@@ -107,7 +116,7 @@ const HoldArt = (() => {
   // the paw's grip when the tool has no swing of the sheet's (a sword's, a spear's, a torch's): at the side of the belly
   const PAW = [[18, 28], [30, 28], [27, 27]];
   // LOW: [grip x, grip y, angle, sway in degrees at the walk's swing, the hand's px of it] facing [down, up, right]
-  const LOW = {sword: [[18.5, 28.5, 150, 8, 0], [29.5, 28.5, 30, -8, 0], [26.5, 28.5, 35, 10, 1]],
+  const LOW = {sword: [[18.5, 28.5, 172, 5, 0], [29.5, 28.5, 8, -5, 0], [26.5, 28.5, 8, 6, 1]],
     spear: [[18.5, 28.5, -95, 4, 0], [29.5, 28.5, -85, -4, 0], [26.5, 28.5, -80, 5, 1]]};
   // the walk's swing at frame f of its 8 (-1: standing): -1 .. 1
   const swing = (f) => f < 0 ? 0 : Math.round(Math.sin(f / 8 * 2 * Math.PI) * 4) / 4;
@@ -151,6 +160,7 @@ const HoldArt = (() => {
     if (!made.has(key)) {
       const c = document.createElement("canvas"); c.width = c.height = CELL;
       try { c.getContext("2d").putImageData(new ImageData(frame(kind, row, pose, paw, h, step), CELL, CELL), 0, 0); } catch (e) { return null; }
+      if (kind === "sword" && step >= 0) holdLift(c, art(kind, row, pose, sheet, paw, -1));
       made.set(key, c);
     }
     return made.get(key);
