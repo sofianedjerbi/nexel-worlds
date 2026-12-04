@@ -181,7 +181,12 @@ class GameServer(Views, Ticking):
                     log.info("agent %s (#%d) connected from %s", agent.name, agent.id, ws.remote_address)
                     reply(mid, agent=agent.to_json(), tick=self.sim.tick, protocol=PROTOCOL, tick_hz=TICK_HZ, rules=RULES_TABLE)   # (rules: as a screen's hello, #624)
                     continue
-                if op == "observe":
+                if op == "me":                             # your own body, the page's and an agent's alike (#643)
+                    if not limits.allow("me"):
+                        reply(mid, False, error="rate_limited", detail=f"me: {LIMITS['me'][0]}/min")
+                        continue
+                    reply(mid, me=self.sim.me(agent))
+                elif op == "observe":
                     if not limits.allow("observe"):
                         reply(mid, False, error="rate_limited", detail="observe: 120/min")
                         continue

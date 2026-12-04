@@ -94,3 +94,21 @@ def test_an_agent_s_view_made_from_its_stream_is_observe_s(tmp_path):
     assert gs.spectators == {} and gs.players == {}          # (the socket gone: its stream with it)
     gs.sim.close()
 
+
+
+def test_me_is_your_body_as_observe_says_it_and_nothing_of_the_land(tmp_path):
+    """(#643) One interface for players and agents: the page and an agent read their own body with `me`, observe's own
+    tick, time, self and events, and nothing of the land or who is round you (those are the screen's: watch, region,
+    ticks). It hands over the events heard since it was last asked, as observe did."""
+    gs = GameServer(tmp_path / "w", seed=3, dev=True)
+    sim = gs.sim
+    a = sim.login("Ash", "tok")
+    a.add("wood", 3)
+    a.events.append({"tick": sim.tick, "type": "said", "text": "hi"})
+    want = sim.observe(a, consume_events=False)
+    got = stream(gs, a, [{"op": "me"}])
+    me = next(m for m in got if m.get("id") == 1)
+    assert me.get("ok", True) and set(me["me"]) == {"tick", "time", "self", "events"}, f"me's keys: {sorted(me.get('me', me))}"
+    assert me["me"]["self"] == json.loads(json.dumps(want["self"])), f"me: {me['me']['self']}; observe: {want['self']}"
+    assert me["me"]["events"] == json.loads(json.dumps(want["events"])) and me["me"]["tick"] == want["tick"], f"{me['me']['events']}; {want['events']}"
+    assert a.events == [], f"heard, not handed over: {a.events}"

@@ -50,16 +50,16 @@ function hurtNow(n) {
 async function refresh() {
   if (!me || refreshing) return;
   refreshing = true; const t0 = performance.now();
-  const r = await rpc("observe", {});
+  const r = await rpc("me", {});                       // (your own body: the land and who is round you come as the screen's, #643)
   refreshing = false;
   if (!r.ok || t0 < hurtAt) return;
-  meObs = r.obs; const s = meObs.self;
+  meObs = r.me; const s = meObs.self;
   // (your own place, as a tick that has you sets it (walk.js myTick: the world's word, your trail drained by vn, your stop dropped): a page
   // that misses those ticks still comes to where the world has you, an observe later. Standing, your tile is the world's; far
   // (another level, a teleport), you are put there at once. Not an answer older than the last tick here: the ticks come on
   // their own socket (/spectate), and one can pass it: it would put you back a tile, a tick long)
   const p = ents.get("agent" + myId), now = performance.now();
-  if (p && !(clock && r.obs.tick < clock.tick) && !myTick(p, s, now) && (p.tx !== s.x || p.ty !== s.y)) {
+  if (p && !(clock && r.me.tick < clock.tick) && !myTick(p, s, now) && (p.tx !== s.x || p.ty !== s.y)) {
     if (Math.abs(p.tx - s.x) + Math.abs(p.ty - s.y) > 4) { p.x = s.x; p.y = s.y; cam.x = camT.x = s.x; cam.y = camT.y = s.y; }
     p.tx = s.x; p.ty = s.y; p.moved = now;
   }

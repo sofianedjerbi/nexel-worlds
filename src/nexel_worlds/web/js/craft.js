@@ -68,7 +68,7 @@ function craftFound(groups) {
 function craftOpened() { $("recipes").dataset.sig = ""; drawRecipes(); }
 function drawRecipes() {
   const el = $("recipes"); if (!el || !Object.keys(recipes).length) return;
-  const v = craftView(), sig = JSON.stringify(meObs ? meObs.self.inventory : {}) + (meObs ? meObs.grid.join("") : "") + [craftTab, craftOnly, craftPage, craftFind].join();
+  const v = craftView(), sig = JSON.stringify(meObs ? meObs.self.inventory : {}) + (meObs ? JSON.stringify([meObs.self.stations, meObs.self.craftable]) : "") + [craftTab, craftOnly, craftPage, craftFind].join();
   if (el.dataset.sig === sig) return; el.dataset.sig = sig;
   const tabs = $("crafttabs"); tabs.innerHTML = "";         // the bookmarks
   for (const [title, ic] of v.groups) {
