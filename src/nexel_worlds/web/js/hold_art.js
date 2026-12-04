@@ -15,6 +15,8 @@
 // before you, and flipped up when you walked). The sword: the hand at the hip, the blade down and out, forward side on
 // (how small pixel games carry one: Hyper Light Drifter, Secret of Mana); the spear: upright as a staff. At each step
 // of the walk (or the run) the blade sways a few degrees and the hand a px. The body aims; the weapon does not.
+// The sword's grip is at the top of the hip and its blade 20-25 degrees under the level: its tip, swayed and with the
+// walk's bob, stays above the ground you stand on.
 
 // The sheet's own swings read for where they start (HoldArt's swingStarts, below): it holds what it read.
 const HoldStarts = (() => {
@@ -107,7 +109,7 @@ const HoldArt = (() => {
   // the paw's grip when the tool has no swing of the sheet's (a sword's, a spear's, a torch's): at the side of the belly
   const PAW = [[18, 28], [30, 28], [27, 27]];
   // LOW: [grip x, grip y, angle, sway in degrees at the walk's swing, the hand's px of it] facing [down, up, right]
-  const LOW = {sword: [[18.5, 28.5, 150, 8, 0], [29.5, 28.5, 30, -8, 0], [26.5, 28.5, 35, 10, 1]],
+  const LOW = {sword: [[18.5, 24.5, 160, 8, 0], [29.5, 24.5, 20, -8, 0], [26.5, 24.5, 25, 10, 1]],
     spear: [[18.5, 28.5, -95, 4, 0], [29.5, 28.5, -85, -4, 0], [26.5, 28.5, -80, 5, 1]]};
   // the walk's swing at frame f of its 8 (-1: standing): -1 .. 1
   const swing = (f) => f < 0 ? 0 : Math.round(Math.sin(f / 8 * 2 * Math.PI) * 4) / 4;
