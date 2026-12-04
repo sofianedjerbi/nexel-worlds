@@ -30,10 +30,34 @@ const Held = (() => {
     // (a sword, a spear: one pose, at the hip; it sways with the walk's (the run's) frame: hold_art.js LOW)
     const step = sy >= ANIM.walk * 48 && sy < (ANIM.run + 4) * 48 ? sx / 48 : -1;
     const tool = name && sheet && HoldArt.art(toolArt(name), DIR_ROW(p), t ? aim : "rest", sheet, t, step);
-    if (tool) return ctx.drawImage(...ToolArt.inTier(tool, 0, 0, name), 48, 48, cellX, cellY + dy * z, 48 * z, 48 * z);   // (in its tier's metal: tool_art.js)
+    // (a sword's blade, level at the hip, does not go down with the body's bob: its tip would be on the ground row)
+    if (tool) return ctx.drawImage(...ToolArt.inTier(tool, 0, 0, name), 48, 48, cellX, cellY + (one(name) ? Math.min(dy, 0) : dy) * z, 48 * z, 48 * z);   // (in its tier's metal: tool_art.js)
     ctx.drawImage(c, cellX + ax * z, cellY + (ay + dy) * z, c.width * z, c.height * z); }
+  // A sword or a spear is held in one hand, the hand drawn on its hilt (hold_art.js LOW, a cut's own: swing_art.js): the
+  // sheet's own paws at the hip, beside it, are drawn over with the body's colour next to them, inwards. One hand shows,
+  // the one on the weapon: [x, y, colour] for the frame (sx, sy) of `sheet`, made once
+  const bares = new WeakMap();
+  function bare(sheet, sx, sy) {
+    let m = bares.get(sheet); if (!m) bares.set(sheet, m = new Map()); const k = sx + "," + sy; if (m.has(k)) return m.get(k);
+    const out = []; try {
+      const g = document.createElement("canvas").getContext("2d", {willReadFrequently: true}); g.canvas.width = g.canvas.height = 48; g.drawImage(sheet, sx, sy, 48, 48, 0, 0, 48, 48);
+      const d = g.getImageData(0, 0, 48, 48).data, at = (x, y) => (y * 48 + x) * 4, rgb = (i) => d[i] + "," + d[i + 1] + "," + d[i + 2];
+      const [line, paw] = SwingArt.handOf(sheet).map((c) => c.join(",")); let feet = -1;
+      for (let i = 3; i < d.length; i += 4) if (d[i] > 200) feet = Math.floor(i / 4 / 48);   // (solid: the pale mark under you is not)
+      for (let y = feet - 7; y <= feet - 1; y++) for (let x = 0; x < 48; x++) {
+        if (d[at(x, y) + 3] < 128 || rgb(at(x, y)) !== paw) continue;
+        // (the body's colour next to it, inwards; else above or below it, nearest)
+        const near = (x0, y0, dx, dy) => { for (let u = x0 + dx, v = y0 + dy; u >= 0 && v >= 0 && u < 48 && v < 48; u += dx, v += dy) { const c = rgb(at(u, v)); if (d[at(u, v) + 3] > 128 && c !== paw && c !== line) return c; } return null; };
+        const c = near(x, y, Math.sign(23.5 - x), 0) || near(x, y, 0, -1) || near(x, y, 0, 1);
+        if (c) out.push([x, y, "rgb(" + c + ")"]);
+      }
+    } catch (e) { /* (a sheet not drawn yet: nothing over it) */ }
+    m.set(k, out); return out;
+  }
+  const one = (name) => !!name && HoldArt.LOW.includes(toolArt(name));
+  function cover(cellX, cellY, z, sheet, sx, sy) { for (const [x, y, c] of bare(sheet, sx, sy)) { ctx.fillStyle = c; ctx.fillRect(cellX + x * z, cellY + y * z, z, z); } }
   let sent;
   // yours, to the server when it changes (and again whenever the server has another: a new connection)
   function sync(s) { const want = selected || null; if (s && (s.held || null) !== want && sent !== want + "@" + (s.held || "")) { sent = want + "@" + (s.held || ""); rpc("hold", {item: want}); } }
-  return {art, draw, at, lift, sync};
+  return {art, draw, at, lift, sync, one, cover};
 })();

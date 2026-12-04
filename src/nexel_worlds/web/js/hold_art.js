@@ -15,8 +15,8 @@
 // before you, and flipped up when you walked). The sword: the hand at the hip, the blade down and out, forward side on
 // (how small pixel games carry one: Hyper Light Drifter, Secret of Mana); the spear: upright as a staff. At each step
 // of the walk (or the run) the blade sways a few degrees and the hand a px. The body aims; the weapon does not.
-// The sword's grip is at the top of the hip and its blade 20-25 degrees under the level: its tip, swayed and with the
-// walk's bob, stays above the ground you stand on.
+// The sword's blade is almost level at the hip (5-8 degrees under it), the hilt in the paw: its tip, swayed and with the
+// walk's bob, stays above the ground you stand on; the sheet's own paws beside it are drawn over (held.js cover): one hand.
 
 // The sheet's own swings read for where they start (HoldArt's swingStarts, below): it holds what it read.
 const HoldStarts = (() => {
@@ -109,7 +109,7 @@ const HoldArt = (() => {
   // the paw's grip when the tool has no swing of the sheet's (a sword's, a spear's, a torch's): at the side of the belly
   const PAW = [[18, 28], [30, 28], [27, 27]];
   // LOW: [grip x, grip y, angle, sway in degrees at the walk's swing, the hand's px of it] facing [down, up, right]
-  const LOW = {sword: [[17.5, 24.5, 160, 8, 0], [30.5, 24.5, 20, -8, 0], [24.5, 24.5, 25, 10, 1]],
+  const LOW = {sword: [[18.5, 28.5, 172, 5, 0], [29.5, 28.5, 8, -5, 0], [26.5, 28.5, 8, 6, 1]],
     spear: [[18.5, 28.5, -95, 4, 0], [29.5, 28.5, -85, -4, 0], [26.5, 28.5, -80, 5, 1]]};
   // the walk's swing at frame f of its 8 (-1: standing): -1 .. 1
   const swing = (f) => f < 0 ? 0 : Math.round(Math.sin(f / 8 * 2 * Math.PI) * 4) / 4;
@@ -146,6 +146,9 @@ const HoldArt = (() => {
   const made = new Map();
   // the picture of `kind` held by someone drawn from `sheet` (`paw`: an aim pose's paw; `step`: the walk's frame, -1
   // standing), or null when it is not a tool. A LOW weapon has one pose: the aim is not its
+  // the lowest row with a solid px of a picture, and a copy of it (to be drawn shifted over itself)
+  const lowest = (c) => { const d = c.getContext("2d").getImageData(0, 0, CELL, CELL).data; for (let i = d.length - 1; i >= 0; i -= 4) if (d[i] > 128) return Math.floor(i / 4 / CELL); return -1; };
+  const snap = (c) => { const k = document.createElement("canvas"); k.width = k.height = CELL; k.getContext("2d").drawImage(c, 0, 0); return k; };
   function art(kind, row, pose, sheet, paw, step = -1) {
     if (!KINDS.includes(kind)) return null;
     if (LOW[kind]) { pose = "rest"; paw = null; step = swing(step) ? step % 8 : -1; }
@@ -153,6 +156,8 @@ const HoldArt = (() => {
     if (!made.has(key)) {
       const c = document.createElement("canvas"); c.width = c.height = CELL;
       try { c.getContext("2d").putImageData(new ImageData(frame(kind, row, pose, paw, h, step), CELL, CELL), 0, 0); } catch (e) { return null; }
+      // (a sword's sway never puts its tip lower than at rest: the picture goes up the whole px it would be under it)
+      if (kind === "sword" && step >= 0) { const r = art(kind, row, pose, sheet, paw, -1), up = lowest(c) - lowest(r); if (up > 0) { const k = snap(c), g = c.getContext("2d"); g.clearRect(0, 0, CELL, CELL); g.drawImage(k, 0, -up); } }
       made.set(key, c);
     }
     return made.get(key);

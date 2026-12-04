@@ -219,6 +219,7 @@ function drawBody(p, sx, sy, S, t, now) {
     const inPaw = (ANIM[anim] <= ANIM.run || anim === "jump" || anim === "aim") && !blow && tool !== "eat" && tool !== "sleep" && !(cl && cl.on) ? mine ? selected : e.held : null, hand = Held.art(inPaw);   // what is in the paw (held.js)
     if (DIR_ROW(p) === 1) { arm(); if (hand) Held.draw(hand, p, cellX, cellY, z, sheetImg, sxx, syy, inPaw); }
     ctx.drawImage(...(blow || ANIM[anim] <= ANIM.run || !action || !action.with ? [sheetImg, sxx, syy] : ToolArt.inTier(sheetImg, sxx, syy, action.with)), 48, 48, cellX, cellY, 48 * z, 48 * z);   // feet at frame y 32 (a chop's tool in its tier's metal)
+    if (blow || Held.one(inPaw)) Held.cover(cellX, cellY, z, sheetImg, sxx, syy);   // (a sword, a spear: in one hand, the sheet's own paws not beside it: held.js)
     wearFx("front", e, sheetImg, fi, cellX, cellY, z, now, moving, [-p.fx, -p.fy]);
     if (DIR_ROW(p) !== 1) { arm(); if (hand) Held.draw(hand, p, cellX, cellY, z, sheetImg, sxx, syy, inPaw); }
     if (tool === "eat" && action.item && p.fy >= 0) {   // the food, half size and crisp, held up to the mouth
