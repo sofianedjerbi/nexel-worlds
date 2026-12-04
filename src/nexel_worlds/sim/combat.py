@@ -113,7 +113,7 @@ class Combat:
         if a.action or a.aside:
             self.interrupt(a, "you died")
         if a.sailing:
-            self.world.set(a.x, a.y, block="boat")
+            self.set_tile(a.x, a.y, block="boat", cause="death")      # (told: a page and a watch hear a tile change, not a quiet world.set)
             a.sailing = False
         bed = a.spawn
         if bed and len(bed) > 2 and self.thing(*bed) in T.BED_BLOCKS:        # a bed upstairs: beside it, on its floor
