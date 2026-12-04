@@ -5,7 +5,7 @@ import json
 import re
 
 from nexel_worlds import tiles as T
-from nexel_worlds.rules import FILE, FOR_AGENTS, rules_js, rules_table
+from nexel_worlds.rules import FILE, rules_js, rules_table
 from nexel_worlds.server import GameServer
 from nexel_worlds.sim.entities import CREATURES
 
@@ -59,8 +59,7 @@ def test_everything_the_client_reads_is_in_the_table_and_everything_in_it_is_rea
     read = {k for src in SOURCES.values() for k in re.findall(r"\bRULES\.(\w+)", src)}
     read |= {k for src in SOURCES.values() for names in re.findall(r"\{([^{}]*)\} = RULES\b", src) for k in re.findall(r"(\w+):", names)}
     read |= set(re.findall(r"\br\.(\w+)", SOURCES["vocab.js"]))                             # (setRules(r) fills the client's tables)
-    assert read == set(rules_table()) - set(FOR_AGENTS), (read ^ (set(rules_table()) - set(FOR_AGENTS)))   # (the agents' own: rules.py FOR_AGENTS)
-    assert set(FOR_AGENTS) <= set(rules_table()) and not read & set(FOR_AGENTS)
+    assert read == set(rules_table()), read ^ set(rules_table())     # (a player, page or agent, is told what the page reads: nothing more)
     tile_keys = {k for v in rules_table()["tiles"].values() for k in v}
     asked = {k for k in tile_keys if any(re.search(rf'\bof\("{k}"\)|\btileOf\(.*\)\.{k}\b', src) for src in SOURCES.values())}
     assert asked == tile_keys - {"liquid"}, asked ^ tile_keys                               # (liquid: said by its depth, DEPTH_OF)
