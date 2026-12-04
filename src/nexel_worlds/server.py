@@ -52,7 +52,7 @@ class GameServer(Views, Ticking):
         self.behind: set = set()    # spectators that missed events (Views._broadcast)
         self.agent_watch: set = set()   # the agents' own sockets that watch (#624): told the signs within their view
         self.sim.listeners.append(self._broadcast)
-        self.sim.screens = lambda: [r for r in self.spectators.values() if r]   # (nothing comes or goes on a screen: spawning.py)
+        self.sim.screens = lambda: [r for q, r in self.spectators.items() if r and q not in self.agent_watch]   # (nothing comes or goes on a screen: spawning.py. An agent's own watch is no screen: its body counts as observe's does, #636)
         self.tick_ms = collections.deque(maxlen=250)
         self.tick_parts = collections.deque(maxlen=250)      # (each tick's parts: its step's ms, whether it flushed the world to disk)
         self.init_clock()              # (the world's ticks on the wall's clock, till a test's page drives them: ticking.py)

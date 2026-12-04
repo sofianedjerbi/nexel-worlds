@@ -7,6 +7,7 @@ from .gen import HIGH, SEA, col_floor, col_runs
 from .sim.constants import TICK_HZ, VIEW_R
 from .sim.hearing import LAND, hears
 from .sim.wild import WILD
+from .stream_land import ROUND
 from .tiles import BLOCKS, DIRS, GROUNDS, B
 
 FAR_VIEW = 160          # tiles past what a page watches that it may ask the far land of (server.py `region` far: the HD look's horizon, hd.js viewOf)
@@ -124,6 +125,10 @@ class Views:
         for q, rect in list(self.spectators.items()):
             if ev["type"] not in LAND and not hears(self.listener(q, rect), ev):
                 continue
+            if ev["type"] in LAND and q in self.agent_watch and rect and not any(
+                    rect[0] - ROUND <= c[0] < rect[0] + rect[2] + ROUND and rect[1] - ROUND <= c[1] < rect[1] + rect[3] + ROUND
+                    for c in (ev["cells"] if ev["type"] == "water" else [(ev["x"], ev["y"])])):
+                continue      # (an agent's own socket: the land's changes as far as its regions reach round what it watches, stream_land.py ROUND, #636)
             msg = msg or json.dumps({"type": "event", "ev": ev})
             if q.qsize() < QUEUE_MAX:
                 q.put_nowait(msg)
