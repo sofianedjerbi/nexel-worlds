@@ -108,20 +108,46 @@ def test_no_sounds_built_is_said_without_an_error(monkeypatch, tmp_path):
     assert r.status_code == 204 and r.body == b""
 
 
-def test_nothing_the_game_uses_is_left_out_of_pythons_library(tmp_path):
+def test_pythons_library_keeps_only_what_the_game_used(tmp_path):
     used = (ROOT / "tools" / "stdlib_used.txt").read_text().split()
     assert len(used) > 150 and "asyncio" in used and "json.decoder" in used
-    for m in used:                                           # (a module is a file or a folder of the library; built-in ones are in neither)
-        top = m.split(".")[0]
-        assert top not in build_stdlib.DROP and top + ".py" not in build_stdlib.DROP, m
-        if top == "encodings" and "." in m:
-            assert m.split(".")[1] in build_stdlib.KEEP_CODES, m
     full = tmp_path / "full.zip"
     with zipfile.ZipFile(full, "w") as z:
-        for name in ("os.py", "json/__init__.py", "encodings/utf_8.py", "encodings/cp932.py", "unittest/__init__.py", "pdb.py", "email/__init__.py"):
+        for name in ("os.py", "json/", "json/__init__.py", "json/decoder.py", "json/tool.py", "encodings/utf_8.py", "encodings/cp932.py",
+                     "unittest/__init__.py", "pdb.py", "site-packages/README.txt"):
             z.writestr(name, "x = 1\n")
-    assert build_stdlib.trim(full, tmp_path / "out.zip") == (4, 7)
-    assert zipfile.ZipFile(tmp_path / "out.zip").namelist() == ["os.py", "json/__init__.py", "encodings/utf_8.py", "email/__init__.py"]
+    assert build_stdlib.trim(full, tmp_path / "out.zip") == (5, 10)
+    assert zipfile.ZipFile(tmp_path / "out.zip").namelist() == ["os.py", "json/", "json/__init__.py", "json/decoder.py", "encodings/utf_8.py"]
     first = (tmp_path / "out.zip").read_bytes()
     build_stdlib.trim(full, tmp_path / "out.zip")
     assert (tmp_path / "out.zip").read_bytes() == first      # (the same files: the same bytes, the same name in the build)
+
+
+# Imports the demo never runs, though a module it loads has them: the line that holds each says why.
+NOT_IN_DEMO = {("nexel_worlds.gate", "urllib.request")}      # (a world with a door, server.py --accounts: the demo has none)
+
+GAME_FILES = """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import nexel_worlds.browser
+stubs = [m for m, v in sys.modules.items() if v.__spec__ is None and m != "__main__"]     # (browser.py's own, for what Pyodide has not)
+print(json.dumps([{m: v.__file__ for m, v in sys.modules.items() if m.startswith("nexel_worlds")}, stubs]))
+"""
+
+
+def test_every_library_module_a_demo_game_file_imports_is_kept():
+    """The kept library is what one played session loaded (tools/stdlib_used.txt): an import inside a function the
+    session never called would be missing from the demo's Python, an ImportError on a player's phone. So every import
+    in every game file the demo loads (`import nexel_worlds.browser`, as the worker does), those in functions too,
+    names a kept module."""
+    import ast
+    import json
+    import subprocess
+    files, stubs = json.loads(subprocess.run([sys.executable, "-c", GAME_FILES, str(ROOT / "src")], capture_output=True, text=True, check=True).stdout)
+    keep, missing = build_stdlib.used(), []
+    for module, f in sorted(files.items()):
+        for node in ast.walk(ast.parse(Path(f).read_text())):
+            names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module] if isinstance(node, ast.ImportFrom) and node.level == 0 else []
+            missing += [f"{module}:{node.lineno} {n}" for n in names
+                        if n.split(".")[0] in sys.stdlib_module_names and n not in keep and n not in stubs and (module, n) not in NOT_IN_DEMO]
+    assert len(files) > 40 and not missing, "imported by the demo's game, left out of its Python (tools/stdlib_used.txt): " + ", ".join(missing)

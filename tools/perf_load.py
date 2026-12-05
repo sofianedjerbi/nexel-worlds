@@ -4,6 +4,7 @@
     PYTHONPATH=src python tools/perf_load.py local --line fast3g [--warm] [--bundle]
     PYTHONPATH=src python tools/perf_load.py demo  --line none --walk 10 --cpu 6        (frames while sprinting, in the world)
     PYTHONPATH=src python tools/perf_load.py demo  --budget --pyodide DIR [--dist dist]  (the wait's budget: exit 1 when over)
+    PYTHONPATH=src python tools/perf_load.py demo  --line none --walk 10 --modules tools/stdlib_used.txt   (on a DEMO_STDLIB=full build)
 
 `demo`: the built site (tools/build_pages.py) behind tools/perf_serve.py, which is the line (the page's worker too).
 `local`: the game's own server on a temporary world; the line is Chrome's own (its page's requests only).
@@ -136,6 +137,7 @@ def main():
     p.add_argument("--desk", action="store_true", help="a desk's 1440x900 window, not a phone")
     p.add_argument("--no-sw", action="store_true")
     p.add_argument("--budget", action="store_true", help="demo: a first visit and a returning one, both into the world, against BUDGET (4g, CPU x7.5): exit 1 when over")
+    p.add_argument("--modules", default=None, help="demo: write the Python modules the played session loaded, the game's own left out (tools/build_stdlib.py keeps only those)")
     p.add_argument("--stale", action="store_true", help="demo: the warm visit is a day later (the site's files are asked for again: 304s)")
     a = p.parse_args()
     a.join = a.join or a.walk > 0
@@ -203,6 +205,10 @@ def main():
                 res[name]["net"] = {"requests": len(sizes) + 1, "kb": round(sum(s[1] for s in sizes) / 1024), "body_kb": round(sum(s[2] for s in sizes) / 1024)}
         if a.walk:
             res["walk"] = walk(page, cdp, a)
+        if a.modules:
+            names = page.evaluate("new Promise((ok) => { worker.postMessage({t: 'modules'}); const w = () => window.worldModules ? ok(window.worldModules) : setTimeout(w, 50); w(); })")
+            Path(a.modules).write_text("".join(n + "\n" for n in names if n.split(".")[0] != "nexel_worlds"))
+            res["modules"] = len(names)
         ctx.close()
     finally:
         browser.close()
