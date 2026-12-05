@@ -89,9 +89,9 @@ function update(now) {
   const [ax, ay, aw, ah] = viewRect(6), rank = (b) => (onScreen(b) ? 0 : vis.includes(b) ? 1 : 2);
   const coming = inRect(ax, ay, aw, ah + 6).sort((a, b) => rank(a) - rank(b));
   const landFrom = performance.now(), landUntil = landFrom + (arrivingNow ? LAND_MS * 4 : coming.some((b) => !Voxels.made(b) && onScreen(b)) ? LAND_MS * 2.5 : LAND_MS);
-  // (a block come in: nothing to paint, the HD look makes its own land (tiles.js): its beds looked at again, one box (waterbed.js), every tile of it as drawn again (hd.js);
+  // (a block come in: nothing to paint, the HD look makes its own land (tiles.js): its beds looked at again, one box (waterbed.js); the HD look was told when it came in, tiles.js blockTold;
   //  a tile drawn again: the clear water's beds round it, its chunk of the HD look's land)
-  for (const b of coming) if (!b.drawn) { const x0 = b.bx * B, y0 = b.by * B; arriveBlock(b); WaterBed.changed(x0, y0); WaterBed.changed(x0 + B - 1, y0 + B - 1); HdLook.touchBox(x0, y0, x0 + B - 1, y0 + B - 1); }
+  for (const b of coming) if (!b.drawn) { const x0 = b.bx * B, y0 = b.by * B; arriveBlock(b); WaterBed.changed(x0, y0); WaterBed.changed(x0 + B - 1, y0 + B - 1); }   // (the HD look was told as it came: tiles.js blockTold)
   for (let n = 0; dirtyTiles.length && (n++ & 15 || performance.now() < landUntil);) { const yy = dirtyTiles.pop(), xx = dirtyTiles.pop(); drawTile(xx, yy); WaterBed.changed(xx, yy); }   // (the HD look's chunk: told when the tile changed, tiles.js touch)
   Voxels.work(coming, landUntil);                    // (its beds and its sea: voxels.js)
   const landMs = performance.now() - landFrom;
