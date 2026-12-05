@@ -151,3 +151,39 @@ def test_a_bed_on_a_floor_under_the_storey_you_stand_on_is_not_slept_in(world):
     assert sim.height(a) == z0 + 5 and sim.world.block(x, y) == "none", (sim.height(a), sim.world.block(x, y))
     act = lie(sim, a)
     assert not act.result["ok"] and act.result["error"] == "no_bed", act.result
+
+
+def test_a_bed_upstairs_over_a_bed_on_the_land_is_slept_in(world):
+    """Upstairs beside a bed laid on the floor over a bed of the land (#666): the sleep reached the tile at the land
+    bed's height, under the floor, so the floor stood between ("behind the land") or the height put it out of reach. It
+    is reached at the height of the bed it lies in: the one upstairs, nearest you."""
+    sim, a = world
+    x, y, z0 = a.x + 1, a.y, sim.height(a)
+    sim.world.set(x, y, block="bed")                    # (the land's own bed)
+    sim.set_block(x, y, z0 + 5, "plank", "bed")         # (a floor over it, a bed on it)
+    sim.set_block(a.x, a.y, z0 + 5, "plank")            # (and you up on that floor)
+    a.z = z0 + 5
+    night(sim)
+    assert sim.height(a) == z0 + 5 and sim.world.block(x, y) == "bed", (sim.height(a), sim.world.block(x, y))
+    act = lie(sim, a)
+    assert act.result["ok"] and act.result["slept"] is True and a.spawn == [x, y, z0 + 5], str((act.result, a.spawn))
+
+
+def test_after_dying_you_wake_beside_a_land_bed_at_its_height_wherever_you_died(world):
+    """A bed of the land is where you wake (#666): beside it, at its height. The body kept the height it died at, so
+    on a tile with a tunnel under its land you woke on the land when you died up high and in the tunnel when you died
+    down low."""
+    sim, a = world
+    bx, y, z0 = a.x + 1, a.y, sim.height(a)
+    round_ = [(x, yy) for x in range(a.x - 1, a.x + 4) for yy in range(y - 1, y + 2)]
+    for x, yy in round_:                                # (the land round the bed up 2, the bed on it...)
+        sim.world.set(x, yy, level=z0 + 2)
+    sim.world.set(bx, y, block="bed")
+    for x, yy in round_:                                # (...and a tunnel under all of it at your old height)
+        sim.world.set_cell(x, yy, z0 + 1, False)
+    assert sim.world.stands(bx, y) == z0 + 2 and sim.world.surfaces(bx - 1, y) == [z0, z0 + 2], sim.world.surfaces(bx - 1, y)
+    a.spawn = [bx, y]
+    for died_at in (z0 + 2, z0):                        # (up on the land, then down in the tunnel)
+        a.z = died_at
+        sim.kill_agent(a, "dev", None)
+        assert sim.height(a) == sim.world.stands(bx, y) == z0 + 2, (died_at, (a.x, a.y, a.z), sim.height(a), sim.world.surfaces(a.x, a.y))

@@ -172,8 +172,12 @@ class Bodies:
             if d not in DIRS:
                 raise ActionError("bad_args", "aim with dir (N, E, S or W) or with x and y")
             x, y = a.x + DIRS[d][0], a.y + DIRS[d][1]
-        on = None if flat or self.world.block(x, y) == "none" else self.world.stands(x, y)   # (what stands there is reached at its own height: a chest up on the land
+        s = None if flat else self.surface(a, x, y)
+        if s is not None and self.floors.get(x, y, s) is not None:
+            on = s                                         # (a built floor the nearest ground there: what is on it, at its height. Not the land's block under it: a bed upstairs over a bed of the land was "behind the land", #666)
+        else:
+            on = None if flat or self.world.block(x, y) == "none" else self.world.stands(x, y)   # (what stands there is reached at its own height: a chest up on the land
         self.reach(a, x, y, z=self.height(a) if flat else on)                                 #  was opened from the tunnel dug under it, the tunnel's floor being the ground nearest you, #482)
         if on is not None and self.land_between(a, x, y, on):
-            raise ActionError("out_of_range", f"the {self.world.block(x, y).replace('_', ' ')} at ({x},{y}) is behind the land: nothing is reached through it", why="behind")
+            raise ActionError("out_of_range", f"the {(self.thing(x, y, on) if self.thing(x, y, on) != 'none' else 'floor').replace('_', ' ')} at ({x},{y}) is behind the land: nothing is reached through it", why="behind")
         return x, y

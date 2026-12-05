@@ -123,6 +123,8 @@ class Combat:
         elif bed and self.world.block(*bed[:2]) in T.BED_BLOCKS:
             spots = [(bed[0] + dx, bed[1] + dy) for dx, dy in DIRS.values() if self.stand(bed[0] + dx, bed[1] + dy)]
             a.x, a.y = spots[0] if spots else self.find_spawn(a.id * 31 + a.deaths)
+            on = self.world.stands(*bed[:2])                 # (beside it at its height: the ground there nearest the bed's. The body kept the height it
+            a.z = min(self.world.surfaces(a.x, a.y), key=lambda s: (abs(s - on), -s))   #  died at: over a tunnel you woke on the land or in it by where you died, #666)
         else:
             a.spawn = None
             a.x, a.y = self.find_spawn(a.id * 31 + a.deaths)
