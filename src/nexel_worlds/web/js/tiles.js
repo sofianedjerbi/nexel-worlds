@@ -10,10 +10,12 @@ const bkey = (bx, by) => bx + "," + by;
 // The block a tile is in. Tiles are asked for in runs (a tile and the eight round it, a row of a picture), so the
 // last block found is kept: no key to put together, nothing to look up. Forgotten whenever the blocks change.
 let hitB = null, hitX = NaN, hitY = NaN;
-for (const m of ["set", "delete", "clear"]) { const o = blocks[m].bind(blocks); blocks[m] = (...a) => { hitX = NaN; const had = m === "delete" && blocks.has(a[0]), r = o(...a); if (m === "set" || had) blockTold(a[0]); return r; }; }
-// A block come in (or again) or gone: the HD look is told at once, every tile of it as drawn again (hd.js touchBox): its land reaches past what
-// the classic picture draws, and a chunk's key reads the blocks round it (hd.js chunkKey): told only as render.js draws a block, the chunks
-// beside one past the classic view keep their old key till a land made for another reason makes them again too, 12 chunks for a tile (#660)
+for (const m of ["set", "delete", "clear"]) { const o = blocks[m].bind(blocks); blocks[m] = (...a) => { hitX = NaN; const had = m === "clear" ? [...blocks.keys()] : blocks.has(a[0]) ? [a[0]] : [], r = o(...a);
+  if (m === "set" ? !had.length : had.length) for (const k of m === "set" ? [a[0]] : had) blockTold(k); return r; }; }
+// A block come in or gone (not one sent again: what changed in it is told tile by tile, setTile and the blocks' `moved`): the HD look is told at
+// once, every tile of it as drawn again (hd.js touchBox). Its land reaches past what the classic picture draws, and a chunk's key reads which
+// blocks are there round it (hd.js chunkKey): told only as render.js draws a block, the chunks beside one past the classic view keep their old
+// key till a land made for another reason makes them again too, 12 chunks for a tile (#660)
 function blockTold(k) { if (typeof HdLook === "undefined") return; const [bx, by] = k.split(",").map(Number); HdLook.touchBox(bx * B, by * B, bx * B + B - 1, by * B + B - 1); }
 function blockOf(x, y) {
   const bx = Math.floor(x / B), by = Math.floor(y / B);
