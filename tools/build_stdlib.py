@@ -1,10 +1,11 @@
-"""Python's own library for the demo, without what the game never opens: 2.5 MB on the line down to about 1.3.
+"""Python's own library for the demo, only what the game opens: 2.5 MB on the line down to about 0.8.
 
-Pyodide fetches python_stdlib.zip whole before Python starts: 614 files, of which the game's server uses a hundred.
-What is left out here is named, by hand (DROP: XML, tests, debuggers, a terminal, other processes, the web's
-servers; and the tables of the world's old letter codes, 1.4 MB unpacked, bar the few any program uses: KEEP_CODES).
-Everything else stays, used or not. `tools/stdlib_used.txt` is what a played session of the demo had loaded
-(`worker.postMessage({t: "modules"})`, then `worldModules`): tests/test_bundle.py fails if a name in it is dropped.
+Pyodide fetches python_stdlib.zip whole before Python starts: 614 files, of which the game's server uses about 200.
+`tools/stdlib_used.txt` is what a played session of the demo had loaded (`perf_load.py demo --join --walk 10
+--modules tools/stdlib_used.txt`, on a build with DEMO_STDLIB=full: the worker's `{t: "modules"}`): only its modules
+are kept, with the packages they are in, and of the old letter codes the few any program may ask for by name
+(KEEP_CODES: a codec is looked up when used, not imported; not idna, which needs stringprep). A module the game imports and the list lacks fails
+tests/test_bundle.py (every import of every game module the demo loads, those inside a function too, is checked).
 
     python tools/build_stdlib.py full.zip out.zip        (tools/build_pages.py does it, from the copy it keeps in .cache/)
 
@@ -19,30 +20,40 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DROP = {"multiprocessing", "xml", "_pyrepl", "unittest", "pdb.py", "doctest.py", "tarfile.py", "pydoc.py", "pydoc_data", "html", "difflib.py",
-        "xmlrpc", "pickletools.py", "wsgiref", "statistics.py", "imaplib.py", "mailbox.py", "smtplib.py", "ftplib.py", "poplib.py", "optparse.py", "configparser.py",
-        "bdb.py", "cmd.py", "rlcompleter.py", "profile.py", "cProfile.py", "pstats.py", "timeit.py", "trace.py", "tabnanny.py", "pyclbr.py",
-        "modulefinder.py", "zipapp.py", "webbrowser.py", "this.py", "antigravity.py", "__hello__.py", "__phello__", "turtle.py", "turtledemo", "tkinter", "idlelib",
-        "ensurepip", "venv", "curses", "dbm", "shelve.py", "plistlib.py", "netrc.py", "mailcap.py", "cgi.py", "cgitb.py", "getpass.py",
-        "symtable.py", "tty.py", "pty.py", "sched.py", "filecmp.py", "fileinput.py", "socketserver.py", 
-        "tomllib", "zoneinfo", "nturl2path.py", 
-        "lib2to3", "_osx_support.py", "_aix_support.py",
-        "_android_support.py", "_ios_support.py", "_apple_support.py", "_markupbase.py"}
+USED = ROOT / "tools" / "stdlib_used.txt"
 KEEP_CODES = {"__init__", "aliases", "utf_8", "utf_8_sig", "ascii", "latin_1", "utf_16", "utf_16_le", "utf_16_be", "utf_32", "utf_32_le", "utf_32_be", "cp437",
-              "cp1252", "iso8859_1", "idna", "punycode", "raw_unicode_escape", "unicode_escape", "hex_codec", "base64_codec", "zlib_codec", "charmap", "undefined"}
+              "cp1252", "iso8859_1", "punycode", "raw_unicode_escape", "unicode_escape", "hex_codec", "base64_codec", "zlib_codec", "charmap", "undefined"}
 
 
-def kept(name: str) -> bool:
+def used() -> set[str]:
+    """The modules a played session loaded, and every package above one ("a.b.c": "a.b" and "a")."""
+    out = set()
+    for m in USED.read_text().split():
+        parts = m.split(".")
+        out.update(".".join(parts[:i]) for i in range(1, len(parts) + 1))
+    return out
+
+
+def kept(name: str, keep: set[str]) -> bool:
+    """A file of the library is kept when it is a used module, or a package's folder holding one (its files the
+    package's own: `__init__.py`, the folder's entry). Anything else (other modules, READMEs, tests) goes."""
     top, _, rest = name.partition("/")
-    if top == "encodings":
-        return rest.rsplit(".", 1)[0] in KEEP_CODES
-    return top not in DROP
+    if top == "encodings" and rest.endswith(".py"):
+        return rest[:-3] in KEEP_CODES
+    path = name.rstrip("/")
+    if path.endswith(".py"):
+        path = path[:-3]
+    elif not name.endswith("/"):
+        return False
+    module = path.replace("/", ".").removesuffix(".__init__")
+    return module in keep
 
 
 def trim(full: Path, out: Path) -> tuple[int, int]:
-    """Write `out` from `full` without what is dropped; how many files stayed, of how many."""
+    """Write `out` from `full` with only what the game uses; how many files stayed, of how many."""
+    keep = used()
     with zipfile.ZipFile(full) as src, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as dst:
-        names = [i for i in src.infolist() if kept(i.filename)]
+        names = [i for i in src.infolist() if kept(i.filename, keep)]
         for i in names:
             info = zipfile.ZipInfo(i.filename, (1980, 1, 1, 0, 0, 0))            # (no dates: the same bytes for the same files)
             info.compress_type, info.external_attr = zipfile.ZIP_DEFLATED, i.external_attr

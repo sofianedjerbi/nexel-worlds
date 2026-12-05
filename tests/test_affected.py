@@ -99,6 +99,15 @@ def test_the_sound_pipeline_asks_for_every_test_that_plays_sound(tmp_path):
     assert A.affected(["README.md"], r)[0] == []
 
 
+def test_the_demos_build_asks_for_the_demos_tests(tmp_path):
+    """#656: the demo's Python library was cut (tools/build_stdlib.py, tools/stdlib_used.txt) and its browser test did
+    not run. The demo's build asks for it and for test_bundle.py."""
+    r = repo(tmp_path, {"tests/e2e/test_e2e_demo.py": "def test_a(): pass\n", "tests/e2e/test_e2e_walk.py": "def test_b(): pass\n",
+                        "tests/test_bundle.py": "def test_c(): pass\n"})
+    for f in ("tools/build_pages.py", "tools/build_stdlib.py", "tools/stdlib_used.txt"):
+        assert A.affected([f], r)[:2] == (["tests/e2e/test_e2e_demo.py"], ["tests/test_bundle.py"]), f
+
+
 def test_a_helper_of_the_browser_tests_asks_for_the_tests_that_import_it(tmp_path):
     """#146: #78 changed waits.py, and no browser test ran. A helper asks for the test files that import it, directly or
     through another helper; conftest.py (and what it imports) for every one: pytest gives its fixtures to all."""
