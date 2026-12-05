@@ -4,27 +4,7 @@
 // it did for the old flat picture (which alone drew them: none of it showed here). Each is a sprite of the land's list (hd.js):
 // a picture px for px at its place, its foot on the ground where it is, hidden by land in front of it as a body is; a height over
 // the ground is px over its foot. The flat picture's y had the height in it (north was up): ground y + height there = its y.
-const HdFx = (() => {
-  const cvs = new Map(), last = {parts: 0, puffs: 0, loot: 0, orbs: 0, fire: 0, falls: 0, floats: []};
-  const made = (k, w, h, paint) => { let c = cvs.get(k); if (!c) { c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.imageSmoothingEnabled = false; paint(g); c._v = 0; cvs.set(k, c); } return c; };   // (painted once and kept: _v 0, sent to the sprites' sheet once, vox_style.js. With none, every chip, puff and flame of a fire was sent again every frame: frames of seconds on a CPU renderer, #67)
-  const opaque = (c) => { const m = /^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(String(c).replace(/\s/g, "")); return m ? [`rgb(${m[1]},${m[2]},${m[3]})`, +m[4]] : [c, 1]; };   // (a sprite's px is there or not: its see-through is its fade, a 2x2 dither)
-  const top = (x, y) => { const c = Voxels.host.column(Math.floor(x), Math.floor(y)); return c && c.length ? c[c.length - 1] : 0; };
-  const ground = (x, y) => floorAt(Math.floor(x), Math.floor(y));
-  const dot = (c, s) => { const [cl] = opaque(c); return made("d" + cl + s, s, s, (g) => { g.fillStyle = cl; g.fillRect(0, 0, s, s); }); };
-  // a round puff in whole art px, its edge a px darker (effects.js drawPuffs, pixelOval)
-  const puff = (r) => made("p" + r, 2 * r + 1, 2 * r + 1, (g) => { for (let j = 0; j <= 2 * r; j++) for (let i = 0; i <= 2 * r; i++) { const d = Math.hypot(i - r, j - r); if (d > r + .3) continue; g.fillStyle = r >= 2 && d > r - .7 ? "rgb(150,128,116)" : "rgb(246,240,228)"; g.fillRect(i, j, 1, 1); } });
-  const orb = (big, flick) => made("o" + big + flick, big ? 7 : 5, big ? 7 : 5, (g) => { const col = {o: "#4f8a2a", y: flick ? "#b9e45a" : "#dcf27a", w: "#fffbd8"}; (big ? ORB_BIG : ORB).forEach((row, j) => [...row].forEach((c, i) => { if (c !== ".") { g.fillStyle = col[c]; g.fillRect(i, j, 1, 1); } })); });
-  const cell = (img, sx, sy, w, h, flip = false) => made([img.src || img.id || "", sx, sy, w, h, flip].join(), w, h, (g) => { if (flip) { g.translate(w, 0); g.scale(-1, 1); } g.drawImage(img, sx, sy, w, h, 0, 0, w, h); });
-  const ok = (img) => img && img.complete !== false && (img.naturalWidth || img.width);
-  // the flames of this frame, through `put` (near: is a place near who looks) -> how many fires
-  function fires(put, near, t, dt) {
-    let n = 0;
-    for (const f of fireAt) { if (!near(f.x, f.y) || !ok(IMG.gen)) continue; const tall = "TF".includes(combAt(f.x, f.y) || ""), z = Math.max(top(f.x, f.y), ground(f.x, f.y));   // flames over whatever burns, taller over a tree (the generated two-frame flame, world_decor's drawFire)
-      const fl = (tt, dx, up, ax, ay) => put({canvas: cell(IMG.gen, ...genCell(Math.floor(tt * 8 + ax * 3 + ay) % 2 ? "fire1" : "fire0"), 16, 16), fx: 8, fy: 19 + up, x: f.x + .5 + dx, y: f.y + 1, z, lamp: up ? 0 : Light.lamp("fire"), d: false});   // (d: false: as near as a body's head, never under the posts of the fence it burns)
-      fl(t, 0, 0, f.x, f.y); if (tall) { fl(t + 1, -.3, 14, f.x + 7, f.y); fl(t + 2, .3, 22, f.x, f.y + 5); }
-      if (Math.random() < dt * 6) parts.push({x: f.x + .2 + Math.random() * .6, y: f.y - (tall ? 1.6 : .3), vx: (Math.random() - .5) * .4, vy: -1.2, g: -.5, life: 1.2, age: 0, c: Math.random() < .5 ? "#6b6f73" : "#ffb454", s: 1, by: f.y + .9}); n++; }   // (smoke and sparks going up)
-    return n;
-  }
+const hdFxAdd = ({last, opaque, top, ground, dot, puff, orb, cell, ok, fires}) => {
   // -> into `list`, this frame's sprites (hd.js after): p, who looks (only what is near)
   function add(list, p, now, dt) {
     const t = now / 1000, near = (x, y) => Math.abs(x - p.x) < 26 && y > p.y - 26 && y < p.y + 26, put = (s) => { if (near(s.x, s.y)) list.push(Object.assign({d: true, still: true}, s)); };
@@ -59,6 +39,31 @@ const HdFx = (() => {
     last.orbs = n; n = 0;
     last.fire = fires(put, near, t, dt);
   }
+  return add;
+};
+
+const HdFx = (() => {
+  const cvs = new Map(), last = {parts: 0, puffs: 0, loot: 0, orbs: 0, fire: 0, falls: 0, floats: []};
+  const made = (k, w, h, paint) => { let c = cvs.get(k); if (!c) { c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.imageSmoothingEnabled = false; paint(g); c._v = 0; cvs.set(k, c); } return c; };   // (painted once and kept: _v 0, sent to the sprites' sheet once, vox_style.js. With none, every chip, puff and flame of a fire was sent again every frame: frames of seconds on a CPU renderer, #67)
+  const opaque = (c) => { const m = /^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(String(c).replace(/\s/g, "")); return m ? [`rgb(${m[1]},${m[2]},${m[3]})`, +m[4]] : [c, 1]; };   // (a sprite's px is there or not: its see-through is its fade, a 2x2 dither)
+  const top = (x, y) => { const c = Voxels.host.column(Math.floor(x), Math.floor(y)); return c && c.length ? c[c.length - 1] : 0; };
+  const ground = (x, y) => floorAt(Math.floor(x), Math.floor(y));
+  const dot = (c, s) => { const [cl] = opaque(c); return made("d" + cl + s, s, s, (g) => { g.fillStyle = cl; g.fillRect(0, 0, s, s); }); };
+  // a round puff in whole art px, its edge a px darker (effects.js drawPuffs, pixelOval)
+  const puff = (r) => made("p" + r, 2 * r + 1, 2 * r + 1, (g) => { for (let j = 0; j <= 2 * r; j++) for (let i = 0; i <= 2 * r; i++) { const d = Math.hypot(i - r, j - r); if (d > r + .3) continue; g.fillStyle = r >= 2 && d > r - .7 ? "rgb(150,128,116)" : "rgb(246,240,228)"; g.fillRect(i, j, 1, 1); } });
+  const orb = (big, flick) => made("o" + big + flick, big ? 7 : 5, big ? 7 : 5, (g) => { const col = {o: "#4f8a2a", y: flick ? "#b9e45a" : "#dcf27a", w: "#fffbd8"}; (big ? ORB_BIG : ORB).forEach((row, j) => [...row].forEach((c, i) => { if (c !== ".") { g.fillStyle = col[c]; g.fillRect(i, j, 1, 1); } })); });
+  const cell = (img, sx, sy, w, h, flip = false) => made([img.src || img.id || "", sx, sy, w, h, flip].join(), w, h, (g) => { if (flip) { g.translate(w, 0); g.scale(-1, 1); } g.drawImage(img, sx, sy, w, h, 0, 0, w, h); });
+  const ok = (img) => img && img.complete !== false && (img.naturalWidth || img.width);
+  // the flames of this frame, through `put` (near: is a place near who looks) -> how many fires
+  function fires(put, near, t, dt) {
+    let n = 0;
+    for (const f of fireAt) { if (!near(f.x, f.y) || !ok(IMG.gen)) continue; const tall = "TF".includes(combAt(f.x, f.y) || ""), z = Math.max(top(f.x, f.y), ground(f.x, f.y));   // flames over whatever burns, taller over a tree (the generated two-frame flame, world_decor's drawFire)
+      const fl = (tt, dx, up, ax, ay) => put({canvas: cell(IMG.gen, ...genCell(Math.floor(tt * 8 + ax * 3 + ay) % 2 ? "fire1" : "fire0"), 16, 16), fx: 8, fy: 19 + up, x: f.x + .5 + dx, y: f.y + 1, z, lamp: up ? 0 : Light.lamp("fire"), d: false});   // (d: false: as near as a body's head, never under the posts of the fence it burns)
+      fl(t, 0, 0, f.x, f.y); if (tall) { fl(t + 1, -.3, 14, f.x + 7, f.y); fl(t + 2, .3, 22, f.x, f.y + 5); }
+      if (Math.random() < dt * 6) parts.push({x: f.x + .2 + Math.random() * .6, y: f.y - (tall ? 1.6 : .3), vx: (Math.random() - .5) * .4, vy: -1.2, g: -.5, life: 1.2, age: 0, c: Math.random() < .5 ? "#6b6f73" : "#ffb454", s: 1, by: f.y + .9}); n++; }   // (smoke and sparks going up)
+    return n;
+  }
+  const add = hdFxAdd({last, opaque, top, ground, dot, puff, orb, cell, ok, fires});
   // the small heart beside a blow's number (2 px a pixel), as the flat picture had it
   const HEART = [".oo.oo.", "owrorro", "orrrrro", ".orrro.", "..oro..", "...o..."];
   // what is said over heads, in the words pass (hd.js written: on the game's canvas with the names): over whom it is about, rising and fading
