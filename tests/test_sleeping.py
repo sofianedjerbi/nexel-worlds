@@ -121,3 +121,33 @@ def test_a_bed_someone_lies_in_is_taken(world):
     lie(sim, a)
     r = run(sim, b, "sleep", {"dir": "W"})
     assert r["error"] == "bed_taken" and r["data"]["name"] == "Ash", r
+
+
+def test_a_bed_left_up_over_a_tunnel_dug_under_it_is_slept_in(world):
+    """A bed stays up where it stood when a tunnel is dug under it (standing.py): 2 up on the land beside you, the tunnel
+    under it at your own height. The sleep reached it up there (target) and then looked on the tunnel's floor, the
+    ground nearest you: "grass, not a bed" (nexel-agent#250)."""
+    sim, a = world
+    x, y, z0 = a.x + 1, a.y, sim.height(a)
+    sim.world.set(x, y, level=z0 + 2)
+    bed(sim, a); night(sim)
+    sim.world.set_cell(x, y, z0 + 1, False)                 # (the cell under the bed's ground: a tunnel at your height)
+    assert (sim.world.stands(x, y), sim.world.level(x, y)) == (z0 + 2, z0), (sim.world.stands(x, y), sim.world.level(x, y))
+    act = lie(sim, a)
+    assert act.result["ok"] and act.result["slept"] is True, act.result
+
+
+def test_a_bed_on_a_floor_under_the_storey_you_stand_on_is_not_slept_in(world):
+    """Upstairs beside an empty cell of the floor over a bed laid on a block downstairs: the sleep reached the empty cell
+    at your height and finds no bed there; it does not go down through the floor to the one under it (the reach was
+    never counted at its height)."""
+    sim, a = world
+    x, y, z0 = a.x + 1, a.y, sim.height(a)
+    sim.set_block(x, y, z0 + 1, "plank", "bed")         # (a bed on a block on the land)
+    sim.set_block(x, y, z0 + 5, "plank")               # (the floor over it, nothing on it)
+    sim.set_block(a.x, a.y, z0 + 5, "plank")           # (and you up on that floor)
+    a.z = z0 + 5
+    night(sim)
+    assert sim.height(a) == z0 + 5 and sim.world.block(x, y) == "none", (sim.height(a), sim.world.block(x, y))
+    act = lie(sim, a)
+    assert not act.result["ok"] and act.result["error"] == "no_bed", act.result

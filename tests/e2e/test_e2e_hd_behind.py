@@ -4,8 +4,8 @@ on a small hill, or behind it, no x-ray window opens (the hill's top was opened 
 apart under me"); behind land (a hill, a wall you built) your body is hidden where the land is in front and shows through
 it one px in two (it was drawn whole over the wall: "I stand on it"); in a pit seen from the side the floor shows through
 no window under the open sky: from above its own south wall hides what is behind it, its floor lies inside its rim (it lay on
-the meadow, "a drawer pulled out"); the eye tilts by one rule (your feet two levels under the land round you); a tunnel is not opened from afar nor from the hill over it; a fire under the
-land does not light the meadow; under a roof who stands on the land over you is not seen (no mob through the ceiling), who is in your room is."""
+the meadow, "a drawer pulled out"); the eye tilts by one rule (your feet two levels under the land round you); a tunnel is not opened from afar nor from the hill over it (a fire under the
+land: test_e2e_hd_behind_fire.py); under a roof who stands on the land over you is not seen (no mob through the ceiling), who is in your room is."""
 
 import pytest
 
@@ -197,36 +197,6 @@ def test_a_tunnel_is_not_opened_from_afar_nor_from_the_hill_over_it(browser, ser
     assert top["n"] == 0 and top["seen"] > .9, top
     inside = go(g, x + 8, y, 0, "HdLook.win.a === 1 && !HdLook.busy")
     assert inside["n"] >= 9 and inside["seen"] > .9, inside
-    tidy(g, x, y)
-
-
-def test_a_fire_under_the_land_does_not_light_the_meadow(browser, server):
-    g = hd(browser, server)
-    g.js("setOpt('clouds', 0); setOpt('rays', 0); setOpt('shimmer', 0)")
-    x, y = g.pos()
-    g.rpc("dev_col", tiles=[[x + i, y + j] for j in range(-2, 3) for i in range(-3, 4)], col=[-14, -11, 0])
-    g.give(campfire=1)
-    g.rest()
-    west = lambda: go(g, x - 3, y, -14, "HdLook.win.a === 1 && !HdLook.busy && HdLook.cam.pitch > HdLook.steep - .1")     # the room's west end: your own lantern does not reach its east end
-    g.hour(.9, still=True)
-    west()
-    lum = lambda c: c[0] + c[1] + c[2]
-    P = {"meadow": [x + 4.5, y + 3.5, 0], "floor": [x + 3.5, y + 1.5, -14]}   # the meadow two tiles from where the fire will be, as the screen has them; the room's floor beside it
-    read = lambda: {k: lum(g.js(AT_, v)) for k, v in P.items()}
-    dark = read()                                                          # the SAME px before the fire and with it (two px of a meadow differ by its tufts, and the fire flickers: it was one px against another, with a margin)
-    go(g, x, y, -14)
-    r = g.js("(a) => rpc('act', a)", {"tool": "place", "args": {"x": x + 2, "y": y, "item": "campfire", "z": -14}})
-    assert r.get("ok"), r
-    west()
-    lit = dark
-    for _ in range(60):                                                    # until its light is in the picture (the server's tick, the tile on the page, the light's picture made again)
-        g.frames(3)
-        lit = read()
-        if lit["floor"] > dark["floor"] + 15:
-            break
-    state = g.js(f"[clock.phase, HdLook.win.a, HdLook.cam.pitch, combAt({x + 2}, {y}), HdLook.stands()]")
-    assert lit["floor"] > dark["floor"] + 15, (dark, lit, state)           # the room's floor by the fire: lit
-    assert abs(lit["meadow"] - dark["meadow"]) <= 6, (dark, lit, state)    # the meadow over it: as it was (it had a warm ring, 14 levels over the fire)
     tidy(g, x, y)
 
 
