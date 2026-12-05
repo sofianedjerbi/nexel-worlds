@@ -70,6 +70,12 @@ class RegionWorld(World):
         """A region answer -> its tiles, its built cells and where its blocks stand, into the chunks."""
         x0, y0, w, h, sea = d["x"], d["y"], d["w"], d["h"], d["sea"]
         cols = {int(k): runs_col(v) for k, v in d.get("cols", {}).items()}
+        for j in range(h):                                # (a newer region is all there is of its tiles: a built cell it no longer has is gone, #648)
+            for i in range(w):
+                t = (x0 + i, y0 + j)
+                self.floors.at.pop(t, None)
+                self.placed.at.pop(t, None)
+                self.stood.pop(t, None)
         for i, z, kind, ch in d.get("floors", []):
             self.floors.at.setdefault((x0 + i % w, y0 + i // w), {})[z] = [kind, NAME_OF.get(ch, "none")]
         for k, m in d.get("mats", {}).items():
