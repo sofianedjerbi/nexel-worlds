@@ -181,29 +181,25 @@ sys.path.insert(0, src)
 import asyncio
 from nexel_worlds import browser
 
-said = []
-
-
 async def play(n):
+    said = []
     browser.start(saves)
     ws = browser.connect("/agent", said.append, lambda: None)
-    for i, m in enumerate([{"op": "hello", "name": f"Pip{n}", "token": "t"}, {"op": "act", "tool": "say", "args": {"text": "h\u00e9llo \u4e16\u754c"}},
+    for i, m in enumerate([{"op": "hello", "name": f"Pip{n}", "token": "t"}, {"op": "act", "tool": "say", "args": {"text": "h\\u00e9llo \\u4e16\\u754c"}},
                            {"op": "act", "tool": "step", "args": {"dir": "E"}}, {"op": "act", "tool": "dig", "args": {"dir": "E"}},
                            {"op": "cmd", "line": "/help"}, {"op": "me"}]):
         ws.push(json.dumps({"id": i + 1, **m}))
-        for _ in range(300):                                   # (the answer to each, or 3 s)
-            await asyncio.sleep(0.01)
-            if any(json.loads(r).get("id") == i + 1 for r in said):
-                break
+        while not any(json.loads(r).get("id") == i + 1 for r in said):     # (its answer: the subprocess's timeout the only bound)
+            await asyncio.sleep(0)
     browser.save()
     ws.shut()
-    await asyncio.sleep(0.05)
+    await asyncio.sleep(0)
     browser.game.sim.close()
+    answers = {m["id"]: m for m in map(json.loads, said) if "id" in m}
+    return {i: [m.get("ok"), m.get("error")] for i, m in sorted(answers.items())}
 
 
-asyncio.run(play(1))
-asyncio.run(play(2))
-print(json.dumps(sorted({json.loads(r)["id"] for r in said if "id" in json.loads(r)})))
+print(json.dumps([asyncio.run(play(1)), asyncio.run(play(2))]))           # (the second on the world the first saved)
 """
 
 
@@ -216,4 +212,7 @@ def test_a_played_demo_needs_nothing_left_out_of_its_python(tmp_path):
     r = subprocess.run([sys.executable, "-c", PLAY, json.dumps(sorted(build_stdlib.used())), json.dumps(sorted(build_stdlib.KEEP_CODES)),
                         str(ROOT / "src"), str(tmp_path)], capture_output=True, text=True, timeout=120)
     assert r.returncode == 0, r.stderr[-3000:]
-    assert json.loads(r.stdout.splitlines()[-1]) == [1, 2, 3, 4, 5, 6], r.stdout[-2000:]
+    # every answer came, and all but the dig's are ok: dig E tills the grass east, which asks for a hoe (need_tool), the dig's
+    # whole path run all the same
+    one = {"1": [True, None], "2": [True, None], "3": [True, None], "4": [False, "need_tool"], "5": [True, None], "6": [True, None]}
+    assert json.loads(r.stdout.splitlines()[-1]) == [one, one], r.stdout[-2000:]
