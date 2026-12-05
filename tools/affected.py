@@ -184,7 +184,6 @@ def affected(changed, root: Path = ROOT, why=None, within=frozenset()):
             words = texts_of(read(root / f)) if (root / f).exists() else set()
             for t, text in E.items():
                 hit = mentions(text, names) or ([name] if named(said[t], name) else [])   # (its file's name, in the test's words too)
-                hit = hit or [f'"{w}"' for w in checks(text, words)]                     # (a text it writes, checked by the test)
                 if hit:
                     add(e2e, t, f"{name}: {hit[0]}")
             for t, text in U.items():
@@ -205,6 +204,10 @@ def affected(changed, root: Path = ROOT, why=None, within=frozenset()):
             if len(picked) == at and not within:               # (nor them: every browser test, never none, #563)
                 for t in E:
                     add(e2e, t, f"{name}: no browser test names it or what uses it: every one")
+            for t, text in E.items():                          # (a text it writes, checked by a test: after the fallbacks, which it does not stand in for)
+                said_ = checks(text, words)
+                if said_:
+                    add(e2e, t, f'{name}: "{said_[0]}"')
             continue
         if name.endswith(".css") or (f.startswith("src/nexel_worlds/web/") and name.endswith(".html")) or f == "src/nexel_worlds/web/scripts.txt":
             for t in E:

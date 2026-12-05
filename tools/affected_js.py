@@ -20,6 +20,7 @@ def globals_of(text: str) -> set[str]:
 
 
 LITERAL = re.compile(r'"((?:[^"\\\n]|\\.)*)"|\'((?:[^\'\\\n]|\\.)*)\'|`((?:[^`\\]|\\.)*)`')     # (a template: its head, up to its first ${)
+TOKEN = re.compile(r"//[^\n]*|/\*[\s\S]*?\*/|" + LITERAL.pattern)
 TEXT = re.compile(r"[A-Z][a-z]+(?: [\w'.,!?-]+)+|[A-Z][a-z]+(?: [\w'.,!?-]+)* ")   # two words or more, or a head followed by more ("Place ")
 
 
@@ -27,7 +28,9 @@ def texts_of(text: str) -> set[str]:
     """The texts a script writes for the player: its strings that start with a capital word and have two words or more, or
     end with a space (a head: "Place " + label, `Place ${label}`); not a word alone ("Jump"), not a name ("HdLook")."""
     out = set()
-    for m in LITERAL.finditer(code_js(text)):
+    for m in TOKEN.finditer(text):                                    # (a comment and a string read in one pass: "a//b" is no comment)
+        if m.lastindex is None:
+            continue
         s = next(g for g in m.groups() if g is not None).split("${")[0]
         if TEXT.fullmatch(s):
             out.add(s)

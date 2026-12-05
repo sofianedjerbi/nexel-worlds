@@ -90,8 +90,8 @@ def test_on_the_real_repo_known_files_ask_for_their_tests():
 
 def test_the_texts_a_script_writes():
     js = 'const a = {text: "Hang torch"}, b = `Place ${label(it)} here`, c = "Place " + n, d = "Jump", e = "HdLook";\n' \
-         "// \"Said only in a comment\"\nconst f = 'Pick up', g = `Roll up rug`;"
-    assert A.texts_of(js) == {"Hang torch", "Place ", "Pick up", "Roll up rug"}
+         "// \"Said only in a comment\"\nconst f = 'Pick up', g = `Roll up rug`, h = \"a//b\", i = \"Go home\";"
+    assert A.texts_of(js) == {"Hang torch", "Place ", "Pick up", "Roll up rug", "Go home"}     # (a // in a string is no comment)
 
 
 def test_a_js_change_asks_for_the_tests_that_check_a_text_it_writes(tmp_path):
@@ -99,10 +99,24 @@ def test_a_js_change_asks_for_the_tests_that_check_a_text_it_writes(tmp_path):
     name none of its globals, and none of them ran. A text of it a test's string starts with asks for that test; a word
     of it in the test's own words does not."""
     r = repo(tmp_path, {"src/nexel_worlds/web/js/intent.js": 'const intentOf = (it) => it === "torch" ? {text: "Hang torch"} : {text: `Place ${it}`};\n',
+                        "tests/e2e/test_e2e_intent.py": 'def test_i(g):\n    g.wait("intentOf")\n',
                         "tests/e2e/test_e2e_torch.py": 'def test_a(g):\n    assert "Hang torch" in g.actions()\n',
                         "tests/e2e/test_e2e_ladder.py": "def test_b(g):\n    g.wait(\"$('prompts').innerText.includes('Place ladder')\")\n",
                         "tests/e2e/test_e2e_walk.py": 'def test_c(g):\n    """Place it, then hang torch."""\n    g.walk("Placed")\n'})
-    assert A.affected(["src/nexel_worlds/web/js/intent.js"], r)[0] == ["tests/e2e/test_e2e_ladder.py", "tests/e2e/test_e2e_torch.py"]
+    assert A.affected(["src/nexel_worlds/web/js/intent.js"], r)[0] == ["tests/e2e/test_e2e_intent.py", "tests/e2e/test_e2e_ladder.py", "tests/e2e/test_e2e_torch.py"]
+
+
+def test_a_text_checked_does_not_stand_in_for_what_a_script_no_test_names_selects(tmp_path):
+    """A script no test names by its globals still asks for what its users select (#563) when a test checks a text of it:
+    the text's test is added to that, not instead of it."""
+    r = repo(tmp_path, {"src/nexel_worlds/web/js/labels.js": 'const LabelOf = (it) => "Hang torch";\n',
+                        "src/nexel_worlds/web/js/menu.js": "const MenuRows = LabelOf;\n",
+                        "tests/e2e/test_e2e_menu.py": 'def test_a(g):\n    g.wait("MenuRows")\n',
+                        "tests/e2e/test_e2e_torch.py": 'def test_b(g):\n    assert "Hang torch" in g.actions()\n',
+                        "tests/e2e/test_e2e_walk.py": "def test_c(g):\n    pass\n"})
+    assert A.affected(["src/nexel_worlds/web/js/labels.js"], r)[0] == ["tests/e2e/test_e2e_menu.py", "tests/e2e/test_e2e_torch.py"]
+    r = repo(tmp_path, {"src/nexel_worlds/web/js/menu.js": "const MenuRows = 1;\n"})           # (and with no user either: every one)
+    assert A.affected(["src/nexel_worlds/web/js/labels.js"], r)[0] == ["tests/e2e/test_e2e_menu.py", "tests/e2e/test_e2e_torch.py", "tests/e2e/test_e2e_walk.py"]
 
 
 def test_on_the_real_repo_intent_js_asks_for_the_tests_of_its_labels():
