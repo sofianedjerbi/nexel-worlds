@@ -33,6 +33,7 @@
 "tests/e2e/test_e2e_edges.py": 42,
 "tests/e2e/test_e2e_edits.py": 39,
 "tests/e2e/test_e2e_f3.py": 34,
+"tests/e2e/test_e2e_faces_shots.py": 0,
 "tests/e2e/test_e2e_fall.py": 29,
 "tests/e2e/test_e2e_far_things.py": 126,
 "tests/e2e/test_e2e_flee.py": 12,
