@@ -67,6 +67,19 @@ def test_boats_launch_board_sail_and_moor(world):
     run(sim, a, "move_to", {"x": x0 + 6, "y": a.y})
     assert a.x == x0 + 6 and not a.sailing and sim.world.block(x0 + 5, a.y) == "boat"
 
+def test_a_sailor_who_dies_puts_the_boat_down_and_those_near_hear_it(world):
+    sim, a = world
+    for dx in range(1, 6):
+        sim.world.set(a.x + dx, a.y, ground="water")
+    a.add("boat", 1)
+    assert run(sim, a, "place", {"dir": "E", "item": "boat"})["ok"] and run(sim, a, "step", {"dir": "E"})["ok"] and a.sailing
+    x, y = a.x, a.y
+    b = sim.login("Bo", "tok")
+    b.x, b.y, b.events = x - 1, y, []
+    sim.kill_agent(a, "starvation", None)
+    assert sim.world.block(x, y) == "boat" and not a.sailing
+    assert any(e["type"] == "tile" and (e["dx"], e["dy"]) == (x - b.x, y - b.y) and e["block"] == "boat" for e in b.events), b.events
+
 def test_quick_actions_happen_on_the_move(world):
     sim, a = world
     walk = sim.submit(a, "walk", {"dir": "E"})
