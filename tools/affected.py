@@ -20,6 +20,8 @@ Printed: the e2e test files to run (and the unit test files), one a line. The ma
   none does, and the server-facing e2e (tests naming the module, test_e2e_world.py, test_e2e_edits.py);
 - the sound pipeline (tools/build_audio.py, music/**, the CI workflow that builds the sounds): what web/js/audio.js
   selects, the tests that play sound (sounds, sfx, music, the boss's loop...), as their audio is rebuilt;
+- the demo's build (tools/build_pages.py, tools/build_stdlib.py and its tools/stdlib_used.txt): the demo's browser test and
+  test_bundle.py (#656: a smaller Python library ran neither);
 - a test file: itself and the test files that import it (test_e2e_hd_sun.py's hd()); a helper of tests/e2e (game.py,
   waits.py, pages.py...): the test files that import it, directly or through another helper (game.py imports waits.py);
   conftest.py, and what it imports: every e2e test (their fixtures). A file of tests/e2e that nothing imports: the quick
@@ -51,6 +53,8 @@ AIM_SET = ("test_e2e_aim.py", "test_e2e_build_face.py", "test_e2e_buildghost.py"
            "test_e2e_target_px.py", "test_e2e_place_air.py")
 AUDIO_JS = JS + "audio.js"                       # what plays it: its globals name the tests that play sound
 SOUND_PIPELINE = ("tools/build_audio.py", ".github/workflows/ci.yml")                # (and music/**)
+DEMO_BUILD = ("tools/build_pages.py", "tools/build_stdlib.py", "tools/stdlib_used.txt")   # the demo's build: its page, its Python library
+DEMO_TESTS = (E2E + "test_e2e_demo.py", "tests/test_bundle.py")
 # how every script of the page is named and loaded: a change to it runs every browser test (as ci.yml does for how they are dealt out)
 PAGE_LOAD = ("src/nexel_worlds/web/index.html", "src/nexel_worlds/web/scripts.txt", "src/nexel_worlds/web_bundle.py")
 TOP = re.compile(r"^(?:const|let|var)\s+([A-Za-z_$][\w$]*)|^(?:async\s+)?function\*?\s+([A-Za-z_$][\w$]*)|^class\s+([A-Za-z_$][\w$]*)"
@@ -167,6 +171,11 @@ def affected(changed, root: Path = ROOT, why=None, within=frozenset()):
                 add(e2e, t, f"{Path(f).name}: the game's sounds")
             if f.startswith("music/") or f == "tools/build_audio.py":
                 continue
+        if f in DEMO_BUILD:                                       # (the demo built again: its browser test and the bundle's)
+            for t in DEMO_TESTS:
+                if (root / t).exists():
+                    add(e2e if t.startswith(E2E) else unit, t, f"{Path(f).name}: the demo's build")
+            continue
         p = Path(f)
         name = p.name
         if f.startswith(E2E):

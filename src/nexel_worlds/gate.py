@@ -10,7 +10,6 @@ import json
 import os
 import secrets
 import time
-import urllib.request
 from pathlib import Path
 
 from .sim import ActionError
@@ -29,6 +28,8 @@ class Gate:
     def _public(self, again: bool = False) -> str:
         if self.public is None or (again and time.monotonic() - self.asked > 60):
             self.asked = time.monotonic()
+            import urllib.request                            # (only a world with a door asks: urllib.request is mail and http, 200 KB the demo's first visit leaves out, #486)
+
             try:
                 with urllib.request.urlopen(self.url + "/key", timeout=3) as r:
                     self.public = json.load(r)["key"]

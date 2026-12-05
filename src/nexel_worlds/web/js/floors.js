@@ -11,29 +11,7 @@
 // A server from before blocks says `roofs`, not `floors`: each of its roof tiles is shown as a roof block a storey
 // over its ground; nobody stands on those (FLOORS false).
 let FLOORS = false;
-const Floors = (() => {
-  const STOREY = RULES.storey, K = .03;
-  let ver = 0, over = {key: "-", z: 99, tiles: new Set()};
-  const colOf = (x, y) => { const b = blockOf(x, y); return b && b.built ? b.built.get((y - b.by * B) * B + (x - b.bx * B)) : undefined; };   // z -> [kind, the char of what stands on it]
-  const get = (x, y, z) => { const c = colOf(x, y); return c ? c.get(z) : undefined; };
-  function put(b, i, z, kind, ch) { let c = b.built.get(i); if (!c) b.built.set(i, c = new Map()); c.set(z, [kind, ch === " " ? "" : ch || ""]); }
-  function set(x, y, z, kind, ch) {
-    const t = tileIdx(x, y); if (!t) return;
-    if (!t[0].built) t[0].built = new Map();
-    const c = t[0].built.get(t[1]);
-    if (kind) put(t[0], t[1], z, kind, ch); else if (c) { c.delete(z); if (!c.size) t[0].built.delete(t[1]); }
-    ver++;
-  }
-  function load(b, d) {                               // a region's blocks (an old server's roof tiles: a storey over their ground)
-    const had = !!(b.built && b.built.size); b.built = new Map();
-    for (const [i, z, kind, ch] of d.floors || []) put(b, i, z, kind, ch);
-    for (const i of d.roofs || []) put(b, i, b.lv[i].charCodeAt(0) - SEA + STOREY, "roof", "");
-    if (had || b.built.size) ver++;   // (a block with nothing built, come in: nothing built changed: no new version, which makes the HD look's whole land again)
-  }
-  // The built cells of the tile's column (cells.js: what you walk on is the land and these): all of them, by height; is there one at z?
-  const cells = (x, y) => (FLOORS && colOf(x, y)) || null, built = (x, y, z) => { const c = FLOORS && colOf(x, y); return !!c && c.has(z); };
-  // What stands at height z of the tile: on a built block, what was put on it; on the land, the tile's own
-  const thingAt = (x, y, z) => { const c = get(x, y, z); return c ? c[1] : z === groundAt(x, y) ? combAt(x, y) || "" : ""; };
+const floorsFits = ({STOREY, get, thingAt}) => {
   // Why a piece cannot go somewhere, by code (fits, Build.landFits, the stairs' and the ladder's: climbing.js), and its
   // few words. The game reads the code, never the words: UNHELD, nothing holds it yet (nothing beside it, built or
   // planned; stairs with nothing higher beside them), is drawn as a dotted box and said nothing in build mode (build.js hint)
@@ -53,7 +31,10 @@ const Floors = (() => {
     if (z - under === STOREY && tileOf(on).holds) return null;
     return Object.values(DIRV).some(([dx, dy]) => solidAt(x + dx, y + dy, z) || planned(x + dx, y + dy, z)) ? null : "no_wall";
   }
+  return {WHY, UNHELD, no, fits};
+};
 
+const floorsStand = ({colOf}) => {
   // The height a body is drawn at on a tile: the land's, or, where something is built, its own (yours: caves.js keeps
   // it as the server does; the others': the server says), where it stood a step ago, or where a step would land it
   function standOf(p, x, y) {
@@ -67,32 +48,10 @@ const Floors = (() => {
   // a body between two tiles: [ax, ay, bx, by, and their grounds for it] (jump.js, climbing.js, relief.js: once, here)
   const between = (p) => { const ax = Math.floor(p.x), ay = Math.floor(p.y), bx = Math.ceil(p.x), by = Math.ceil(p.y); return [ax, ay, bx, by, standOf(p, ax, ay), standOf(p, bx, by)]; };
   const rise = (p) => { const x = Math.round(p.x), y = Math.round(p.y); return FLOORS && colOf(x, y) ? standOf(p, x, y) - standAt(x, y) : 0; };   // how far over the land it stands
+  return {standOf, between, rise};
+};
 
-  // What is over your head: with a block over you, the lowest one over your height on your tile or the next (on the
-  // steps, the floor you are climbing to), and every tile that goes on from yours with a block that high or higher
-  // Whose window it is, the cell the view opens for: your body's; in build mode the cursor's cell (#465: "the block
-  // selection becomes the player's x-ray"), so in the open nothing is cut and under a roof the room opened is the cursor's
-  const eye = () => { if (Build.on && Build.S.at) return {x: Build.S.at.x, y: Build.S.at.y, z: Build.level()}; const P = HdLevel.place; return P && !P.free ? {x: P.tx, y: P.ty, z: P.L} : null; };
-  function mine() {
-    const s = eye(), key = s ? [s.x, s.y, s.z, ver].join() : "";   // (where your body is: hd_level.js place)
-    if (key === over.key) return over;
-    const zs = (x, y) => { const c = colOf(x, y); return c ? [...c.keys()] : []; }, tiles = new Set();
-    let z = 99;
-    if (s && zs(s.x, s.y).some((v) => v > s.z)) for (const [dx, dy] of [[0, 0], ...Object.values(DIRV)]) for (const v of zs(s.x + dx, s.y + dy)) if (v > s.z && v < z && !((dx || dy) && stands(s.x + dx, s.y + dy, v, s.z))) z = v;   // (a wall of blocks beside you is not over your head: it stands on your floor, #457)
-    const line = z < 99 ? [[s.x, s.y]] : [];
-    if (line.length) tiles.add(s.x + "," + s.y);
-    for (let i = 0; i < line.length && i < 900; i++) for (const [dx, dy] of Object.values(DIRV)) {
-      const x = line[i][0] + dx, y = line[i][1] + dy, k = x + "," + y;
-      if (!tiles.has(k) && zs(x, y).some((v) => v >= z)) { tiles.add(k); line.push([x, y]); }
-    }
-    return (over = {key, z, tiles});
-  }
-  // How much of what is at height z of the tile is drawn: over you, or over the cursor's floor, as the view has it
-  // (cut away: none of it)
-  const alpha = (x, y, z) => (mine().tiles.has(x + "," + y) && z >= over.z ? 0 : 1);      // (in build mode too: the cursor's level alone cuts nothing, #465)
-  // A step of a flight, painted (climbing.js: its own picture). Planks and a roof are data the land's painter lays: hd_things.js block
-  // (drawn with the land, not on a 2D canvas here)
-  function cell(kind, x, y, z, sx, sy, S, a) { return Climb.drawStep(x, y, z, sx(x), syUp(sy, y, shOf(z) * zoom), a); }
+const floorsIntent = ({STOREY, get, fits, no, colOf}) => {
   // What a click or a key means with a block in hand, or on a tile whose ground at your height is a built block
   // (intent.js asks first): said in a few words, with what does it. Nothing: the ground's own (intent.js goes on)
   function intent(p, shift) {
@@ -131,6 +90,62 @@ const Floors = (() => {
     if (shift) return {text: c[0] === "roof" ? "Take the roof block" : c[0] === "stairs" ? "Take up the step" : c[0] === "glass" ? "Take the glass" : "Take up the planks", z, ground: Math.abs(z - h) <= 1 || !get(p.x, p.y, z - 1), run: (d) => act("dig", {dir: d, z})};
     return {text: "Walk here", walk: true, run: () => act("move_to", {x: p.x, y: p.y, z})};
   }
+  return intent;
+};
+
+const Floors = (() => {
+  const STOREY = RULES.storey, K = .03;
+  let ver = 0, over = {key: "-", z: 99, tiles: new Set()};
+  const colOf = (x, y) => { const b = blockOf(x, y); return b && b.built ? b.built.get((y - b.by * B) * B + (x - b.bx * B)) : undefined; };   // z -> [kind, the char of what stands on it]
+  const get = (x, y, z) => { const c = colOf(x, y); return c ? c.get(z) : undefined; };
+  function put(b, i, z, kind, ch) { let c = b.built.get(i); if (!c) b.built.set(i, c = new Map()); c.set(z, [kind, ch === " " ? "" : ch || ""]); }
+  function set(x, y, z, kind, ch) {
+    const t = tileIdx(x, y); if (!t) return;
+    if (!t[0].built) t[0].built = new Map();
+    const c = t[0].built.get(t[1]);
+    if (kind) put(t[0], t[1], z, kind, ch); else if (c) { c.delete(z); if (!c.size) t[0].built.delete(t[1]); }
+    ver++;
+  }
+  function load(b, d) {                               // a region's blocks (an old server's roof tiles: a storey over their ground)
+    const had = !!(b.built && b.built.size); b.built = new Map();
+    for (const [i, z, kind, ch] of d.floors || []) put(b, i, z, kind, ch);
+    for (const i of d.roofs || []) put(b, i, b.lv[i].charCodeAt(0) - SEA + STOREY, "roof", "");
+    if (had || b.built.size) ver++;   // (a block with nothing built, come in: nothing built changed: no new version, which makes the HD look's whole land again)
+  }
+  // The built cells of the tile's column (cells.js: what you walk on is the land and these): all of them, by height; is there one at z?
+  const cells = (x, y) => (FLOORS && colOf(x, y)) || null, built = (x, y, z) => { const c = FLOORS && colOf(x, y); return !!c && c.has(z); };
+  // What stands at height z of the tile: on a built block, what was put on it; on the land, the tile's own
+  const thingAt = (x, y, z) => { const c = get(x, y, z); return c ? c[1] : z === groundAt(x, y) ? combAt(x, y) || "" : ""; };
+  const {WHY, UNHELD, no, fits} = floorsFits({STOREY, get, thingAt});
+
+  const {standOf, between, rise} = floorsStand({colOf});
+
+  // What is over your head: with a block over you, the lowest one over your height on your tile or the next (on the
+  // steps, the floor you are climbing to), and every tile that goes on from yours with a block that high or higher
+  // Whose window it is, the cell the view opens for: your body's; in build mode the cursor's cell (#465: "the block
+  // selection becomes the player's x-ray"), so in the open nothing is cut and under a roof the room opened is the cursor's
+  const eye = () => { if (Build.on && Build.S.at) return {x: Build.S.at.x, y: Build.S.at.y, z: Build.level()}; const P = HdLevel.place; return P && !P.free ? {x: P.tx, y: P.ty, z: P.L} : null; };
+  function mine() {
+    const s = eye(), key = s ? [s.x, s.y, s.z, ver].join() : "";   // (where your body is: hd_level.js place)
+    if (key === over.key) return over;
+    const zs = (x, y) => { const c = colOf(x, y); return c ? [...c.keys()] : []; }, tiles = new Set();
+    let z = 99;
+    if (s && zs(s.x, s.y).some((v) => v > s.z)) for (const [dx, dy] of [[0, 0], ...Object.values(DIRV)]) for (const v of zs(s.x + dx, s.y + dy)) if (v > s.z && v < z && !((dx || dy) && stands(s.x + dx, s.y + dy, v, s.z))) z = v;   // (a wall of blocks beside you is not over your head: it stands on your floor, #457)
+    const line = z < 99 ? [[s.x, s.y]] : [];
+    if (line.length) tiles.add(s.x + "," + s.y);
+    for (let i = 0; i < line.length && i < 900; i++) for (const [dx, dy] of Object.values(DIRV)) {
+      const x = line[i][0] + dx, y = line[i][1] + dy, k = x + "," + y;
+      if (!tiles.has(k) && zs(x, y).some((v) => v >= z)) { tiles.add(k); line.push([x, y]); }
+    }
+    return (over = {key, z, tiles});
+  }
+  // How much of what is at height z of the tile is drawn: over you, or over the cursor's floor, as the view has it
+  // (cut away: none of it)
+  const alpha = (x, y, z) => (mine().tiles.has(x + "," + y) && z >= over.z ? 0 : 1);      // (in build mode too: the cursor's level alone cuts nothing, #465)
+  // A step of a flight, painted (climbing.js: its own picture). Planks and a roof are data the land's painter lays: hd_things.js block
+  // (drawn with the land, not on a 2D canvas here)
+  function cell(kind, x, y, z, sx, sy, S, a) { return Climb.drawStep(x, y, z, sx(x), syUp(sy, y, shOf(z) * zoom), a); }
+  const intent = floorsIntent({STOREY, get, fits, no, colOf});
   // a wall of blocks (#457): the blocks that stand on the floor at L, one on the other, up to z, of any kind (shingles as planks: #525, a roof is a block as the others) but a step, which is walked up; wall: one on the tile's own ground, two high or more
   const stands = (x, y, z, L) => { for (let v = L + 1; v <= z; v++) { const c = get(x, y, v); if (!c || c[0] === "stairs") return false; } return true; };
   const wall = (x, y) => { const L = floorAt(x, y); return stands(x, y, L + 2, L); };

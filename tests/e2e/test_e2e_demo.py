@@ -44,6 +44,9 @@ def test_the_demo_plays_and_remembers_the_world(browser, site):
     page.wait_for_function("typeof blocks !== 'undefined' && blocks.size > 0", timeout=90000)       # Pyodide comes from the CDN on first load
     page.wait_for_function("!document.body.classList.contains('booting')", timeout=90000)
     assert "sfx.json" not in asked[:asked.index("py.zip")], "the sounds were asked for before the world had come"
+    # Python's library is the build's own, cut to what the game uses (tools/build_stdlib.py), not Pyodide's whole one:
+    # the build goes without it, silently, when Pyodide's file cannot be had (#486)
+    assert any(re.fullmatch(r"python_stdlib\.\w{10}\.zip", n) for n in asked) and "python_stdlib.zip" not in asked, [n for n in asked if "stdlib" in n]
     # the client is one script and one pack of pictures, each under its own mark (web_bundle.py): a page loaded again
     # after a publish is the new build at once; and the strip at the foot of Wake up went all the way
     names = [n for n in asked if n.startswith("game.")]          # (read by the page itself as it comes, web_bundle.py: no tag of its own)
