@@ -51,6 +51,7 @@ const HdViewSky = (() => {
   return {skyOf, get sk() { return sk; }, get ver() { return skyVer; }};
 })();
 
+// the HD look's share of a frame on the debug screen (f3.js): perf counts it, the look section shows it, the one of HdView
 const HdViewPerf = (() => {
   // the debug screen (f3.js): this look's share of a frame, from one time its text is written to the next
   const PF = {n: 0, drawn: 0, calls: 0, slice: 0, words: 0, ms: 0};
