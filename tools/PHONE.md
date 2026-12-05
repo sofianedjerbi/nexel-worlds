@@ -23,7 +23,7 @@ Two ways: a phone simulated on this Mac (`tools/phone_sim.py`), and the real pho
   no dev tools, so `title,stand,walk,sprint` only, wherever the new player wakes.
 - **The wait's budget** (#10): `python tools/perf_load.py demo --budget --dist DIR --pyodide PY` plays a first visit
   (nothing kept) and a returning one (every file kept) into the world, on 4G at CPU x7.5 (the mid phone), and exits 1
-  when one is over `BUDGET` (`perf_load.py`): a returning player in the world in 6 s, a first visit in 10 s, the first
+  when one is over `BUDGET` (`perf_load.py`): a returning player in the world in 6 s, a first visit in 10.5 s, the first
   screen's bar never still for a second. DIR is a build with Pyodide's files on the measured line
   (`DEMO_PYODIDE=/pyodide/ python tools/build_pages.py DIR`), PY a folder holding them as the CDN sends them
   (`pyodide.mjs`, `pyodide.asm.mjs`, `pyodide.asm.wasm`, `pyodide-lock.json`, `python_stdlib.zip`, each with its

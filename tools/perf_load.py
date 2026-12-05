@@ -34,8 +34,9 @@ from perf_serve import LINES, serve  # noqa: E402
 # stands still. `island`: the title's island shown; read and printed, held by `--budget` once #486 brings it under.
 # Read on 2026-11-29 (three runs, the Mac busy): back 4.7 s, first 10.3 to 11.0 s, bar 0.3 to 0.4 s, island 3.1 s.
 # On 2026-12-05, Python's library cut to what the game loads (1473 KB to 859, #486), ABAB against main at load 6:
-# first 9.7 and 9.9 s (main 10.2 and 10.4 s), back 4.4 to 5.0 s, bar 0.3 s, island 2.9 s.
-BUDGET = {"back": 6000, "first": 10000, "bar": 1000, "island": 1500}
+# first 9.7 and 9.9 s (main 10.2 and 10.4 s), back 4.4 to 5.0 s, bar 0.3 s, island 2.9 s. A run spreads ~0.7 s on
+# the Mac: the first's budget stands that far over the worst of them.
+BUDGET = {"back": 6000, "first": 10500, "bar": 1000, "island": 1500}
 
 WATCH = """
 window.__perf = {long: [], m: {}, frames: null};

@@ -4,7 +4,7 @@ Pyodide fetches python_stdlib.zip whole before Python starts: 614 files, of whic
 `tools/stdlib_used.txt` is what a played session of the demo had loaded (`perf_load.py demo --join --walk 10
 --modules tools/stdlib_used.txt`, on a build with DEMO_STDLIB=full: the worker's `{t: "modules"}`): only its modules
 are kept, with the packages they are in, and of the old letter codes the few any program may ask for by name
-(KEEP_CODES: a codec is looked up when used, not imported). A module the game imports and the list lacks fails
+(KEEP_CODES: a codec is looked up when used, not imported; not idna, which needs stringprep). A module the game imports and the list lacks fails
 tests/test_bundle.py (every import of every game module the demo loads, those inside a function too, is checked).
 
     python tools/build_stdlib.py full.zip out.zip        (tools/build_pages.py does it, from the copy it keeps in .cache/)
@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 USED = ROOT / "tools" / "stdlib_used.txt"
 KEEP_CODES = {"__init__", "aliases", "utf_8", "utf_8_sig", "ascii", "latin_1", "utf_16", "utf_16_le", "utf_16_be", "utf_32", "utf_32_le", "utf_32_be", "cp437",
-              "cp1252", "iso8859_1", "idna", "punycode", "raw_unicode_escape", "unicode_escape", "hex_codec", "base64_codec", "zlib_codec", "charmap", "undefined"}
+              "cp1252", "iso8859_1", "punycode", "raw_unicode_escape", "unicode_escape", "hex_codec", "base64_codec", "zlib_codec", "charmap", "undefined"}
 
 
 def used() -> set[str]:
