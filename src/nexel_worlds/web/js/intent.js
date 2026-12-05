@@ -75,7 +75,51 @@ function intent0(p, brk, t, c, g, flower, ent, s) {
   const placing = selected && !brk && placeable(selected);
   const hasBlock = !GROUND.has(c) && !(flower && placing);   // building over a flower picks it
   const isMe = p.x === s.x && p.y === s.y;
-  if (ent) {
+  if (ent) return intentOfEnt(ent, brk);
+  const up = Climb.intent(p, brk) || Floors.intent(p, brk);     // (stairs, a ladder; a block in hand, or a built block under what you aim at: climbing.js, floors.js)
+  if (up) return up;
+  // your own tile: something growing under your feet (a flower, a mushroom, a crop) is picked; otherwise pick up items
+  const underfoot = isMe && hasBlock && !SOLID.has(c);
+  if (isMe && !underfoot && !placing)
+    return {text: "Pick up", run: () => act("pick_up", {}), here: true};
+  // placing the selected item
+  if (selected && !brk) { const placed = intentOfPlacing(p, s, c, g, hasBlock, isMe); if (placed) return placed; }
+  const sailing = !!(meObs && meObs.self.sailing);
+  if (c === "V" && !brk && !sailing) return {text: "Board the boat", walk: true, run: () => act("move_to", {x: p.x, y: p.y})};
+  if (sailing && !hasBlock && wet(g)) return {text: "Sail here", walk: true, run: () => act("move_to", {x: p.x, y: p.y})};
+  if (!hasBlock && wet(g) && toolKind(inHand()) === "pickaxe" && brk && g !== ")") return {text: "Dig deeper", run: (d) => act("dig", {dir: d, with: inHand()})};
+  if (!sailing && !hasBlock && wet(g) && !placingItem()) return {text: "Swim here", walk: true, run: () => act("move_to", {x: p.x, y: p.y})};
+  if (sailing && !hasBlock && WALKABLE_GROUND.has(g)) return {text: "Go ashore", walk: true, run: () => act("move_to", {x: p.x, y: p.y})};
+  if (hasBlock) {
+    if ((c === "C" || c === "q") && !brk) return {text: c === "q" ? "Open basket" : "Open chest", run: () => openChest(actTarget || p)};      // (its window: chest.js)
+    if (c === "e" && !brk) return {text: troughAt.has(p.x + "," + p.y) ? "Trough: feeds animals nearby" : "Empty trough: fill it with hay",
+      run: (d) => act("take", {dir: d})};
+    if (c === "Y" && !brk) return {text: "Well: fills watering cans", info: true};
+    if (c === "J" && !brk) return {text: "Coop: hens lay here", info: true};
+    if (c === "m" && !brk) return {text: "Picnic blanket: food fills you more", info: true};
+    if ((c === "?" || c === "!") && !brk) return {text: "Read", run: (d) => act("read_sign", {dir: d})};
+    if (c === "X" && !brk) return {text: mailAt.has(p.x + "," + p.y) ? "Read mail" : "Mailbox", run: () => openMailPanel(actTarget)};
+    if (BED_FACE[c] && !brk) return {text: "Sleep", run: sleepIn};
+    if (worksOf(c) && !brk) return worksOffer(p);      // (a furnace, a campfire: its window, works.js)
+    if (c === "&" && !brk) return {text: "Craft", run: () => openCraft()};
+    const crop = cropSpecies(p.x, p.y);
+    const text = c === "w" ? `Harvest ${crop}` : c === '"' ? `Uproot ${crop}` : c === ";" ? `Uproot ${crop} sprout` : HARVEST[c] || (TORCH_AT[c] ? "Take down torch" : label(CH[c]));
+    if (brk === GATHER.includes(c)) return {text: label(CH[c]), info: true, quiet: true};      // (E takes nothing apart; what is picked is E's, not X's)
+    const tool = TOOL_FOR[c], w = inHand(), k = toolKind(w);      // (k: what the tool in hand is, any tier of it: vocab.js)
+    const needs = tileOf(c).needs, Name = label(CH[c]).replace(/^./, (l) => l.toUpperCase());      // (what cannot be dug by hand at all: ore)
+    if (needs && k !== needs) return {text: bestTool(needs) ? `${Name}: hold your ${needs}` : `${Name}: needs a ${needs}`, ok: false};
+    const how = tool && k !== tool ? " (slow)" : "";
+    return {text: text + how, gather: !brk, run: (d) => act("dig", w ? {dir: d, with: w} : {dir: d})};
+  }
+  if (wet(g)) return {text: label(CH[g]), info: true};
+  if (brk) {
+    const takeUp = {_: "Take up the path", n: "Take up the floor", ":": "Take up the bridge"}[g];
+    if (takeUp) return {text: takeUp, ground: true, run: (d) => act("dig", {dir: d})};      // (ground: a click there walks, clickTile; X takes it up)
+  }
+  return {text: "Walk here", walk: true, run: () => act("move_to", {x: p.x, y: p.y})};
+}
+// intent0's answer for a body aimed at (always one)
+function intentOfEnt(ent, brk) {
     const who = ent.e.name || ent.e.kind, w = inHand(), weapon = w && RULES.weapons[w] ? w : null;
     if (ent.e.kind !== "agent" && selected === "name_tag" && !brk)       // a name tag in hand: its name (ask.js)
       return {ent, text: ent.e.name ? `Rename ${ent.e.name}` : `Name the ${label(ent.e.kind)}`, reach: "animal", diag: true, run: () => nameAnimal(ent.e)};
@@ -99,15 +143,9 @@ function intent0(p, brk, t, c, g, flower, ent, s) {
     }
     return {ent, text: weapon ? `Attack ${who}` : `Punch ${who}`, reach: "melee", diag: true, attack: true,      // X hits (a left click)
       run: () => act("attack", weapon ? {target: ent.e.id, with: weapon} : {target: ent.e.id})};
-  }
-  const up = Climb.intent(p, brk) || Floors.intent(p, brk);     // (stairs, a ladder; a block in hand, or a built block under what you aim at: climbing.js, floors.js)
-  if (up) return up;
-  // your own tile: something growing under your feet (a flower, a mushroom, a crop) is picked; otherwise pick up items
-  const underfoot = isMe && hasBlock && !SOLID.has(c);
-  if (isMe && !underfoot && !placing)
-    return {text: "Pick up", run: () => act("pick_up", {}), here: true};
-  // placing the selected item
-  if (selected && !brk) {
+}
+// intent0's answer for the item in hand with E, or nothing when it has none there (intent0 goes on)
+function intentOfPlacing(p, s, c, g, hasBlock, isMe) {
     const it = selected, block = PLACEABLE_BLOCK[it];
     if (worksOf(c) && it !== "torch") return worksOffer(p);      // (a furnace, a campfire: what goes in is chosen in its window)
     // containers first: clicking a chest, basket or trough with anything selected puts it in (`uses`: what you hold
@@ -159,40 +197,6 @@ function intent0(p, brk, t, c, g, flower, ent, s) {
       : {text: "Water crop", run: (d) => act("water", {dir: d, with: "watering_can"})};
     if (it === "watering_can" && !hasBlock && WALKABLE_GROUND.has(g) && !isMe)       // a full can poured out on open ground: water that runs (sim/waters.py)
       return meObs && (meObs.self.can ?? RULES.can_size) >= RULES.can_size ? {text: "Pour water", run: (d) => act("water", {dir: d, with: "watering_can", pour: true})} : {text: "Pouring takes a full can", ok: false};
-  }
-  const sailing = !!(meObs && meObs.self.sailing);
-  if (c === "V" && !brk && !sailing) return {text: "Board the boat", walk: true, run: () => act("move_to", {x: p.x, y: p.y})};
-  if (sailing && !hasBlock && wet(g)) return {text: "Sail here", walk: true, run: () => act("move_to", {x: p.x, y: p.y})};
-  if (!hasBlock && wet(g) && toolKind(inHand()) === "pickaxe" && brk && g !== ")") return {text: "Dig deeper", run: (d) => act("dig", {dir: d, with: inHand()})};
-  if (!sailing && !hasBlock && wet(g) && !placingItem()) return {text: "Swim here", walk: true, run: () => act("move_to", {x: p.x, y: p.y})};
-  if (sailing && !hasBlock && WALKABLE_GROUND.has(g)) return {text: "Go ashore", walk: true, run: () => act("move_to", {x: p.x, y: p.y})};
-  if (hasBlock) {
-    if ((c === "C" || c === "q") && !brk) return {text: c === "q" ? "Open basket" : "Open chest", run: () => openChest(actTarget || p)};      // (its window: chest.js)
-    if (c === "e" && !brk) return {text: troughAt.has(p.x + "," + p.y) ? "Trough: feeds animals nearby" : "Empty trough: fill it with hay",
-      run: (d) => act("take", {dir: d})};
-    if (c === "Y" && !brk) return {text: "Well: fills watering cans", info: true};
-    if (c === "J" && !brk) return {text: "Coop: hens lay here", info: true};
-    if (c === "m" && !brk) return {text: "Picnic blanket: food fills you more", info: true};
-    if ((c === "?" || c === "!") && !brk) return {text: "Read", run: (d) => act("read_sign", {dir: d})};
-    if (c === "X" && !brk) return {text: mailAt.has(p.x + "," + p.y) ? "Read mail" : "Mailbox", run: () => openMailPanel(actTarget)};
-    if (BED_FACE[c] && !brk) return {text: "Sleep", run: sleepIn};
-    if (worksOf(c) && !brk) return worksOffer(p);      // (a furnace, a campfire: its window, works.js)
-    if (c === "&" && !brk) return {text: "Craft", run: () => openCraft()};
-    const crop = cropSpecies(p.x, p.y);
-    const text = c === "w" ? `Harvest ${crop}` : c === '"' ? `Uproot ${crop}` : c === ";" ? `Uproot ${crop} sprout` : HARVEST[c] || (TORCH_AT[c] ? "Take down torch" : label(CH[c]));
-    if (brk === GATHER.includes(c)) return {text: label(CH[c]), info: true, quiet: true};      // (E takes nothing apart; what is picked is E's, not X's)
-    const tool = TOOL_FOR[c], w = inHand(), k = toolKind(w);      // (k: what the tool in hand is, any tier of it: vocab.js)
-    const needs = tileOf(c).needs, Name = label(CH[c]).replace(/^./, (l) => l.toUpperCase());      // (what cannot be dug by hand at all: ore)
-    if (needs && k !== needs) return {text: bestTool(needs) ? `${Name}: hold your ${needs}` : `${Name}: needs a ${needs}`, ok: false};
-    const how = tool && k !== tool ? " (slow)" : "";
-    return {text: text + how, gather: !brk, run: (d) => act("dig", w ? {dir: d, with: w} : {dir: d})};
-  }
-  if (wet(g)) return {text: label(CH[g]), info: true};
-  if (brk) {
-    const takeUp = {_: "Take up the path", n: "Take up the floor", ":": "Take up the bridge"}[g];
-    if (takeUp) return {text: takeUp, ground: true, run: (d) => act("dig", {dir: d})};      // (ground: a click there walks, clickTile; X takes it up)
-  }
-  return {text: "Walk here", walk: true, run: () => act("move_to", {x: p.x, y: p.y})};
 }
 // walk next to the target (closest free side) if needed, then act facing it
 // Do it, right here: no walking to the target (getting close is up to you). How far each kind of thing is reached: reach(),
