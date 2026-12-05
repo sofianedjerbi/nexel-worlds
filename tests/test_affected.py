@@ -88,6 +88,31 @@ def test_on_the_real_repo_known_files_ask_for_their_tests():
     assert "tests/test_devtools.py" in unit and "tests/e2e/test_e2e_world.py" in e2e
 
 
+def test_the_texts_a_script_writes():
+    js = 'const a = {text: "Hang torch"}, b = `Place ${label(it)} here`, c = "Place " + n, d = "Jump", e = "HdLook";\n' \
+         "// \"Said only in a comment\"\nconst f = 'Pick up', g = `Roll up rug`;"
+    assert A.texts_of(js) == {"Hang torch", "Place ", "Pick up", "Roll up rug"}
+
+
+def test_a_js_change_asks_for_the_tests_that_check_a_text_it_writes(tmp_path):
+    """#658: intent.js's labels changed ("Hang torch", "Place ..."): the tests that read them (torch, menu, climb, build)
+    name none of its globals, and none of them ran. A text of it a test's string starts with asks for that test; a word
+    of it in the test's own words does not."""
+    r = repo(tmp_path, {"src/nexel_worlds/web/js/intent.js": 'const intentOf = (it) => it === "torch" ? {text: "Hang torch"} : {text: `Place ${it}`};\n',
+                        "tests/e2e/test_e2e_torch.py": 'def test_a(g):\n    assert "Hang torch" in g.actions()\n',
+                        "tests/e2e/test_e2e_ladder.py": "def test_b(g):\n    g.wait(\"$('prompts').innerText.includes('Place ladder')\")\n",
+                        "tests/e2e/test_e2e_walk.py": 'def test_c(g):\n    """Place it, then hang torch."""\n    g.walk("Placed")\n'})
+    assert A.affected(["src/nexel_worlds/web/js/intent.js"], r)[0] == ["tests/e2e/test_e2e_ladder.py", "tests/e2e/test_e2e_torch.py"]
+
+
+def test_on_the_real_repo_intent_js_asks_for_the_tests_of_its_labels():
+    e2e = A.affected(["src/nexel_worlds/web/js/intent.js"], ROOT)[0]
+    for t in ("torch", "menu", "climb", "land_blocks", "buildghost"):
+        assert f"tests/e2e/test_e2e_{t}.py" in e2e, t
+    for f in ("tools/build_stdlib.py", "tools/stdlib_used.txt", "tools/build_pages.py"):
+        assert "tests/e2e/test_e2e_demo.py" in A.affected([f], ROOT)[0], f
+
+
 def test_the_sound_pipeline_asks_for_every_test_that_plays_sound(tmp_path):
     """The sounds made again (tools/build_audio.py, music/**, the CI workflow that builds them): the tests that play
     sound are those audio.js asks for, also when audio.js itself did not change (#47: a sound test did not run)."""

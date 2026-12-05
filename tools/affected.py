@@ -7,7 +7,9 @@ Printed: the e2e test files to run (and the unit test files), one a line. The ma
 - a web/js file: the e2e tests whose text names one of the globals it makes (top-level const/let/var/function/class,
   window.X =; names of 4 letters or more, or a module's of 3: Nyx) or the file itself ("hd_sun.js": in its code or in its
   words, a docstring's "tool_art.js draws each" is the test saying whose work it checks, #563); an hd*.js or vox_*.js file: and every
-  test_e2e_hd*.py; and the unit tests naming the file (a vox_* file: those naming vox_, test_vox_layer.py); a part of
+  test_e2e_hd*.py; and the e2e tests that check a text it writes (a string of it that starts with a capital and has
+  two words, "Hang torch", or a template's head, `Place ${...}`: a test's string that starts with it, #658: intent.js's
+  labels ran none of the torch, menu, climb and build tests); and the unit tests naming the file (a vox_* file: those naming vox_, test_vox_layer.py); a part of
   another (its globals used by that one file alone: hd_cards.js's HdCards by hd_things.js, build_do.js's by build.js):
   and what that file selects (the tests name the whole: a part's change ran none of them); a script that all of this
   gives no browser test (race_list.js: no test names it or RaceList, and races.js, wear.js and others use it): what the
@@ -35,6 +37,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from affected_js import checks, code_js, globals_of, mentions, texts_of  # noqa: F401  (globals_of: its tests)
+
 ROOT = Path(__file__).resolve().parent.parent
 JS = "src/nexel_worlds/web/js/"
 E2E = "tests/e2e/"
@@ -57,24 +61,7 @@ DEMO_BUILD = ("tools/build_pages.py", "tools/build_stdlib.py", "tools/stdlib_use
 DEMO_TESTS = (E2E + "test_e2e_demo.py", "tests/test_bundle.py")
 # how every script of the page is named and loaded: a change to it runs every browser test (as ci.yml does for how they are dealt out)
 PAGE_LOAD = ("src/nexel_worlds/web/index.html", "src/nexel_worlds/web/scripts.txt", "src/nexel_worlds/web_bundle.py")
-TOP = re.compile(r"^(?:const|let|var)\s+([A-Za-z_$][\w$]*)|^(?:async\s+)?function\*?\s+([A-Za-z_$][\w$]*)|^class\s+([A-Za-z_$][\w$]*)"
-                 r"|^window\.([A-Za-z_$][\w$]*)\s*=|^(?:const|let|var)\s+\{([^}]*)\}\s*=", re.M)
 
-
-def globals_of(text: str) -> set[str]:
-    """The names a plain script makes global (its top-level declarations), 4 letters or more, or a module's name of 3 (Nyx:
-    capitalised, not a constant like IMG)."""
-    out = set()
-    for m in TOP.finditer(text):
-        if m.group(5):
-            out |= {n.split(":")[-1].strip() for n in m.group(5).split(",")}
-        else:
-            out.add(next(g for g in m.groups() if g))
-    return {n for n in out if len(n) >= 4 or re.fullmatch(r"[A-Z][a-z][a-z0-9]", n)}
-
-
-def mentions(text: str, names) -> list[str]:
-    return [n for n in names if n in text and re.search(r"(?<![\w$])" + re.escape(n) + r"(?![\w$])", text)]   # (in it at all, first: the quick look)
 
 
 def named(text: str, filename: str) -> bool:
@@ -136,14 +123,6 @@ def users(stem: str, root: Path) -> tuple[list[str], str]:
     return [f"{E2E}{s}.py" for s in sorted(seen) if s.startswith("test_e2e_")], "imports it"
 
 
-JS_NOTE = re.compile(r"//.*$|/\*[\s\S]*?\*/", re.M)
-
-
-def code_js(text: str) -> str:
-    """A script without its comments: the names it uses, not those its comments say."""
-    return JS_NOTE.sub("", text)
-
-
 def code(text: str) -> str:
     """A test's text without its docstrings and comments: the names it uses, not the words it says ("said", "xray")."""
     return NOTE.sub("", DOC.sub("", text))
@@ -202,8 +181,10 @@ def affected(changed, root: Path = ROOT, why=None, within=frozenset()):
                     if E2E + t in E:
                         add(e2e, E2E + t, f"{name}: what the pointer names")
             names = globals_of(read(root / f)) if (root / f).exists() else set()
+            words = texts_of(read(root / f)) if (root / f).exists() else set()
             for t, text in E.items():
                 hit = mentions(text, names) or ([name] if named(said[t], name) else [])   # (its file's name, in the test's words too)
+                hit = hit or [f'"{w}"' for w in checks(text, words)]                     # (a text it writes, checked by the test)
                 if hit:
                     add(e2e, t, f"{name}: {hit[0]}")
             for t, text in U.items():
