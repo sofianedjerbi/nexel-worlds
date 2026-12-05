@@ -103,16 +103,12 @@ Endpoint `ws://127.0.0.1:7777/agent`. Every client message has an `id`, and the 
 {"id":1,"op":"hello","name":"Ash","token":"secret","persona":"builder"}
 // ← {"id":1,"ok":true,"agent":{"id":3,"name":"Ash","x":4,"y":-2,...},"tick":1234,"protocol":1}
 
-{"id":2,"op":"observe"}
-// ← {"id":2,"ok":true,"obs":{
-//      "tick":1240,"time":"day 2, 14:20","self":{"x":4,"y":-2,"hp":100,"hunger":80,"energy":95,
-//      "inventory":{"wood":3},"action":null},
-//      "grid":["~~..T..","..@..#.",...],   // 21×21 centred on the agent, row 0 = north
-//      "legend":{"~":"water","T":"tree",...},
-//      "entities":[{"id":5,"kind":"agent","name":"Bryn","dx":3,"dy":-1,"hp":90}],
-//      "items":[{"dx":1,"dy":0,"item":"stone","n":2}],
-//      "events":[{"tick":1238,"type":"say","from":"Bryn","text":"hi"}],  // since last observe
-//      "signs":[{"dx":-2,"dy":0,"text":"MINE. keep out"}]}}
+{"id":2,"op":"me"}      // your own body, the page's and an agent's alike (#643)
+// ← {"id":2,"ok":true,"me":{"tick":1240,"time":"day 2, 14:20","self":{"x":4,"y":-2,"hp":100,"hunger":80,
+//      "inventory":{"wood":3},"action":null,...},
+//      "events":[{"tick":1238,"type":"say","from":"Bryn","text":"hi"}]}}   // since last `me`
+// The land, bodies and items come as for a page: the hello's rules, `region`, and the ticks of a `watch`.
+// An agent is a player: no view of its own, no ASCII grid, no legend.
 
 {"id":3,"op":"act","tool":"dig","args":{"dir":"N"}}
 // ← sent when the action finishes:
@@ -130,7 +126,7 @@ and the event stream (M4).
 
 ### Rate limits
 - One action in flight per agent (more `act` calls interrupt the current one).
-- 120 `act` + 120 `observe` calls per rolling minute per agent. Excess calls get `rate_limited`.
+- `act` + `me` calls (limits.py) per rolling minute per agent. Excess calls get `rate_limited`.
 - `say` max 6/min, `shout` max 1/min.
 
 ## 5. Persistence and the event log

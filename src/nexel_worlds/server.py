@@ -186,11 +186,6 @@ class GameServer(Views, Ticking):
                         reply(mid, False, error="rate_limited", detail=f"me: {LIMITS['me'][0]}/min")
                         continue
                     reply(mid, me=self.sim.me(agent))
-                elif op == "observe":
-                    if not limits.allow("observe"):
-                        reply(mid, False, error="rate_limited", detail="observe: 120/min")
-                        continue
-                    reply(mid, obs=self.sim.observe(agent))
                 elif op == "act":
                     tool, args = str(msg.get("tool", "")), msg.get("args") or {}
                     if not isinstance(args, dict):
@@ -238,7 +233,7 @@ class GameServer(Views, Ticking):
                     reply(mid, recipes={k: {"inputs": r.inputs, "output": r.output, "station": r.station,
                                             "ticks": r.ticks} for k, r in RECIPES.items()})
                 else:
-                    reply(mid, False, error="unknown_op", detail="ops: hello, observe, act, hold, watch, region, tools, recipes, metrics, ping")
+                    reply(mid, False, error="unknown_op", detail="ops: hello, me, act, hold, watch, region, tools, recipes, metrics, ping")
         finally:
             self.spectators.pop(out, None); self.players.pop(out, None); self.behind.discard(out); self.agent_watch.discard(out)   # (its stream, if it watched)  # noqa: E702
             if self.driver is ws:                                 # (a driver gone: the world back on the wall's clock, never left frozen)
