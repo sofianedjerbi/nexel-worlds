@@ -47,6 +47,7 @@ jump.js
 leap.js
 body_place.js
 characters.js
+characters_person.js
 hold_art.js
 held.js
 bubbles.js
