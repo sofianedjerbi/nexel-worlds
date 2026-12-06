@@ -68,6 +68,7 @@ def test_alone_the_night_passes_as_you_lie_down(world):
     assert sim.tick % DAY_TICKS < 20 and not sim.is_night(), sim.tick      # the morning of the next day
     assert sim.world.tick == sim.tick
     assert events(a, "down")[0]["players"] == 1 and len(events(a, "passed")) == 1
+    assert events(a, "down")[0]["z"] == sim.world.stands(a.x + 1, a.y), events(a, "down")   # (a land bed: its height, #676)
     assert not sim.lying
 
 
@@ -193,6 +194,9 @@ def test_a_bed_upstairs_over_a_bed_on_the_land_is_slept_in(world):
     assert sim.height(a) == z0 + 5 and sim.world.block(x, y) == "bed", (sim.height(a), sim.world.block(x, y))
     act = lie(sim, a)
     assert act.result["ok"] and act.result["slept"] is True and a.spawn == [x, y, z0 + 5], str((act.result, a.spawn))
+    down = events(a, "down")
+    assert [(e["dx"] + a.x, e["dy"] + a.y, e["z"]) for e in down] == [(x, y, z0 + 5)], down   # (the one upstairs, told
+    #                                                     apart from the land's bed on its tile by its height: #676)
 
 
 def test_after_dying_you_wake_beside_a_land_bed_at_its_height_wherever_you_died(world):
