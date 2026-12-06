@@ -119,42 +119,18 @@ const VoxStyle = (() => {
     // the sprites (vox_style_sprites.js) and the light of your space (vox_style_glow.js)
     const SPR = VoxStyleSprites.create({projTo, PJ, up: cfg.up, get wmap() { return wmap; }, get wrim() { return wrim; }});
     const GLOW = VoxStyleGlow.create({get gl() { return gl; }, get stx() { return stx; }, near, sameN, get space() { return space; }});
-    function draw(v) {
-      fno++;
-      if (!start()) return was ? false : null; GLOW.light(v.t || 0, v.way || null);   // (false: lost, none given yet: the host keeps its last picture, hd.js lost; null: no WebGL 2 at all)
-      const t0 = performance.now(), L = v.light, RW = v.w, RH = v.h, W = v.water, sized = el.width !== RW || el.height !== RH;
-      if (sized) { el.width = RW; el.height = RH; }
-      const {m, eye} = matrix(v); if (!sameN(m, 16, lastM, 16) || lastB[0] !== (v.bend || 0) || lastB[1] !== v.at[1]) mver++; lastM = m; lastB = [v.bend || 0, v.at[1]]; const lamp = gp(...v.at), hr = typeof v.hour === "function" ? v.hour() : v.hour;   // (mver: goes up when where a place is drawn (at) changes: marks drawn from it are kept till then)
-      // what this frame is made of, before anything is sent: the ghosts and the moving shadows (view.ghosts: [[x, y, box]...], made each frame), the sprites, every number the painter takes
-      const gh = GW[lastG === GW[0] ? 1 : 0], sd = DW[lastD === DW[0] ? 1 : 0]; gh.n = sd.n = 0; for (const g of v.ghosts || []) land.model(g[0], g[1], g[2], g[2].shade ? sd : gh);   // (into the writer the last frame drawn is not in: GW, DW)
-      const mef = (v.sprites || []).find((s) => s.top), mf = mef && project(m, mef.x, mef.y, mef.z), mp = mf && [(mf[0] * .5 + .5) * RW, (.5 - mf[1] * .5) * RH], disc = mp ? [mp[0], RH - mp[1] + 1, 12] : [0, 0, 0];   // (the disc round you: what covers you is seen through there only)
-      // (the window's cut sides (vox_style_glsl.js PORT): view.edge "A" crisp, a brown line and a shade; "B" the kept land fading in steps; "C" a shade on your floor)
-      const pw = [{A: 1, B: 2, C: 3}[v.edge] || 2, 0, 1, 0];
-      const wup = !!(W && W.canvas && W.canvas.width && wet && (!wat || (W.ver !== undefined ? W.ver !== wat[5] : Math.abs((v.t || 0) - wat[4]) > .1 || !v.t)));   // (the water's picture: when the host made a new one (ver), ten times a second; with no water in the land, never)
-      const wv = W && W.canvas && W.canvas.width && wet ? (wup ? [W.x, W.y, W.canvas.width, W.canvas.height] : wat.slice(0, 4)) : [0, 0, 0, 0];
+    // draw's x-ray window for this frame: its boxes (W_), how open it is (wxr) -> the level of the land round your hole and the px a level of it
+    function windowOf(v) {
       const own = (v.own || []).filter((b) => (v.sky || !b[4]) && !winL.some((t) => t[0] === b[0] && t[1] === b[1] && t[2] <= b[2] && t[3] > b[2])), winA = (own.length ? winL.concat(own) : winL).filter((t) => v.sky || !t[4]);   // (a tile of your space under the open sky only while land hides you there (v.sky, hd_level.js hides): the shaft you stepped out of had its south wall cut away, its floor drawn where it projects, south of its rim: "a drawer")   // (view.own: boxes that are yours whatever the last land's search found: your tile, where you came from: the window is on you the frame land covers you, not when the search is done)
       const rimz = v.rim === undefined ? v.at[2] - .5 : v.rim, cpx = cfg.up * Math.cos(v.cam.pitch * Math.PI / 180), sn = 16 * Math.sin(v.cam.pitch * Math.PI / 180), per = (t) => Math.max(1, Math.min(48, (rimz - t[3]) * cpx)) / sn, gn = rimz + "," + cpx;
       // (view.rim: the level of the land round your hole. DEPTH: the section over a tile's north edge is as tall as the ground over its ceiling really is, seen from this eye: cpx px a level (8.5 from 58 degrees, hd.js STEEP), 48 px at most (the shader's search, vox_style_glsl.js: 5 levels and more from 58), up to the surface's own line, as the north wall of a dug pit would stand: a room 14 down has a wall 48 px tall over it, one 4 down 8.
       //  not a band of 8 to 20 rows whatever the depth, and half the floor at most: 6 deep and 14 deep would read 1 to 3 deep)
       const wk = winN + "|" + (v.way ? v.way.key : "") + "|" + own.join() + "|" + gn, now = v.t || 0; if (wk !== wKey && (winA.length || wxr <= 0)) { wKey = wk; wmap = new Map(winA.map((t) => [t[0] + "," + t[1], [t[2], t[3]]])); const roofed = (x, y, lv) => { const c = host.column(x, y); return !!c && c.length > 0 && c[c.length - 1] > lv; }; W_.set(v.way && winA.length ? winA.concat([...v.way.on].map(([k, lv]) => { const [x, y] = k.split(",").map(Number); return [x, y, lv, lv + 2]; }).filter((b) => roofed(b[0], b[1], b[2]))) : winA, per); }   // (shut: the last window stays while it fades) (the way's floors under the land only: under the open sky its marks are seen as they are. Along a river in a gorge they would be a path of boxes one tile wide through the bank: slivers of it left standing in the hole)
       { const d = Math.min(.1, Math.max(0, now - wAt)) / .1; wAt = now; wxr = W_.n ? Math.max(0, Math.min(1, wxr + (v.win && winA.length ? d : -d))) : 0; if (v.win && own.length && v.dep > 0) wxr = Math.max(wxr, .5); }   // (a roof over you and the search not done: half its px that very frame, the rest in three: not all of it in one frame, a pop)
-      const ct = cutM && cutM.size ? 1 : 0;   // (the land really cut under it, vox_style_land.js: the window paints no section, no strata on its walls: they are the land's own blocks)
-      wrim = rimz; let S = SPR.list(v, m, mp, lastS); if (!S) { SPR.reset(); S = SPR.list(v, m, mp, lastS); if (!S) return el; }
-      { const fr = cfg.rock ? cfg.rock.from : cfg.levels[1], top = Math.round(v.at[2] - .5 + (v.dep || 0)), cl = (z) => Math.max(cfg.levels[0], Math.min(cfg.levels[1], z)), ws = (lv) => slot("f" + lv + ",0", (px, at, st) => host.paintFront(lv, 0, px, at + (C - cfg.up) * st, st));   // (the window's section: the wall paints of the ground it is cut in, earth and stone (the land's own slots for them): the painter lays their rows over the window's north edge)
-        const e = host.paintFront ? ws(cl(Math.min(top, fr - 1))) : 0, r = host.paintFront ? ws(cl(Math.max(top, fr))) : 0; sectAt = [(e % SL) * C, (e / SL | 0) * C, (r % SL) * C, (r / SL | 0) * C]; }
-      const bd = NOBODY;   // (nobody: a body on the land over the window is not drawn at all, hd.js, so the ground under its feet is not kept one px in two)
-      const un = UB[lastU === UB[0] ? 1 : 0]; ub = un.f; uq = 0;   // (every number the painter takes, into the buffer the last frame drawn is not in)
-      uP(RW); uP(RH); uA(bd); uA(m); uA(eye); uA(lamp); uP(v.bend || 0); uA(L.fogc); uP(L.lr); uP(L.day); uP(L.amb); uP(L.fog[0]); uP(L.fog[1]); uP(L.rim); uP(L.wa ?? .62); uP(v.dep || 0); uP(L.sun ?? 1);
-      uA(L.wtint || Z40); uA(wv); uA(disc); uA(pw); uA(clip); uA(L.clear); uP(L.ca ?? 1); uP(GLOW.sver); uA(GLOW.sorg); uP(wxr); uP(W_.ver); uA(sectAt); uP(rimz); uP(cpx); uP(v.behind || 0); uP(v.under || 0);
-      if (hr) { uP(1); uA(hr.wash); uA(hr.tint || NOTINT); uP(hr.lit ? (hr.lit._v === undefined ? NaN : hr.lit._v) : -1); } else uP(0); un.n = uq;
-      const gSame = sameW(gh, lastG), dSame = sameW(sd, lastD);
-      why = again ? "land" : sized ? "size" : stale || dirty.length ? "paints" : S.un ? "pictures" : wup ? "water" : !gSame ? "ghosts" : !dSame ? "shadows" : !sameN(S.d, S.n, lastS, lastSn) ? "sprites" : !sameW(un, lastU) ? "view " + firstOff(un, lastU) : "";   // (why this frame is drawn again; "": it is the last one)
-      if (!why) { fresh = false; cost = performance.now() - t0; return el; }   // (nothing changed: the picture drawn last frame is this frame's)
-      again = false; fresh = true; lastU = un; lastS = S.d; lastSn = S.n; calls = 0;
-      if (!gSame) { fill(bufs.land, null, cat(far, gh.f.subarray(0, gh.n))); lastG = gh; cnt.ghost = gh.n / N; } if (!dSame) { fill(bufs.shade, null, sd.f.subarray(0, sd.n)); lastD = sd; cnt.shade2 = sd.n / N; }
-      if (wxr > 0) W_.pass(m, lamp, v.bend || 0, RW, RH);
-      const ca = L.ca ?? 1, hw = hr && hr.wash[3] > .004 ? [hr.wash[0] / 255, hr.wash[1] / 255, hr.wash[2] / 255, hr.wash[3]] : NOWASH;   // (the hour's wash: in the shaders, on each px as it is drawn, vox_style_fs.js; what is cleared takes it as a px laid whole does)
-      gl.viewport(0, 0, RW, RH); gl.clearColor(...L.clear.map((c, i) => c * (1 - hw[3]) + hw[i] * hw[3] * ca), ca); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.depthMask(true); if (wxr > 0) W_.back((v.sect || SECT)[3] || [.1, .08, .1], hw);
+      return {rimz, cpx};
+    }
+    // draw's new paints, pictures and water sent to the GPU before it paints (the land's sheet, the sprites', the water's)
+    function sendPaints(v, S, W, wup) {
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
       if (stale) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, AW, AW, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(A.px.buffer)); near(); stale = false; dirty.length = 0; }
       if (dirty.length) { const rows = new Map(); for (const sl of dirty) { const j = sl / SL | 0, i = sl % SL, r = rows.get(j); if (r) { r[0] = Math.min(r[0], i); r[1] = Math.max(r[1], i); } else rows.set(j, [i, i]); }   // (new paints: each row of the sheet's slots in one piece, not a piece a paint)
@@ -163,12 +139,19 @@ const VoxStyle = (() => {
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, stx); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, wtx); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, atx);
       for (let i = 0; i < S.un; i++) { const c = S.ups[i]; gl.texSubImage2D(gl.TEXTURE_2D, 0, c._a.x, c._a.y, gl.RGBA, gl.UNSIGNED_BYTE, c); }
       gl.activeTexture(gl.TEXTURE0);
-      gl.useProgram(pr); const u = (n) => U[n] || (U[n] = gl.getUniformLocation(pr, n)), us = (n) => U["s" + n] || (U["s" + n] = gl.getUniformLocation(sp, n));
+    }
+    // what the land's and the sprites' programs are given for this frame (u, us: their uniforms by name)
+    function setUniforms(u, us, {v, L, RW, RH, m, eye, lamp, disc, pw, wv, rimz, cpx, ct, bd, hw}) {
       gl.uniformMatrix4fv(u("m"), false, m); gl.uniform1i(u("t"), 0); gl.uniform1i(u("wt"), 2); gl.uniform1i(u("gw"), 3); gl.uniform1i(u("mk"), 4); gl.uniform1f(u("xr"), wxr); gl.uniform1f(u("ct"), ct); gl.uniform3fv(u("sc"), (v.sect || SECT)[0]); gl.uniform4fv(u("sp"), sectAt); gl.uniform1f(u("rf"), cfg.rock ? cfg.rock.from : 1e9); gl.uniform3fv(u("go"), GLOW.sorg); gl.uniform3fv(u("lamp"), [lamp[0], lamp[1] + .6, lamp[2]]); gl.uniform3fv(u("eye"), eye);   // ("gw", not "st": the sprites' names are kept under "s" + name)
       gl.uniform3fv(u("em"), mean); gl.uniform3fv(u("ctr"), lamp); gl.uniform1f(u("bend"), v.bend || 0); gl.uniform2f(u("vpx"), RW, RH); gl.uniform3fv(u("fogc"), L.fogc); gl.uniform4fv(u("cl"), clip);
       { const f1 = (n, x) => gl.uniform1f(u(n), x); f1("lr", L.lr); f1("day", L.day); f1("amb", L.amb); f1("fn", L.fog[0]); f1("ff", L.fog[1]); f1("rim", L.rim); f1("wa", L.wa ?? .62); f1("dep", v.dep || 0); f1("rd", 0); f1("sun", L.sun ?? 1); f1("shp", 0); f1("cd", GLOW.cdv); f1("rz", rimz); f1("cp", cpx); f1("bh", v.behind || 0); f1("ud", v.under || 0); }
       gl.uniform4fv(u("wtn[0]"), L.wtint || Z40); gl.uniform4fv(u("wv"), wv); gl.uniform3fv(u("mc"), disc); gl.uniform3fv(u("bd[0]"), bd); gl.uniform4fv(u("pw"), pw); gl.uniform1f(u("bp"), 0); gl.uniform4fv(u("hwash"), hw); gl.uniform1f(u("hmix"), 0);
       gl.useProgram(sp); gl.uniform1i(us("t"), 1); gl.uniform1i(us("mk"), 4); gl.uniform2f(us("nf"), .5, 200); gl.uniform3fv(us("mc"), disc); gl.uniform4fv(us("pw"), pw); gl.uniform4fv(us("hwash"), hw); gl.useProgram(pr);
+    }
+    // draw's painting of the frame, once what it is made of is sent: the land, the shadows, the sprites, the water, the hour's light
+    function paintFrame({v, L, RW, RH, m, eye, lamp, hr, disc, pw, wv, rimz, cpx, ct, S, bd, hw}) {
+      gl.useProgram(pr); const u = (n) => U[n] || (U[n] = gl.getUniformLocation(pr, n)), us = (n) => U["s" + n] || (U["s" + n] = gl.getUniformLocation(sp, n));
+      setUniforms(u, us, {v, L, RW, RH, m, eye, lamp, disc, pw, wv, rimz, cpx, ct, bd, hw});
       const go = (b, from, n) => { if (n > 0) { gl.bindVertexArray(b.vao); gl.drawArrays(gl.TRIANGLES, from, n); calls++; } };
       go(bufs.land, 0, cnt.main + cnt.model + cnt.far + cnt.ghost);   // (the land, what stands in it as boxes, the far land, the ghosts: one list)
       if (wxr > 0 && pw[0] === 2) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(u("hmix"), 1); gl.uniform1f(u("bp"), 1); go(bufs.land, 0, cnt.main + cnt.model); gl.uniform1f(u("bp"), 0); gl.uniform1f(u("hmix"), 0); gl.depthMask(true); gl.disable(gl.BLEND); }   // (B: the kept land's last px along a cut's side, over your space, in steps of opacity)
@@ -197,6 +180,40 @@ const VoxStyle = (() => {
         else if (hr.tint) { one(ltx, hr.tint, hr.tint.join()); quad(ltx, gl.DST_COLOR, gl.ZERO); }   // (hour.tint: the light one colour all over)
         gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.activeTexture(gl.TEXTURE0); gl.useProgram(pr);
       }
+    }
+    function draw(v) {
+      fno++;
+      if (!start()) return was ? false : null; GLOW.light(v.t || 0, v.way || null);   // (false: lost, none given yet: the host keeps its last picture, hd.js lost; null: no WebGL 2 at all)
+      const t0 = performance.now(), L = v.light, RW = v.w, RH = v.h, W = v.water, sized = el.width !== RW || el.height !== RH;
+      if (sized) { el.width = RW; el.height = RH; }
+      const {m, eye} = matrix(v); if (!sameN(m, 16, lastM, 16) || lastB[0] !== (v.bend || 0) || lastB[1] !== v.at[1]) mver++; lastM = m; lastB = [v.bend || 0, v.at[1]]; const lamp = gp(...v.at), hr = typeof v.hour === "function" ? v.hour() : v.hour;   // (mver: goes up when where a place is drawn (at) changes: marks drawn from it are kept till then)
+      // what this frame is made of, before anything is sent: the ghosts and the moving shadows (view.ghosts: [[x, y, box]...], made each frame), the sprites, every number the painter takes
+      const gh = GW[lastG === GW[0] ? 1 : 0], sd = DW[lastD === DW[0] ? 1 : 0]; gh.n = sd.n = 0; for (const g of v.ghosts || []) land.model(g[0], g[1], g[2], g[2].shade ? sd : gh);   // (into the writer the last frame drawn is not in: GW, DW)
+      const mef = (v.sprites || []).find((s) => s.top), mf = mef && project(m, mef.x, mef.y, mef.z), mp = mf && [(mf[0] * .5 + .5) * RW, (.5 - mf[1] * .5) * RH], disc = mp ? [mp[0], RH - mp[1] + 1, 12] : [0, 0, 0];   // (the disc round you: what covers you is seen through there only)
+      // (the window's cut sides (vox_style_glsl.js PORT): view.edge "A" crisp, a brown line and a shade; "B" the kept land fading in steps; "C" a shade on your floor)
+      const pw = [{A: 1, B: 2, C: 3}[v.edge] || 2, 0, 1, 0];
+      const wup = !!(W && W.canvas && W.canvas.width && wet && (!wat || (W.ver !== undefined ? W.ver !== wat[5] : Math.abs((v.t || 0) - wat[4]) > .1 || !v.t)));   // (the water's picture: when the host made a new one (ver), ten times a second; with no water in the land, never)
+      const wv = W && W.canvas && W.canvas.width && wet ? (wup ? [W.x, W.y, W.canvas.width, W.canvas.height] : wat.slice(0, 4)) : [0, 0, 0, 0];
+      const {rimz, cpx} = windowOf(v);
+      const ct = cutM && cutM.size ? 1 : 0;   // (the land really cut under it, vox_style_land.js: the window paints no section, no strata on its walls: they are the land's own blocks)
+      wrim = rimz; let S = SPR.list(v, m, mp, lastS); if (!S) { SPR.reset(); S = SPR.list(v, m, mp, lastS); if (!S) return el; }
+      { const fr = cfg.rock ? cfg.rock.from : cfg.levels[1], top = Math.round(v.at[2] - .5 + (v.dep || 0)), cl = (z) => Math.max(cfg.levels[0], Math.min(cfg.levels[1], z)), ws = (lv) => slot("f" + lv + ",0", (px, at, st) => host.paintFront(lv, 0, px, at + (C - cfg.up) * st, st));   // (the window's section: the wall paints of the ground it is cut in, earth and stone (the land's own slots for them): the painter lays their rows over the window's north edge)
+        const e = host.paintFront ? ws(cl(Math.min(top, fr - 1))) : 0, r = host.paintFront ? ws(cl(Math.max(top, fr))) : 0; sectAt = [(e % SL) * C, (e / SL | 0) * C, (r % SL) * C, (r / SL | 0) * C]; }
+      const bd = NOBODY;   // (nobody: a body on the land over the window is not drawn at all, hd.js, so the ground under its feet is not kept one px in two)
+      const un = UB[lastU === UB[0] ? 1 : 0]; ub = un.f; uq = 0;   // (every number the painter takes, into the buffer the last frame drawn is not in)
+      uP(RW); uP(RH); uA(bd); uA(m); uA(eye); uA(lamp); uP(v.bend || 0); uA(L.fogc); uP(L.lr); uP(L.day); uP(L.amb); uP(L.fog[0]); uP(L.fog[1]); uP(L.rim); uP(L.wa ?? .62); uP(v.dep || 0); uP(L.sun ?? 1);
+      uA(L.wtint || Z40); uA(wv); uA(disc); uA(pw); uA(clip); uA(L.clear); uP(L.ca ?? 1); uP(GLOW.sver); uA(GLOW.sorg); uP(wxr); uP(W_.ver); uA(sectAt); uP(rimz); uP(cpx); uP(v.behind || 0); uP(v.under || 0);
+      if (hr) { uP(1); uA(hr.wash); uA(hr.tint || NOTINT); uP(hr.lit ? (hr.lit._v === undefined ? NaN : hr.lit._v) : -1); } else uP(0); un.n = uq;
+      const gSame = sameW(gh, lastG), dSame = sameW(sd, lastD);
+      why = again ? "land" : sized ? "size" : stale || dirty.length ? "paints" : S.un ? "pictures" : wup ? "water" : !gSame ? "ghosts" : !dSame ? "shadows" : !sameN(S.d, S.n, lastS, lastSn) ? "sprites" : !sameW(un, lastU) ? "view " + firstOff(un, lastU) : "";   // (why this frame is drawn again; "": it is the last one)
+      if (!why) { fresh = false; cost = performance.now() - t0; return el; }   // (nothing changed: the picture drawn last frame is this frame's)
+      again = false; fresh = true; lastU = un; lastS = S.d; lastSn = S.n; calls = 0;
+      if (!gSame) { fill(bufs.land, null, cat(far, gh.f.subarray(0, gh.n))); lastG = gh; cnt.ghost = gh.n / N; } if (!dSame) { fill(bufs.shade, null, sd.f.subarray(0, sd.n)); lastD = sd; cnt.shade2 = sd.n / N; }
+      if (wxr > 0) W_.pass(m, lamp, v.bend || 0, RW, RH);
+      const ca = L.ca ?? 1, hw = hr && hr.wash[3] > .004 ? [hr.wash[0] / 255, hr.wash[1] / 255, hr.wash[2] / 255, hr.wash[3]] : NOWASH;   // (the hour's wash: in the shaders, on each px as it is drawn, vox_style_fs.js; what is cleared takes it as a px laid whole does)
+      gl.viewport(0, 0, RW, RH); gl.clearColor(...L.clear.map((c, i) => c * (1 - hw[3]) + hw[i] * hw[3] * ca), ca); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.depthMask(true); if (wxr > 0) W_.back((v.sect || SECT)[3] || [.1, .08, .1], hw);
+      sendPaints(v, S, W, wup);
+      paintFrame({v, L, RW, RH, m, eye, lamp, hr, disc, pw, wv, rimz, cpx, ct, S, bd, hw});
       gl.bindVertexArray(null); cost = performance.now() - t0;
       return el;
     }
