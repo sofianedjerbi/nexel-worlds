@@ -93,3 +93,33 @@ def test_a_chunk_of_land_made_while_you_go_into_a_room_is_made_again(browser, se
         assert seen > .8, (seen, g.js("([x, y]) => [[x, y], [x, y + 1]].map(([a, b]) => (HdThings.at(a, b) || []).map((q) => [q.z, q.h]))", [x0 + 1, y0 + 1]))
     finally:
         g.page.close()
+
+
+# a block the page holds outside what the classic picture draws (render.js: its view and 6 tiles round, `coming`): taken out
+# of the blocks and put back, then sent again (put while held), in one turn of the page, with what the HD look is told meanwhile
+OUT_OF_VIEW = """(() => { const [ax, ay, aw, ah] = viewRect(6), rows = [Math.floor(ay / B), Math.floor((ay + ah + 6) / B)], cols = [Math.floor(ax / B), Math.floor((ax + aw) / B)];
+  const out = [...blocks.entries()].find(([, b]) => b.bx < cols[0] || b.bx > cols[1] || b.by < rows[0] || b.by > rows[1]);
+  if (!out) return {none: [...blocks.keys()], view: [ax, ay, aw, ah]};
+  const [k, b] = out, told = [], t = HdLook.touchBox; HdLook.touchBox = (...a) => { told.push(a.join()); t(...a); };
+  let again; try { blocks.delete(k); blocks.set(k, b); again = told.length; blocks.set(k, b); } finally { HdLook.touchBox = t; }
+  return {block: [b.bx, b.by], told, again: told.slice(again), drawn: b.drawn}; })()"""
+
+
+def test_a_block_come_or_gone_out_of_the_classic_view_is_told_to_the_hd_look(browser, server):
+    """The HD look's land reaches past what the classic picture draws, and a chunk's key reads the blocks round it
+    (hd.js chunkKey): a block come in there was never told (render.js tells only the blocks it draws), so the chunks
+    beside it kept their old key until the next land made for another reason made them again too: one tile laid made
+    12 chunks, not 9 (#660). A block put in the page's blocks, or taken out, is told to the look at once, wherever it is;
+    one sent again while held is not (far blocks are asked again every 30 s: the land round you made again each time).
+    In one turn of the page: no frame between, the same at 16 ms a frame as at 200."""
+    g = hd(browser, server)
+    try:
+        settled(g)
+        got = g.js(OUT_OF_VIEW)
+        assert "block" in got, f"no block held outside the classic view: {got}"
+        bx, by = got["block"]
+        box = f"{bx * 32},{by * 32},{bx * 32 + 31},{by * 32 + 31}"
+        assert got["told"][:2] == [box, box], f"a block out of the classic view taken out and put back: {got}"
+        assert got["again"] == [], f"the same block sent again (every 30 s): nothing more told, its tiles' changes are told one by one: {got}"
+    finally:
+        g.page.close()
