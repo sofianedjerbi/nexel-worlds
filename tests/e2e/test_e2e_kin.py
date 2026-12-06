@@ -69,19 +69,26 @@ def test_each_creature_makes_its_own_sounds(game):
     game.spawn("snapbloom", 0, 1)
     game.wait("window.__heard.includes('snapbloom_bite')", 15000)
     heard = game.js("window.__heard")
-    assert {"tusker_warn", "tusker_ram", "snapbloom_warn", "snapbloom_bite"} <= set(heard), heard
-    assert "punch" not in heard
+    assert {"tusker_warn", "tusker_ram", "snapbloom_warn", "snapbloom_bite"} <= set(heard), ", ".join(heard)
+    assert "punch" not in heard, ", ".join(heard)
     # (the tusker and the snapbloom sent away: the tusker still about set the hob off from three tiles, out of its burst's two)
     game.rpc("dev_creatures", clear=40)
     game.rpc("dev_time", phase=.85)
     game.give(hob=1)
     game.hold_item("hob")
     game.face(-1, 0)
-    game.press("e", wait=1200)
+    # (this hob's own sounds from here, none of the first ones. A hob never goes away: on main's run 47710104877 one
+    # burst and the cry of what it burnt were heard before the tusker's warning, from a hob set down before, and the wait
+    # for "grumblestump_hurt" ended on them at once, before this hob had warned, #688. Events come to the page in order:
+    # what was sent before snapbloom_bite is handled, and dev_creatures has cleared every hob near, so a burst heard from
+    # here is this hob's, and its warning came before it)
+    game.js("window.__heard = []")
+    game.press("e")
+    game.until("[...ents.values()].some((q) => q.e && q.e.kind === 'hob')")   # set down: lit, a creature beside us
     game.spawn("grumblestump", -3, 0)
-    game.wait("window.__heard.includes('grumblestump_hurt')", 20000)      # what it burnt cried out (with the burst: world_decor.js)
+    game.until("window.__heard.includes('hob_burst')")          # it saw it: its warning, then its burst (sim/hob.py: a windup, then the flare)
     heard = game.js("window.__heard")
-    assert {"hob_lit", "hob_warn", "hob_burst"} <= set(heard), heard
+    assert {"hob_lit", "hob_warn", "hob_burst", "grumblestump_hurt"} <= set(heard), ", ".join(heard)   # (what it burnt cries out with the burst: world_decor.js)
     assert not game.errors
 
 
