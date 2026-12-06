@@ -103,6 +103,24 @@ const HdLook = (() => {
   function after() {
     const now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now; api.n++;   // (n: this look's frames: who it drew in the last one, ent)
     const p = api.eye ? api.eye() : ents.get("agent" + myId); if (!p) return;   // (api.eye: the first screen, title_scene.js: nobody is you: the eye looks at a place {x, y, z, free}: its level, the surface's pitch, no window, nothing aimed at)
+    const fr = cover(now, dt, p), {t0, tx, ty, L, Lf, w, h, roof, wet, H0, V} = fr;
+    making(p, now, fr);
+    // THE FIRST SCREEN'S FIRST PICTURE (p.rush: the island not shown yet, under the wait, index.html #boot): what is done once (the painter's start, each thing's card, the people's pictures) is
+    // spread over frames, none much over 0.1 s on a phone's CPU (it was one frame of 0.3 s): -1 the painter made, the land begun, nothing drawn (the game's own first frame is in
+    // this one); 0 its first picture with nothing on it (the painter's start), not shown, the land not made on; 1 the land made on, what stands made, 8 ms of new things a frame; 2 the people, 8 ms of new ones a frame; 3 whole. The island is not shown before (busy): no frame of it half made is seen
+    warmOn = !!p.rush; if (warmOn && warm < 0) { warm = 0; api.ms = performance.now() - t0; return; }
+    if (warmOn && warm === 0 && !primed) { primed = true; eng.start(); api.ms = performance.now() - t0; return; }   // (the painter's start, its programs, in a frame of its own: with its first picture it was one task of 0.1 s on a phone's CPU)
+    const fill = warmOn && warm < 3, until = warm < 1 ? 0 : performance.now() + 8; let left = false, nw = 0;   // (nw: new ones made this frame: one at least)
+    const camL = eye.level(p, L, Lf, dt), list = [];   // (the eye's level follows yours: hd_eye.js)
+    { const F = {p, tx, ty, L, Lf, w, h, now, dt, list, roof, wet, H0, fill, until, left, nw}; stands(F); left = F.left; nw = F.nw; }   // (what stands: hd_stands.js)
+    const snap = (v) => Math.round(v * 16) / 16;
+    const sky = typeof Curve !== "undefined" && Curve.on ? api.sky(now / 1000) : null, low = sky ? sky.low : [.62, .78, .86];   // (the sky stays over the far land down to 6 levels; from 10 down none of it, no sun: the dark of the earth)
+    const wl = WaterBed.view(Voxels.engine, now / 1000), day = 1;   // (the haze: viewOf)
+    const light = {amb: .8, lr: 8, day, fog: V.fog, fogc: low, clear: [0, 0, 0], ca: 0, sun: HdSun.sun, rim: opt("depth") ? .25 : 0, wa: .92, wtint: wl && wl.wtn ? wl.wtn : null};
+    frame(p, now, dt, fr, {fill, left, camL, list, snap, sky, light});
+  }
+  // WHERE YOU ARE AND WHAT HIDES YOU, this frame: your place, the view, the eye's tilt and the x-ray window's cut (all the rest of the frame reads it)
+  function cover(now, dt, p) {
     const H0 = Voxels.host, wet = (x, y) => H0.water && H0.water(x, y) && H0.waterTop ? H0.waterTop(x, y) : -1e9;   // (in water: you stand at its face)
     const t0 = performance.now(), P = HdLevel.track(p, now), {L, Lf, tx, ty} = P, C = HdLevel.cover, {dep, roof} = C;   // (where your body is, once a frame: its column, its level, and the same between two tiles, the land over it: hd_level.js track; all that follows reads it. It was the land's top until the classic x-ray had opened: down a covered stair you were drawn on the grass over it)
     const w = Math.ceil(cv.width / Z()), h = Math.ceil(cv.height / Z());
@@ -126,6 +144,10 @@ const HdLook = (() => {
     api.aim = aim;   // (aim: build mode's cursor under the land, #466: the window is on its cell, the eye and its tilt stay yours: hd_level.js aim)
     if (cov0) covAt = now; if (cut0) cutAt = now;   // (the window shuts 300 ms after the land last hid you, and the eye's tilt)
     grow = cut ? Math.min(CAP, grow + dt / GROW * CAP) : Math.max(0, grow - dt / GROW * CAP); api.u = grow / CAP; const st = cut ? CAP : 0;   // (u: how open the window is as this file counts it; the painter eases its own, vox_style.js)
+    return {H0, wet, t0, P, L, Lf, tx, ty, C, dep, roof, w, h, V, bare, cutB, aim, cut, kS, WC, own, st};
+  }
+  // THE LAND MADE round you (vox_style.js steps), a few ms a frame, and the picture held after a jump until it is
+  function making(p, now, {tx, ty, L, V, st, bare, aim, cut}) {
     eng = eng || VoxStyle.create(Object.assign({}, Voxels.host, {paintTop: shore, sunk: (x, y, f) => cutBareAt && HdLevel.veils(x, y, f, eng.at), models: (x, y, cz) => { const a = Models.at(x, y), b = thingZ(x, y) > cz ? null : HdThings.at(x, y); return a && b ? a.concat(b) : a || b; },
       chunkKey: (x0, y0, n) => { let c = built.get(x0 + "," + y0); if (!c || c[0] !== Floors.ver) { let f = ""; for (let y = y0; y < y0 + n && !f; y++) for (let x = x0; x < x0 + n; x++) if (Floors.any(x, y)) { f = "f"; break; } if (built.size > 2000) built.clear(); built.set(x0 + "," + y0, c = [Floors.ver, f]); } const fl = c[1];   // (what stands in a chunk hangs on the hour, what is built, open doors; where you are only if something is built in it: a roof over your head is open. And on the blocks of the world that have come, its own and the ones beside it)
         return (fl ? keyNear : keyFar) + fl + [[0, 0], [-1, 0], [n, 0], [0, -1], [0, n]].map(([i, j]) => (blockOf(x0 + i, y0 + j) ? 1 : 0)).join(""); }}), cfg);   // (what is built and put down: small 3D pieces, hd_things.js)
@@ -145,18 +167,9 @@ const HdLook = (() => {
     // a land of over 2.5 s on a slow machine let the hold go and the backdrop showed until it came: #553)
     if (!wasAt || Math.abs(tx - wasAt[0]) > 3 || Math.abs(ty - wasAt[1]) > 3) jump = true; wasAt = [tx, ty];
     held = jump && !p.free && (!landAt || Math.abs(landAt[0] - tx) > 8 || Math.abs(landAt[1] - ty) > 8); if (!held) heldAt = 0; else if (!heldAt || gen) heldAt = now; if (held && now - heldAt > 2500) held = false; if (!held) jump = false;
-    // THE FIRST SCREEN'S FIRST PICTURE (p.rush: the island not shown yet, under the wait, index.html #boot): what is done once (the painter's start, each thing's card, the people's pictures) is
-    // spread over frames, none much over 0.1 s on a phone's CPU (it was one frame of 0.3 s): -1 the painter made, the land begun, nothing drawn (the game's own first frame is in
-    // this one); 0 its first picture with nothing on it (the painter's start), not shown, the land not made on; 1 the land made on, what stands made, 8 ms of new things a frame; 2 the people, 8 ms of new ones a frame; 3 whole. The island is not shown before (busy): no frame of it half made is seen
-    warmOn = !!p.rush; if (warmOn && warm < 0) { warm = 0; api.ms = performance.now() - t0; return; }
-    if (warmOn && warm === 0 && !primed) { primed = true; eng.start(); api.ms = performance.now() - t0; return; }   // (the painter's start, its programs, in a frame of its own: with its first picture it was one task of 0.1 s on a phone's CPU)
-    const fill = warmOn && warm < 3, until = warm < 1 ? 0 : performance.now() + 8; let left = false, nw = 0;   // (nw: new ones made this frame: one at least)
-    const camL = eye.level(p, L, Lf, dt), list = [];   // (the eye's level follows yours: hd_eye.js)
-    { const F = {p, tx, ty, L, Lf, w, h, now, dt, list, roof, wet, H0, fill, until, left, nw}; stands(F); left = F.left; nw = F.nw; }   // (what stands: hd_stands.js)
-    const snap = (v) => Math.round(v * 16) / 16;
-    const sky = typeof Curve !== "undefined" && Curve.on ? api.sky(now / 1000) : null, low = sky ? sky.low : [.62, .78, .86];   // (the sky stays over the far land down to 6 levels; from 10 down none of it, no sun: the dark of the earth)
-    const wl = WaterBed.view(Voxels.engine, now / 1000), day = 1;   // (the haze: viewOf)
-    const light = {amb: .8, lr: 8, day, fog: V.fog, fogc: low, clear: [0, 0, 0], ca: 0, sun: HdSun.sun, rim: opt("depth") ? .25 : 0, wa: .92, wtint: wl && wl.wtn ? wl.wtn : null};
+  }
+  // THE PICTURE: the land with what stands in it drawn on whole art px, the marks and the words over it
+  function frame(p, now, dt, {t0, tx, ty, L, Lf, w, h, roof, C, dep, cutB, aim, kS, bare, WC, own}, {fill, left, camL, list, snap, sky, light}) {
     // ON WHOLE ART PX: the eye looks at you as you are (no rounding of where), then the whole picture is moved by under a px so that a place of the land by you (an anchor: kept while you go east or
     // west, and up or down a step) falls on a whole px, and your body (rounded to a px as every sprite is) stays on the same px of the screen. Up or down a step the land goes a whole px a frame at the most
     // (the eye a px or two behind, caught up after). (The eye's place was rounded to 1/16 tile and 1/16 level: the land went a fraction of a px a frame, drawn 0, 1 or 2 px on, and your body a px up and down on a phone)
