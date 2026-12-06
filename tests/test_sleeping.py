@@ -187,3 +187,35 @@ def test_after_dying_you_wake_beside_a_land_bed_at_its_height_wherever_you_died(
         a.z = died_at
         sim.kill_agent(a, "dev", None)
         assert sim.height(a) == sim.world.stands(bx, y) == z0 + 2, (died_at, (a.x, a.y, a.z), sim.height(a), sim.world.surfaces(a.x, a.y))
+
+
+def upstairs_over(sim, a, block):
+    """An empty built floor east of you over the land's own `block`, and you up on a floor beside it."""
+    x, y, z0 = a.x + 1, a.y, sim.height(a)
+    sim.world.set(x, y, block=block)
+    sim.set_block(x, y, z0 + 5, "plank")
+    sim.set_block(a.x, a.y, z0 + 5, "plank")
+    a.z = z0 + 5
+    assert sim.height(a) == z0 + 5
+    return x, y, z0
+
+
+def test_a_land_bed_under_an_empty_floor_upstairs_is_not_slept_in(world):
+    """Upstairs over a bed of the land, nothing on the floor east (#670's review): the sleep reaches the floor and finds
+    no bed on it; it does not go down through the floor to the land's bed."""
+    sim, a = world
+    upstairs_over(sim, a, "bed")
+    night(sim)
+    act = lie(sim, a)
+    assert not act.result["ok"] and a.spawn is None, str((act.result, a.spawn))
+
+
+def test_a_land_chest_under_a_floor_upstairs_is_behind_it(world):
+    """A chest of the land under the floor east of you, upstairs: the floor stands between, it is not opened through it
+    (only the sleep reaches what is on a floor; a chest is the land's, #670's review)."""
+    sim, a = world
+    upstairs_over(sim, a, "chest")
+    act = sim.submit(a, "take", {"dir": "E", "list": True})
+    for _ in range(12):
+        sim.step()
+    assert not act.result["ok"] and act.result["error"] == "out_of_range", str(act.result)

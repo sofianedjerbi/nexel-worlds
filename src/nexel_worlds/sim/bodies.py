@@ -158,10 +158,12 @@ class Bodies:
             raise ActionError("out_of_range", f"({x},{y}) is out of reach: {REACH[kind] + LEAD} tiles round you, height counted "
                                               "(a layer is half a tile)", why="far")
 
-    def target(self, a, args, flat=False) -> tuple[int, int]:
+    def target(self, a, args, flat=False, at_floor=False) -> tuple[int, int]:
         """The tile an action is aimed at: `dir` (the adjacent tile that way), or an absolute `x`, `y`. Within reach
         (within: tiles.py REACH and a tile more, a walking player's client being up to a tile ahead of the server; height
-        counted, unless `flat`: a step, a wall you face)."""
+        counted, unless `flat`: a step, a wall you face). `at_floor`: an action on what stands on a built floor (a bed
+        upstairs), reached at that floor's height when it is the ground there nearest you; the others act on the
+        land's block, reached at its own height (a chest under a floor is behind it, #666)."""
         if "x" in args and "y" in args and args.get("dir") is None:
             try:
                 x, y = int(args["x"]), int(args["y"])                 # (your own tile too: a flower underfoot)
@@ -172,7 +174,7 @@ class Bodies:
             if d not in DIRS:
                 raise ActionError("bad_args", "aim with dir (N, E, S or W) or with x and y")
             x, y = a.x + DIRS[d][0], a.y + DIRS[d][1]
-        s = None if flat else self.surface(a, x, y)
+        s = self.surface(a, x, y) if at_floor and not flat else None
         if s is not None and self.floors.get(x, y, s) is not None:
             on = s                                         # (a built floor the nearest ground there: what is on it, at its height. Not the land's block under it: a bed upstairs over a bed of the land was "behind the land", #666)
         else:
