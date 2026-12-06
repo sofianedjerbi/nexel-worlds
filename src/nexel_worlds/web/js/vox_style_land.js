@@ -238,13 +238,13 @@ const VoxStyleLand = (() => {
     return patches;
   };
   // A LAND MADE, a tile a step (the caller spreads it over frames): the chunks it lacks, the far land, then all of it as lists of faces
-  const stepsOf = (K, host, cfg, P, {far, store, late, lim, slot, model, waterFaces, topSlot, topPaint, quad}) => {
+  const stepsOf = (K, host, cfg, P, {SL, far, store, late, lim, slot, model, waterFaces, topSlot, topPaint, quad}) => {
     const ground = groundOf(host, cfg, {lim, slot});
     function* steps(cx, cy, L, o) {
       const cols = new Map(), r = o.r, deep = o.deep, pt = o.win || null, fresh = new Map(); let made = 0; far.box(cx, cy, r);
       const G = yield* ground({cx, cy, L, o, r, deep, pt, cols}), {D, reachA, clsA, win, cutH, X0, X1, Y0, Y1, good} = G;
       const faces = facesOf(host, cfg, {...G, topSlot, topPaint, quad}), chunk = chunkOf(host, {...G, L, deep, model, waterFaces, faces});
-      const patches = patchesOf(K, host, far, {o, r, cx, cy, patch: patchOf(host, o, {...G, topSlot, topPaint, SL: P.SL})});
+      const patches = patchesOf(K, host, far, {o, r, cx, cy, patch: patchOf(host, o, {...G, topSlot, topPaint, SL})});
       const want = []; for (let by = Math.floor(Y0 / CH); by <= Math.floor(Y1 / CH); by++) for (let bx = Math.floor(X0 / CH); bx <= Math.floor(X1 / CH); bx++) want.push([bx, by]);
       if (P.start(!!o.again)) { store.clear(); far.clear(); }   // (a land made with its paints from none keeps no chunk made before: they name places of paints that are gone. The land was wiped (eng.lost: forget) while one was being made, that one's chunks were kept, and the next, from none, drew them with other tiles' paints: grey and green squares on a meadow, the mean colour, a shadow's black blades on the grass)
       K.making = true; late.clear(); K.why = {};   // (why: each chunk this land makes again, why: none kept (a tile touched it, or never made), its key moved (what changed in it), or the level; tests)   // (the paints and the land that names them change together: vox_style.js)
@@ -274,7 +274,7 @@ const VoxStyleLand = (() => {
     // WATER, STILL OR RUNNING, DRAWN ONE WAY: vox_land_water.js (a tile's water faces: waterFaces)
     const waterFaces = VoxLandWater(host, emit, TRI);
     // the far land's patches, kept, and when they go (a tile changed, the sheet full): vox_land_far.js
-    const quad = quadOf(SL, cfg), steps = stepsOf(K, host, cfg, P, {far, store, late, lim, slot, model, waterFaces, topSlot, topPaint, quad});
+    const quad = quadOf(SL, cfg), steps = stepsOf(K, host, cfg, P, {SL, far, store, late, lim, slot, model, waterFaces, topSlot, topPaint, quad});
     return {steps, touch, touchBox, wet, model, clear() { store.clear(); far.clear(); }, farKeep: () => far.keep(), evicted(kept) { for (const k of [...store.keys()]) if (!K.wantK || !K.wantK.has(k)) store.delete(k); if (kept) far.free(kept); else far.clear(); },   // (paints given again: what was made with them and is not of this land goes)
       get stamp() { return K.stamp; }, get why() { return K.why; }, get fars() { return far.fars; }, get forgot() { return far.forgot; }, get fresh() { return far.fresh; }, get part() { return K.partOf ? K.partN / K.partOf : 0; }};   // (fars: far patches made, all told: tests)
   }
