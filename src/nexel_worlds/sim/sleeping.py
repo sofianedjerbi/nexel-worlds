@@ -70,11 +70,11 @@ class Sleeping:
             return {"spawn": a.spawn, "slept": False, "why": why}
         self.lying[a.id] = (x, y, z)
         try:
-            self.emit("sleep", x, y, everywhere=True, what="down", name=a.name, **self.sleepers())
+            self.emit("sleep", x, y, everywhere=True, what="down", name=a.name, z=z, **self.sleepers())
             while self.is_night():
                 yield
         finally:
             self.lying.pop(a.id, None)                         # (got up, died, left: out of the count)
             if self.is_night():
-                self.emit("sleep", x, y, everywhere=True, what="up", name=a.name, **self.sleepers())
+                self.emit("sleep", x, y, everywhere=True, what="up", name=a.name, z=z, **self.sleepers())
         return {"spawn": a.spawn, "slept": True}
