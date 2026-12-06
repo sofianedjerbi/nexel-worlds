@@ -44,6 +44,7 @@ nyxwing_sky.js
 nyxwing_deeds.js
 nyxwing.js
 jump.js
+leap_way.js
 leap.js
 body_place.js
 characters.js
