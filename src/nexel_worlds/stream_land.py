@@ -17,6 +17,7 @@ from .chunks import CHUNK, Chunk
 from .floors import Floors
 from .sim.bodies import Bodies
 from .sim.building import Building
+from .sim.sleeping import Sleeping
 from .sim.climbing import Climbing
 from .sim.core import Simulation
 from .sim.observe import Observation
@@ -103,6 +104,7 @@ class StreamLand(Bodies, Storeys, Climbing):
 
     ENCLOSE = Simulation.ENCLOSE
     put_at = Building.put_at
+    bed_at, describe, resolve = Sleeping.bed_at, Building.describe, Building.resolve   # (the sleep's bed: nexel-agent#278)
 
     def __init__(self):
         self.floors, self.placed = RegionFloors(), RegionPlaced()
