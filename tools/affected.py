@@ -47,7 +47,7 @@ UI_SET = ("test_e2e_ui.py", "test_e2e_menu.py", "test_e2e_title.py", "test_e2e_t
 SERVER_E2E = ("test_e2e_world.py", "test_e2e_edits.py")
 # how you move (a walk, a jump, a fall, your body's place): a change to one runs the movement suite whole. body_trace
 # names none of their globals (it pins BodyPlace's record) and caught #222's one-frame shift that the rest missed
-MOVE_JS = ("leap.js", "jump.js", "walk.js", "body_place.js", "render.js")
+MOVE_JS = ("leap.js", "leap_way.js", "jump.js", "walk.js", "body_place.js", "render.js")
 MOVE_SET = ("test_e2e_body_trace.py", "test_e2e_leap.py", "test_e2e_leap_terrain.py", "test_e2e_leap_view.py",
             "test_e2e_jump.py", "test_e2e_jump_camera.py", "test_e2e_jump_feel.py")
 # what the pointer names (mouse.js tileAtScreen, reached through keyboard.js too: their globals name none of these
