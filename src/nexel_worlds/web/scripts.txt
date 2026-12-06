@@ -129,6 +129,7 @@ hd_room.js
 hd_blocks.js
 hd_things.js
 hd_view.js
+hd_level_px.js
 hd_level.js
 hd_ease.js
 hd_fx.js
