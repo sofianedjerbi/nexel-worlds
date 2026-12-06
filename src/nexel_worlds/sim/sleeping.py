@@ -45,9 +45,9 @@ class Sleeping:
 
     def _tool_sleep(self, a, args):
         """Lie down in a bed nearby: you'll wake up there after dying. (It does not heal: #502.)"""
-        x, y = self.target(a, args)
+        x, y = self.target(a, args, at_floor=True)
         z = self.surface(a, x, y)                          # (a bed upstairs: on the floor nearest your own height)
-        if self.thing(x, y, z) not in T.BED_BLOCKS and self.world.block(x, y) in T.BED_BLOCKS:   # (the land's own bed, where
+        if self.floors.get(x, y, z) is None and self.thing(x, y, z) not in T.BED_BLOCKS and self.world.block(x, y) in T.BED_BLOCKS:   # (the land's own bed, where
             z = self.world.stands(x, y)                    #  target reached it: up where it stood over a tunnel dug under it,
             #                                                 not on the tunnel's floor, #250; never a bed on a floor under you)
         if self.thing(x, y, z) not in T.BED_BLOCKS:
