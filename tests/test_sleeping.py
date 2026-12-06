@@ -30,11 +30,11 @@ def night(sim):
 
 
 def chosen(game, a, args):
-    """The bed a sleep would lie in, (x, y, z), or the code of its refusal (Sleeping.bed_at)."""
+    """The bed a sleep would lie in, (x, y, z), or its refusal: its code and its words (Sleeping.bed_at)."""
     try:
         return game.bed_at(a, dict(args))
     except ActionError as e:
-        return e.code
+        return e.code, str(e)
 
 
 def agree(sim, a, args):
