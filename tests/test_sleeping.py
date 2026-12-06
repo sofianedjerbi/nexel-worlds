@@ -4,6 +4,9 @@
 from helpers import run
 
 from nexel_worlds.sim import Creature
+from nexel_worlds.sim.entities import ActionError
+from nexel_worlds.stream_land import ROUND, StreamLand
+from nexel_worlds.views import Views
 from nexel_worlds.sim.constants import DAY_TICKS
 
 NIGHT = int(DAY_TICKS * 0.8)
@@ -26,7 +29,27 @@ def night(sim):
     sim.tick = sim.world.tick = NIGHT
 
 
+def chosen(game, a, args):
+    """The bed a sleep would lie in, (x, y, z), or the code of its refusal (Sleeping.bed_at)."""
+    try:
+        return game.bed_at(a, dict(args))
+    except ActionError as e:
+        return e.code
+
+
+def agree(sim, a, args):
+    """The sleep's bed, asked of the world and of an agent's copy of the land made from what a page is told round it
+    (stream_land.py, views.py region): the same answer (nexel-agent#278: the agent offers the beds the game takes)."""
+    page = Views()
+    page.sim, page.players = sim, {}
+    land = StreamLand()
+    land.add(page.region(a.x - ROUND - 4, a.y - ROUND - 4, 2 * (ROUND + 4) + 1, 2 * (ROUND + 4) + 1))
+    me = StreamLand.body(a.x, a.y, sim.height(a))
+    assert chosen(land, me, args) == chosen(sim, a, args), (args, chosen(land, me, args), chosen(sim, a, args))
+
+
 def lie(sim, a, ticks=12):
+    agree(sim, a, {"dir": "E"})
     act = sim.submit(a, "sleep", {"dir": "E"})
     for _ in range(ticks):
         sim.step()
@@ -97,6 +120,7 @@ def test_by_day_the_bed_is_yours_and_you_do_not_sleep(world):
     sim, a = world
     bed(sim, a)
     sim.tick = sim.world.tick = DAY_TICKS // 4
+    agree(sim, a, {"dir": "E"})
     r = run(sim, a, "sleep", {"dir": "E"})
     assert r["ok"] and r["slept"] is False and r["why"] == "day" and a.spawn == [a.x + 1, a.y], r
     assert not events(a, "down") and sim.tick < DAY_TICKS
@@ -109,6 +133,7 @@ def test_something_that_bites_nearby_keeps_you_up(world):
     c = Creature(sim.next_creature, "pincer", a.x + 4, a.y, 5); sim.next_creature += 1
     c.cooldown = 10**6
     sim.creatures[c.id] = c
+    agree(sim, a, {"dir": "E"})
     r = run(sim, a, "sleep", {"dir": "E"})
     assert r["slept"] is False and r["why"] == "prowl" and a.id not in sim.lying, r
 
@@ -119,6 +144,7 @@ def test_a_bed_someone_lies_in_is_taken(world):
     player(sim, "Cy", 12)
     bed(sim, a); night(sim)
     lie(sim, a)
+    agree(sim, b, {"dir": "W"})
     r = run(sim, b, "sleep", {"dir": "W"})
     assert r["error"] == "bed_taken" and r["data"]["name"] == "Ash", r
 

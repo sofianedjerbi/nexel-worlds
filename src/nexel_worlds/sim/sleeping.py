@@ -43,8 +43,11 @@ class Sleeping:
             self.world.tick = self.tick
             self.emit("sleep", 0, 0, everywhere=True, what="passed", **n)
 
-    def _tool_sleep(self, a, args):
-        """Lie down in a bed nearby: you'll wake up there after dying. (It does not heal: #502.)"""
+    def bed_at(self, a, args) -> tuple[int, int, int]:
+        """The bed a sleep of `a` aimed by `args` lies in, (x, y, z), or ActionError: reached as target reaches it (a
+        bed upstairs at its floor's height), on the ground there nearest you, else the land's own bed where it stands
+        (up over a tunnel dug under it, #250), never one on a floor under you. The one choice, the sleep's and an
+        agent's copy of the land's (stream_land.py, nexel-agent#278)."""
         x, y = self.target(a, args, at_floor=True)
         z = self.surface(a, x, y)                          # (a bed upstairs: on the floor nearest your own height)
         if self.floors.get(x, y, z) is None and self.thing(x, y, z) not in T.BED_BLOCKS and self.world.block(x, y) in T.BED_BLOCKS:   # (the land's own bed, where
@@ -52,6 +55,11 @@ class Sleeping:
             #                                                 not on the tunnel's floor, #250; never a bed on a floor under you)
         if self.thing(x, y, z) not in T.BED_BLOCKS:
             raise ActionError("no_bed", f"{args.get('dir')} is {self.describe(x, y)}, not a bed")
+        return x, y, z
+
+    def _tool_sleep(self, a, args):
+        """Lie down in a bed nearby: you'll wake up there after dying. (It does not heal: #502.)"""
+        x, y, z = self.bed_at(a, args)
         there = next((self.agents[i] for i, bed in self.lying.items() if bed == (x, y, z) and i != a.id), None)
         if there is not None:
             raise ActionError("bed_taken", f"{there.name} is in this bed", name=there.name)
