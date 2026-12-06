@@ -11,7 +11,7 @@ from .stream_land import ROUND
 from .tiles import BLOCKS, DIRS, GROUNDS, B
 
 FAR_VIEW = 160          # tiles past what a page watches that it may ask the far land of (server.py `region` far: the HD look's horizon, hd.js viewOf)
-QUEUE_MAX = 2000       # messages a spectator may have waiting: past that, new ones are dropped (Views._broadcast)
+QUEUE_MAX = 2000       # messages a spectator may have waiting: past that, new ones are dropped (Views._broadcast; a tick in lockstep never is, push_ticks)
 
 
 class Views:
@@ -153,12 +153,17 @@ class Views:
                 "phase": round(self.sim.time_of_day(), 4)}
         lockstep = getattr(self, "driver", None) is not None
         for q, rect in list(self.spectators.items()):
-            if rect is None and lockstep and q.qsize() < QUEUE_MAX:
+            # (in lockstep a tick is never dropped, however full the queue: the page runs its next frame only once that tick
+            # has come, and the world makes the next one only when the page asks for it. A stamp's land, 2000 events at
+            # once, filled the queue; the tick asked for was dropped, so neither went on again, #681. Past the cap, each
+            # screen's queue grows by one tick a tick the driving page asks for, as fast as it plays; lockstep is --dev only)
+            room = lockstep or q.qsize() < QUEUE_MAX
+            if rect is None and lockstep:
                 # (lockstep, ticking.py: a page runs its next frame once the world's tick has come, and a page tells what it
                 # watches from a timer of its frames: one with no view yet, or its view on its way, got no tick, so made no
                 # frame, so never told it. It hears every tick, nothing in it)
                 q.put_nowait(json.dumps({**head, "entities": [], "items": [], "mail": [], "troughs": [], "fires": []}, separators=(",", ":")))
-            elif rect is not None and q.qsize() < QUEUE_MAX:
+            elif rect is not None and room:
                 q.put_nowait(json.dumps({**head, "entities": self.entities_in(*rect), "items": self.items_in(*rect),
                                          "mail": self.mail_in(*rect), "troughs": self.troughs_in(*rect), "crops": self.crops_in(*rect),
                                          "fires": [[fx, fy] for fx, fy in self.sim.fires
