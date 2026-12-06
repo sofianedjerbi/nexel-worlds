@@ -69,12 +69,8 @@ const VoxStyleLand = (() => {
   const emit = (dst, a, b, c, d, e, f, g, h, i, j) => { if (Array.isArray(dst)) { dst.push(a, b, c, d, e, f, g, h, i, j); return; } if (dst.n + N > dst.f.length) { const w = new Float32Array(dst.f.length * 2 + N); w.set(dst.f); dst.f = w; }
     const F = dst.f; let n = dst.n; F[n++] = a; F[n++] = b; F[n++] = c; F[n++] = d; F[n++] = e; F[n++] = f; F[n++] = g; F[n++] = h; F[n++] = i; F[n++] = j; dst.n = n; };
   const solidC = (c, z) => { if (!c) return false; for (let i = 0; i < c.length; i += 2) if (z <= c[i]) return i === 0 || z > c[i - 1]; return false; };
-  function create(host, cfg, P) {
-    const SL = P.SL, store = new Map(), tops = new Map(), late = new Set(), far = VoxLandFar({P, CH}); let making = false, stamp = 0, into = null, wantK = null, partN = 0, partOf = 0, why = {};   // (far: the far land's patches, kept: vox_land_far.js)
-    const slot = (k, paint) => { const s = P.slot(k, paint); if (into && P.mk) into.push(s); return s; };   // (into: the places of the paints a chunk or a far patch being made names: kept with it, P.use)
-    const lim = (z) => Math.max(cfg.levels[0], Math.min(cfg.levels[1], z)), ck = (x, y) => Math.floor(x / CH) + "," + Math.floor(y / CH);
-    // what stands in the land as boxes (host.models): vox_land_model.js
-    const model = VoxLandModel({host, cfg, slot, SL, C, emit, TRI, FACES});
+  // A TILE'S PAINTS and what a change of it puts out of date: its paints, the ones beside it, the chunks round it
+  const tilesOf = (K, host, cfg, P, {slot, lim, ck, tops, store, late, far}) => {
     // a top's paint: the host's; the px it leaves see-through (a cap's inset sides and tucked corners: the classic picture shows the wall there) take the block's own wall tone, stone on stone
     // (not one earth brown for every block: that shows a brown strip down the west side of each stone step, brown corners, a mountain's terraces a lattice)
     const tones = new Map(), tmp = new Uint32Array(C * C);
@@ -86,20 +82,21 @@ const VoxStyleLand = (() => {
     // a tile changed (its ground, its height, what stands as boxes on it): its paints, the paints of the tiles beside it (their rims and lips), and the chunks within six tiles of it (a block is stone by the land three tiles off; a cliff's shadow lies some tiles from it) are out of date
     function touch(x, y) {
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const t = (x + dx) + "," + (y + dy), l = tops.get(t); if (l) { for (const k of l) P.unslot(k); tops.delete(t); } }
-      for (let dy = -6; dy <= 6; dy += 6) for (let dx = -6; dx <= 6; dx += 6) { const k = ck(x + dx, y + dy); store.delete(k); if (making) late.add(k); }
-      stamp++; far.dirty(x, y, x, y);
+      for (let dy = -6; dy <= 6; dy += 6) for (let dx = -6; dx <= 6; dx += 6) { const k = ck(x + dx, y + dy); store.delete(k); if (K.making) late.add(k); }
+      K.stamp++; far.dirty(x, y, x, y);
     }
     // every tile of a box touched, once: its paints and those round it, the chunks within six tiles of it (a block of land come in at once)
     function touchBox(x0, y0, x1, y1) {
       for (let y = y0 - 1; y <= y1 + 1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) { const t = x + "," + y, l = tops.get(t); if (l) { for (const k of l) P.unslot(k); tops.delete(t); } }
-      for (let by = Math.floor((y0 - 6) / CH); by <= Math.floor((y1 + 6) / CH); by++) for (let bx = Math.floor((x0 - 6) / CH); bx <= Math.floor((x1 + 6) / CH); bx++) { const k = bx + "," + by; store.delete(k); if (making) late.add(k); }
-      stamp++; far.dirty(x0, y0, x1, y1);
+      for (let by = Math.floor((y0 - 6) / CH); by <= Math.floor((y1 + 6) / CH); by++) for (let bx = Math.floor((x0 - 6) / CH); bx <= Math.floor((x1 + 6) / CH); bx++) { const k = bx + "," + by; store.delete(k); if (K.making) late.add(k); }
+      K.stamp++; far.dirty(x0, y0, x1, y1);
     }
     // water that ran into a tile (flow.js): its chunk is made again, and the chunk beside it where it lies on a chunk's edge (the sides of the water beside it look at it)
-    function wet(x, y) { for (const k of new Set([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ck(x + dx, y + dy)))) { store.delete(k); if (making) late.add(k); } stamp++; }
-    // WATER, STILL OR RUNNING, DRAWN ONE WAY: vox_land_water.js (a tile's water faces: waterFaces)
-    const waterFaces = VoxLandWater(host, emit, TRI);
-    // the far land's patches, kept, and when they go (a tile changed, the sheet full): vox_land_far.js
+    function wet(x, y) { for (const k of new Set([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ck(x + dx, y + dy)))) { store.delete(k); if (K.making) late.add(k); } K.stamp++; }
+    return {topPaint, topSlot, touch, touchBox, wet};
+  };
+  // A FACE onto a list: its four corners, each darkened by the cells beside it
+  const quadOf = (SL, cfg) => {
     // (each face's corners: the three cells beside a corner that darken it, worked out once and kept, not made as small arrays for every corner of every face)
     const AOV = FACES.map((F) => F.q.map((q) => { const ax = F.n.map((a) => (a ? 0 : 1)), d = [q[0] * 2 - 1, q[1] * 2 - 1, q[2] * 2 - 1].map((v, j) => v * ax[j]);
       const t = [0, 1, 2].filter((j) => ax[j]), a = [0, 0, 0], b = [0, 0, 0]; a[t[0]] = d[t[0]]; b[t[1]] = d[t[1]]; return [a, b, [a[0] + b[0], a[1] + b[1], a[2] + b[2]]]; })), AOK = [1, .84, .72, .62], vq = new Float64Array(40);
@@ -113,10 +110,13 @@ const VoxStyleLand = (() => {
       if (!sky) { const m = (vq[5] + vq[15] + vq[25] + vq[35]) / 4; vq[5] = vq[15] = vq[25] = vq[35] = m; }   // (a face of a cave: one tone a face. Its corners' shade ran in steps across each face: rows of dark spikes, a comb, along every cut edge)
       for (const i of TRI) for (let j = i * 10; j < i * 10 + 10; j++) out.push(vq[j]);
     }
-    // YOUR SPACE AND THE WINDOW ON IT (o.win: {reach: steps out, none under the land: as far as the box of land made round you goes (inBox), the whole cave however it winds (#8, the owner: "the whole cave should show up to the player, not a small radius"), walk: on the surface, for a cave's mouth or a hole beside you: where you can walk and drop to, not the floors you came down from}). The land is made WHOLE, always: under the land you are seen through a window, a mask the painter makes from a few boxes
-    // (vox_style_win.js), not through a hole cut in these faces: no chunk hangs on where you are. Here only the boxes are found: the tiles walked to from yours (reach steps), each from its floor to its ceiling.
-    function* steps(cx, cy, L, o) {
-      const cols = new Map(), r = o.r, deep = o.deep, pt = o.win || null, fresh = new Map(); let made = 0; far.box(cx, cy, r);
+    return quad;
+  };
+  // YOUR SPACE AND THE WINDOW ON IT (o.win: {reach: steps out, none under the land: as far as the box of land made round you goes (inBox), the whole cave however it winds (#8, the owner: "the whole cave should show up to the player, not a small radius"), walk: on the surface, for a cave's mouth or a hole beside you: where you can walk and drop to, not the floors you came down from}). The land is made WHOLE, always: under the land you are seen through a window, a mask the painter makes from a few boxes
+  // (vox_style_win.js), not through a hole cut in these faces: no chunk hangs on where you are. Here only the boxes are found: the tiles walked to from yours (reach steps), each from its floor to its ceiling.
+  // (the land round you as one making reads it, and your space in it: what the faces, the chunks and the far patches of that land are made from)
+  const groundOf = (host, cfg, {lim, slot}) => {
+    function* ground({cx, cy, L, o, r, deep, pt, cols}) {
       const cached = (m, fn) => (x, y) => { const k = x * 1048576 + y; let c = m.get(k); if (c === undefined) { c = fn(x, y); m.set(k, c); } return c; };
       // real: the land as it is (where you can walk, what covers you, the window, the light); col: as it is drawn, its faces: under the land, the cut (cutH) leaves out
       // its cells over your space, and south of it those high enough to hide it from the eye (the owner: "underground view should show the real blocks around the player")
@@ -142,89 +142,117 @@ const VoxStyleLand = (() => {
       const front = (x, y, z, top, two, ore) => { const lv = lim(VoxMesh.rock(cfg, top, z, !host.rock || host.rock(x, y, z))), v = VoxMesh.pick(x, y, z, cfg.variants), b = host.built && host.built(x, y) ? 1 : 0; return slot((two ? "F" : "f") + lv + "," + v + (b ? "b" : "") + (ore ? "o" + ore : ""), (px, at, st) => { host.paintFront(lv, v, px, at + (C - cfg.up) * st, st, b); if (two) host.paintFront(lv, v, px, at, st, b); if (ore) OrePaint.nuggets(px, at + (C - cfg.up) * st, st, C, cfg.up, ore, v * 7 + 3); }); };   // (two: its rows twice: a tile's whole top)
       const rx = Math.min(r, o.rx || r), X0 = cx - rx, X1 = cx + rx, Y0 = cy - r, Y1 = cy + Math.min(r, o.rs || r);
       const good = (ch, bx, by) => !!ch && ch.mk === (host.chunkKey ? host.chunkKey(bx * CH, by * CH, CH) : "") && (ch.low ? ch.L === L : ch.lo - 1 > L - deep);
-      function* chunk(bx, by) {
-        const mk = host.chunkKey ? host.chunkKey(bx * CH, by * CH, CH) : "";   // (its key as it begins: a chunk is made a tile a step, over frames, and what it holds is what stood when each tile was made; a change since it began leaves it under the old key, made again by the next land)
-        const out = {main: [], model: [], shade: [], water: []}; let lo = 1e9, low = false, wet = 0;
-        const faces = (x, y, z, dst) => {
-          const c = real(x, y) || col(x, y), open = c[c.length - 1], top = VoxMesh.topOf(c, z);   // (|| col: the land's block gone since its column was read for this chunk, before a yield)   // (what a face is lit as and painted by: the land as it is; which faces there are: as drawn, solidIn)
-          for (let f = 0; f < 6; f++) {
-            const F = FACES[f], nx = x + F.n[0], ny = y + F.n[1], nz = z + F.n[2];
-            if (f === 1 || solidIn(nx, ny, nz)) continue;
-            const nc = real(nx, ny); let sky = (f === 0 ? z >= open : !nc || z > nc[nc.length - 1]) ? 1 : 0, s, kind = f === 0 ? 1 : 0, e = 0;
-            const ore = host.ore && !solidC(nc, nz) && host.ore(x, y, z);   // (a cell of ore that shows: nuggets on its faces that open onto the land's real air, ore_paint.js; a face only the x-ray cut opens (rock beside it in the real column, nc) is the rock's own, face rule 4)
-            if (f === 0) {
-              const mo = sky && !walled(x, y, z) ? runs(x, y, z, mouths(x, y, z)) : 0; s = topSlot(x, y, z, (px, at, st) => { topPaint(x, y, z, px, at, st); if (mo) mouthShade(px, at, st, mo); if (ore) OrePaint.nuggets(px, at, st, C, C, ore, x * 31 + y * 17 + z); }, ore ? (mo || "") + "o" + ore : mo);   // (a mouth's shade is for the open ground before it: a shaft's floor at a passage's end took it, a dark blue band across a level way in the window)
-              if (sky && walled(x, y, z)) e |= 32768;   // (a floor under the sky in a shaft, a trench, a pit: lit as the floors of your space are when you are under the land (the shader's sk); open ground, even at a cliff's foot, keeps the sun: "still weird color mismatch when entering a cave")
-              if (sky && mo & 1) e |= 262144 + (mo & 256 ? 2097152 : 0) + (mo & 512 ? 4194304 : 0);   // (the ground before a mouth that opens south: the cave's shadow spills onto it, the shader's; and the same on the tile west, east of it: one spill along a wide mouth)
-              else if (!sky && topOf(x, y + 1) === z && mouth(x, y + 1, z, x, y)) e |= 131072;   // (the floor just inside a mouth that opens south: its shadow, deeper in)
-              else if (!sky && topOf(x, y + 2) === z && mouth(x, y + 2, z, x, y + 1)) e |= 524288;   // (and the one behind it: darker still)
-              else if (!sky && topOf(x, y + 3) === z && mouth(x, y + 3, z, x, y + 2) && inTo(x, y + 1, x, y, z) !== null) e |= 1048576;   // (and the one behind that: its darkest, as all the way in: no light band at the end of the shadow)
-              { [[0, -1, 1], [1, 0, 2], [0, 1, 4], [-1, 0, 8]].forEach(([dx, dy, b]) => { if (!solidIn(x + dx, y + dy, z) && (sky || solidIn(x + dx, y + dy, z - 1))) e |= b; });   // (a lip: under a roof only at a step of one level, one you can take; a drop of two or more has none)
-                // (a top under the sky over a drop of three levels or more, one that hurts, had a dark rim 2 px wide all along its edge, the shader's: "ugly dark borders on cliffs and above holes". It has the light lip of any step now; the faces below show the depth)
-                if (!sky) [[0, -1, 64], [1, 0, 128], [-1, 0, 256]].forEach(([dx, dy, b]) => { if (!solidIn(x + dx, y + dy, z) && !solidIn(x + dx, y + dy, z - 1)) e |= b; });   // (a floor under a roof: its edge over a drop of two levels or more, north, east, west (its south one shows the wall's face): a thick dark rim: from above a wall that faces east or west is not seen at all)
-                if (!sky) [[0, -1, 512], [1, 0, 1024], [0, 1, 2048], [-1, 0, 4096]].forEach(([dx, dy, b]) => { if (solidIn(x + dx, y + dy, z + 1) && !hop(x, y, x + dx, y + dy, z)) e |= b; });   // (a floor under a roof: a WALL at that edge (too high to jump, or no room to): its foot in shade; a step you can take has none)
-                if (!sky) [[0, -1, 8192], [1, 0, 16384], [-1, 0, 65536]].forEach(([dx, dy, b]) => { if (hop(x, y, x + dx, y + dy, z)) e |= b; });   // (the foot of a step UP you can take under a roof, north, east, west: a dark line there (the riser's foot): with the lit lip of the tread over it a step is a step)
-              }   // (ONE floor rule under the land: every floor of your space the same warm light, a room's or a stair's (not two, by how many tiles lie on one level: a floor would change its light as you walk); 64: a floor under the land that is NOT of your space, you cannot walk to it: bare rock, no light, no lip; 128: one you can only drop to: dimmer)
-            } else { s = front(x, y, z, top, false, ore); if (!sky && !solidC(c, z + 1) && hop(nx, ny, x, y, z - 1)) e |= 16; else if (sky && nc && top - nc[nc.length - 1] >= 3) e |= 64 * Math.min(3, (top - z) >> 1); }   // (64, 128: the face of a drop of three or more: darker every two levels down, three steps)   // (the riser of a step you can take: light, the tread's own tone; any other face is a wall)
-            if (cfg.rock && VoxMesh.rock(cfg, top, top, !host.rock || host.rock(x, y, top)) >= cfg.rock.from) e += 8388608;   // (its ground is stone, as its walls are painted: the x-ray's cut shows it so, vox_style_glsl.js cut)
-            quad(dst, x, y, z - 1, F, F.k, sky, kind, z, e, s, solidIn, f === 0);
-          }
-        };
-        // (a cell under the lowest air of its own column and of the four beside it has no face: the levels start there, not 20 under your feet: a tenth of the cells)
-        const lowOf = (x, y) => { const c = col(x, y); return c && c.length ? c[0] : -1e9; };
-        for (let y = by * CH; y < by * CH + CH; y++) for (let x = bx * CH; x < bx * CH + CH; x++) {
-          const c = col(x, y); if (!c) continue; yield; const cz = c[c.length - 1]; { const ms = host.models && host.models(x, y, cz); if (ms) for (const b of ms) model(x, y, b, b.shade ? out.shade : out.model); }   // (cz: the land's top there)
-          const wt = host.water && host.water(x, y), wz = wt ? (host.waterTop ? host.waterTop(x, y) : 0) : null;
-          const z0 = Math.min(lowOf(x, y), lowOf(x - 1, y), lowOf(x + 1, y), lowOf(x, y - 1), lowOf(x, y + 1)); if (z0 < lo) lo = z0; if (z0 - 1 <= L - deep) low = true;   // (low: the 20 levels under your feet cut it short: it hangs on your level)
-          for (let z = Math.max(L - deep + 1, z0); z <= Math.max(cz, wt ? wz + 1 : -1e9); z++) {
-            if (!solidIn(x, y, z)) continue;
-            faces(x, y, z, out.main);
-          }
-          wet += waterFaces(out.water, x, y, col, solidIn, L - deep);   // (still and running: one way)
-        }
-        const ch = {mk, lo, low, L, wet}; for (const k of KINDS) ch[k] = new Float32Array(out[k]); return ch;
+      return {real, col, cutH, inBox, D, topOf, hop, inTo, mouth, reachA, clsA, win, mouths, runs, solidIn, walled, front, X0, X1, Y0, Y1, good};
+    }
+    return ground;
+  };
+  // A CELL'S FACES: which there are (as drawn), what each is lit and painted as (the land as it is), a top's marks
+  const facesOf = (host, cfg, {real, col, solidIn, walled, mouths, runs, topOf, mouth, inTo, hop, front, topSlot, topPaint, quad}) => {
+    const faces = (x, y, z, dst) => {
+      const c = real(x, y) || col(x, y), open = c[c.length - 1], top = VoxMesh.topOf(c, z);   // (|| col: the land's block gone since its column was read for this chunk, before a yield)   // (what a face is lit as and painted by: the land as it is; which faces there are: as drawn, solidIn)
+      for (let f = 0; f < 6; f++) {
+        const F = FACES[f], nx = x + F.n[0], ny = y + F.n[1], nz = z + F.n[2];
+        if (f === 1 || solidIn(nx, ny, nz)) continue;
+        const nc = real(nx, ny); let sky = (f === 0 ? z >= open : !nc || z > nc[nc.length - 1]) ? 1 : 0, s, kind = f === 0 ? 1 : 0, e = 0;
+        const ore = host.ore && !solidC(nc, nz) && host.ore(x, y, z);   // (a cell of ore that shows: nuggets on its faces that open onto the land's real air, ore_paint.js; a face only the x-ray cut opens (rock beside it in the real column, nc) is the rock's own, face rule 4)
+        if (f === 0) {
+          const mo = sky && !walled(x, y, z) ? runs(x, y, z, mouths(x, y, z)) : 0; s = topSlot(x, y, z, (px, at, st) => { topPaint(x, y, z, px, at, st); if (mo) mouthShade(px, at, st, mo); if (ore) OrePaint.nuggets(px, at, st, C, C, ore, x * 31 + y * 17 + z); }, ore ? (mo || "") + "o" + ore : mo);   // (a mouth's shade is for the open ground before it: a shaft's floor at a passage's end took it, a dark blue band across a level way in the window)
+          if (sky && walled(x, y, z)) e |= 32768;   // (a floor under the sky in a shaft, a trench, a pit: lit as the floors of your space are when you are under the land (the shader's sk); open ground, even at a cliff's foot, keeps the sun: "still weird color mismatch when entering a cave")
+          if (sky && mo & 1) e |= 262144 + (mo & 256 ? 2097152 : 0) + (mo & 512 ? 4194304 : 0);   // (the ground before a mouth that opens south: the cave's shadow spills onto it, the shader's; and the same on the tile west, east of it: one spill along a wide mouth)
+          else if (!sky && topOf(x, y + 1) === z && mouth(x, y + 1, z, x, y)) e |= 131072;   // (the floor just inside a mouth that opens south: its shadow, deeper in)
+          else if (!sky && topOf(x, y + 2) === z && mouth(x, y + 2, z, x, y + 1)) e |= 524288;   // (and the one behind it: darker still)
+          else if (!sky && topOf(x, y + 3) === z && mouth(x, y + 3, z, x, y + 2) && inTo(x, y + 1, x, y, z) !== null) e |= 1048576;   // (and the one behind that: its darkest, as all the way in: no light band at the end of the shadow)
+          { [[0, -1, 1], [1, 0, 2], [0, 1, 4], [-1, 0, 8]].forEach(([dx, dy, b]) => { if (!solidIn(x + dx, y + dy, z) && (sky || solidIn(x + dx, y + dy, z - 1))) e |= b; });   // (a lip: under a roof only at a step of one level, one you can take; a drop of two or more has none)
+            // (a top under the sky over a drop of three levels or more, one that hurts, had a dark rim 2 px wide all along its edge, the shader's: "ugly dark borders on cliffs and above holes". It has the light lip of any step now; the faces below show the depth)
+            if (!sky) [[0, -1, 64], [1, 0, 128], [-1, 0, 256]].forEach(([dx, dy, b]) => { if (!solidIn(x + dx, y + dy, z) && !solidIn(x + dx, y + dy, z - 1)) e |= b; });   // (a floor under a roof: its edge over a drop of two levels or more, north, east, west (its south one shows the wall's face): a thick dark rim: from above a wall that faces east or west is not seen at all)
+            if (!sky) [[0, -1, 512], [1, 0, 1024], [0, 1, 2048], [-1, 0, 4096]].forEach(([dx, dy, b]) => { if (solidIn(x + dx, y + dy, z + 1) && !hop(x, y, x + dx, y + dy, z)) e |= b; });   // (a floor under a roof: a WALL at that edge (too high to jump, or no room to): its foot in shade; a step you can take has none)
+            if (!sky) [[0, -1, 8192], [1, 0, 16384], [-1, 0, 65536]].forEach(([dx, dy, b]) => { if (hop(x, y, x + dx, y + dy, z)) e |= b; });   // (the foot of a step UP you can take under a roof, north, east, west: a dark line there (the riser's foot): with the lit lip of the tread over it a step is a step)
+          }   // (ONE floor rule under the land: every floor of your space the same warm light, a room's or a stair's (not two, by how many tiles lie on one level: a floor would change its light as you walk); 64: a floor under the land that is NOT of your space, you cannot walk to it: bare rock, no light, no lip; 128: one you can only drop to: dimmer)
+        } else { s = front(x, y, z, top, false, ore); if (!sky && !solidC(c, z + 1) && hop(nx, ny, x, y, z - 1)) e |= 16; else if (sky && nc && top - nc[nc.length - 1] >= 3) e |= 64 * Math.min(3, (top - z) >> 1); }   // (64, 128: the face of a drop of three or more: darker every two levels down, three steps)   // (the riser of a step you can take: light, the tread's own tone; any other face is a wall)
+        if (cfg.rock && VoxMesh.rock(cfg, top, top, !host.rock || host.rock(x, y, top)) >= cfg.rock.from) e += 8388608;   // (its ground is stone, as its walls are painted: the x-ray's cut shows it so, vox_style_glsl.js cut)
+        quad(dst, x, y, z - 1, F, F.k, sky, kind, z, e, s, solidIn, f === 0);
       }
-      // past the box, to the horizon, in patches: the sea's flat face where the sea is (or nothing is known); where land is, the land at its height, a skirt south, west and east of it: no sea inland.
-      // Their px are the land's own at the land's own size (the shader, kind 7): a top an 8 x 8 quarter of a tile's paint, which quarter and which way round by the tile it lies on; a skirt its rock's front (e: 9 a top, 10 a south skirt, 11 a west or east one). Not the paint's mean colour: that reads as flat slabs.
-      // Patches are 4 tiles across for the first 16 tiles past the box, 8 beyond (8 everywhere: a mountain's flank one smooth slab a patch wide); a top's paint is a tile of the patch at its height with its four neighbours as high (its middle tile was often a rim: a stripe of the rim's brown and green over the whole patch)
-      // THE PATCHES LIE ON THE WORLD'S OWN GRID (4 and 8 tiles: x, y multiples of them), cut only at the box's edges and the far edge: walking, the patches are the ones made a step before, kept (vox_land_far.js).
-      // (Not counted from you: then a step east puts every patch 1 tile off the last one's, all made again, 3 steps in 4, with their tops' paints: half of a land's making at a sprint, and
-      //  the far land changes at each step, each patch's height read from other tiles: the far hills shimmer as you walk)
-      function* patches() { const fl = [], fs = []; if (o.sea === undefined) return [new Float32Array(0), new Float32Array(0)];
-        const cut = (a, b, s, l = []) => { for (let v = a; v < b;) { const e = Math.min(b, (Math.floor(v / s) + 1) * s); l.push([v, e - v]); v = e; } return l; };
-        // (the far edge out to the 8s' grid, and a run against the box: its s on the world's grid, its ragged ends a tile each. Cut from the box's edge, a patch was
-        // keyed by where the box was, and the land is made at some of the tiles you walk, not all (frames): walking back, every
-        // place it had not been made at made the patches beside the box again in every row, 13 of 35 a row walking 8 tiles and back, #240)
-        const grid = (a, b, s) => { const i = Math.ceil(a / s) * s, j = Math.floor(b / s) * s; return i >= j ? cut(a, b, 1) : cut(a, i, 1).concat(cut(i, j, s), cut(j, b, 1)); };
-        const ax = (c, box, one) => { const lo = Math.floor((c - r - 40) / 8) * 8, hi = Math.ceil((c + r + 41) / 8) * 8, a4 = Math.floor((c - r - 16) / 8) * 8, b4 = Math.ceil((c + r + 17) / 8) * 8;   // (along one axis round c: 8s past the 4s, the 4s from 16 past the box; box: the box's own span left out, or one: a tile a patch over it)
-          const mid = box ? grid(a4, c - r, 4).concat(one ? cut(c - r, c + r + 1, 1) : [], grid(c + r + 1, b4, 4)) : cut(a4, b4, 4); return cut(lo, a4, 8).concat(mid, cut(b4, hi, 8)); };
-        const out = ax(cx, false), side = ax(cx, true), one = ax(cx, true, true), b4 = Math.ceil((cy + r + 17) / 8) * 8;
-        const rows = cut(Math.floor((cy - r - 40) / 8) * 8, Math.floor((cy - r - 16) / 8) * 8, 8).map((q) => [...q, out]).concat(grid(Math.floor((cy - r - 16) / 8) * 8, cy - r, 4).map((q) => [...q, out]), grid(cy - r, cy + r + 1, 4).map((q) => [...q, side]),
-          cut(cy + r + 1, cy + r + 5, 1).map((q) => [...q, one]), grid(cy + r + 5, b4, 4).map((q) => [...q, out]), cut(b4, Math.ceil((cy + r + 41) / 8) * 8, 8).map((q) => [...q, out]));   // (the first four rows south of the box a tile each, its own paint (e 8): tall land there stands at the screen's foot, a tile as big as a hand)
-        const tz = (x, y) => { const c = host.column(x, y); return c && c.length ? c[c.length - 1] : null; }, flat = (x, y, z) => tz(x - 1, y) === z && tz(x + 1, y) === z && tz(x, y - 1) === z && tz(x, y + 1) === z;
-        const made = (x, y, w, h, a, b) => { into = []; patch(x, y, w, h, a, b); const s = into; into = null; return s; };   // (a patch drawn: the places of the paints it names, kept with it)
-        yield* far.rows(rows, made, fl, fs);
-        return [cat(fl), cat(fs)];
-        function patch(x, y, w, h, fl, fs) { let mx = x + (w >> 1), my = y + (h >> 1); const c = host.column(mx, my), land = c && c.length && !(host.water && host.water(mx, my));
-          const Q = [[1, 1], [3, 1], [1, 3], [3, 3]].map(([a, b]) => [x + (w * a >> 2), y + (h * b >> 2)]).filter(([qx, qy]) => tz(qx, qy) !== null && !(host.water && host.water(qx, qy)));
-          let z = land ? c[c.length - 1] : c && c.length && host.waterTop ? host.waterTop(mx, my) : o.sea; if (land) for (const [qx, qy] of Q) z = Math.min(z, tz(qx, qy));   // (the lowest of five tiles: a patch as high as its highest stood over the land in front of it, a slab over a stair) (the far sea at its own face, not o.sea, a level over it: that shows a step up past the land made tile by tile)
-          if (land && !(tz(mx, my) === z && flat(mx, my, z))) { const q = Q.find(([qx, qy]) => tz(qx, qy) === z && flat(qx, qy, z)) || Q.find(([qx, qy]) => tz(qx, qy) === z); if (q) [mx, my] = q; }   // (a tile whose top is at z: one as high round it if there is one)
-          const sl = land ? topSlot(mx, my, z, (px, at, st) => topPaint(mx, my, z, px, at, st)) : 0, fr = land && host.paintFront ? front(mx, my, z, z) : sl;
-          const put = (q, k, s, e) => { const u0 = land ? (s % SL) * C : 0, v0 = land ? (s / SL | 0) * C : 0, dst = land ? fl : fs, kind = land ? 7 : 3; for (let t = 0; t < 6; t++) { const p = q[TRI[t]]; emit(dst, p[0], p[2] * H, p[1], u0, v0, k, 1, kind, z, e); } };   // (no vertex made as an array of its own)
-          put([[x, y, z], [x + w, y, z], [x + w, y + h, z], [x, y + h, z]], 1, sl, w * h === 1 && tz(x, y) === z ? 8 : 9);
-          if (land) { const lo = (t) => Math.min(z - 10, t === null ? o.sea : t), s = lo(tz(mx, y + h)), wz = lo(tz(x - 1, my)), ez = lo(tz(x + w, my));   // (each skirt down to the land beside it: ten levels were a mountain's patches hung in the air over the meadow, the sky under them)
-            // (each skirt its cells' own rock, face rule 2: earth from the top down to the middle tile's stone, its stone under that, split at a whole level)
-            let st = null; if (host.rock) for (let q = z; q > z - 64 && st === null; q--) if (host.rock(mx, my, q) === 2) st = q;
-            const fs2 = st !== null && st < z && host.paintFront ? front(mx, my, st, z) : fr, sk = (q, lo, k, e) => { if (st === null || st >= z || st <= lo) { put(q(z, lo), k, st !== null && st >= z ? fs2 : fr, e); return; } put(q(z, st), k, fr, e); put(q(st, lo), k, fs2, e); };
-            sk((a, b) => [[x, y + h, a], [x + w, y + h, a], [x + w, y + h, b], [x, y + h, b]], s, .8, 10); sk((a, b) => [[x, y, a], [x, y + h, a], [x, y + h, b], [x, y, b]], wz, .7, 11); sk((a, b) => [[x + w, y + h, a], [x + w, y, a], [x + w, y, b], [x + w, y + h, b]], ez, .78, 11); } } }
+    };
+    return faces;
+  };
+  // A CHUNK made, a tile a step: the faces of its cells, what stands in it as boxes, its water
+  const chunkOf = (host, {real, col, solidIn, L, deep, model, waterFaces, faces}) => {
+    function* chunk(bx, by) {
+      const mk = host.chunkKey ? host.chunkKey(bx * CH, by * CH, CH) : "";   // (its key as it begins: a chunk is made a tile a step, over frames, and what it holds is what stood when each tile was made; a change since it began leaves it under the old key, made again by the next land)
+      const out = {main: [], model: [], shade: [], water: []}; let lo = 1e9, low = false, wet = 0;
+      // (a cell under the lowest air of its own column and of the four beside it has no face: the levels start there, not 20 under your feet: a tenth of the cells)
+      const lowOf = (x, y) => { const c = col(x, y); return c && c.length ? c[0] : -1e9; };
+      for (let y = by * CH; y < by * CH + CH; y++) for (let x = bx * CH; x < bx * CH + CH; x++) {
+        const c = col(x, y); if (!c) continue; yield; const cz = c[c.length - 1]; { const ms = host.models && host.models(x, y, cz); if (ms) for (const b of ms) model(x, y, b, b.shade ? out.shade : out.model); }   // (cz: the land's top there)
+        const wt = host.water && host.water(x, y), wz = wt ? (host.waterTop ? host.waterTop(x, y) : 0) : null;
+        const z0 = Math.min(lowOf(x, y), lowOf(x - 1, y), lowOf(x + 1, y), lowOf(x, y - 1), lowOf(x, y + 1)); if (z0 < lo) lo = z0; if (z0 - 1 <= L - deep) low = true;   // (low: the 20 levels under your feet cut it short: it hangs on your level)
+        for (let z = Math.max(L - deep + 1, z0); z <= Math.max(cz, wt ? wz + 1 : -1e9); z++) {
+          if (!solidIn(x, y, z)) continue;
+          faces(x, y, z, out.main);
+        }
+        wet += waterFaces(out.water, x, y, col, solidIn, L - deep);   // (still and running: one way)
+      }
+      const ch = {mk, lo, low, L, wet}; for (const k of KINDS) ch[k] = new Float32Array(out[k]); return ch;
+    }
+    return chunk;
+  };
+  // A FAR PATCH drawn: its top at the height of the land under it, its skirts down to the land beside it
+  const patchOf = (host, o, {topSlot, topPaint, front, SL}) => {
+    const tz = (x, y) => { const c = host.column(x, y); return c && c.length ? c[c.length - 1] : null; }, flat = (x, y, z) => tz(x - 1, y) === z && tz(x + 1, y) === z && tz(x, y - 1) === z && tz(x, y + 1) === z;
+    function patch(x, y, w, h, fl, fs) { let mx = x + (w >> 1), my = y + (h >> 1); const c = host.column(mx, my), land = c && c.length && !(host.water && host.water(mx, my));
+      const Q = [[1, 1], [3, 1], [1, 3], [3, 3]].map(([a, b]) => [x + (w * a >> 2), y + (h * b >> 2)]).filter(([qx, qy]) => tz(qx, qy) !== null && !(host.water && host.water(qx, qy)));
+      let z = land ? c[c.length - 1] : c && c.length && host.waterTop ? host.waterTop(mx, my) : o.sea; if (land) for (const [qx, qy] of Q) z = Math.min(z, tz(qx, qy));   // (the lowest of five tiles: a patch as high as its highest stood over the land in front of it, a slab over a stair) (the far sea at its own face, not o.sea, a level over it: that shows a step up past the land made tile by tile)
+      if (land && !(tz(mx, my) === z && flat(mx, my, z))) { const q = Q.find(([qx, qy]) => tz(qx, qy) === z && flat(qx, qy, z)) || Q.find(([qx, qy]) => tz(qx, qy) === z); if (q) [mx, my] = q; }   // (a tile whose top is at z: one as high round it if there is one)
+      const sl = land ? topSlot(mx, my, z, (px, at, st) => topPaint(mx, my, z, px, at, st)) : 0, fr = land && host.paintFront ? front(mx, my, z, z) : sl;
+      const put = (q, k, s, e) => { const u0 = land ? (s % SL) * C : 0, v0 = land ? (s / SL | 0) * C : 0, dst = land ? fl : fs, kind = land ? 7 : 3; for (let t = 0; t < 6; t++) { const p = q[TRI[t]]; emit(dst, p[0], p[2] * H, p[1], u0, v0, k, 1, kind, z, e); } };   // (no vertex made as an array of its own)
+      put([[x, y, z], [x + w, y, z], [x + w, y + h, z], [x, y + h, z]], 1, sl, w * h === 1 && tz(x, y) === z ? 8 : 9);
+      if (land) { const lo = (t) => Math.min(z - 10, t === null ? o.sea : t), s = lo(tz(mx, y + h)), wz = lo(tz(x - 1, my)), ez = lo(tz(x + w, my));   // (each skirt down to the land beside it: ten levels were a mountain's patches hung in the air over the meadow, the sky under them)
+        // (each skirt its cells' own rock, face rule 2: earth from the top down to the middle tile's stone, its stone under that, split at a whole level)
+        let st = null; if (host.rock) for (let q = z; q > z - 64 && st === null; q--) if (host.rock(mx, my, q) === 2) st = q;
+        const fs2 = st !== null && st < z && host.paintFront ? front(mx, my, st, z) : fr, sk = (q, lo, k, e) => { if (st === null || st >= z || st <= lo) { put(q(z, lo), k, st !== null && st >= z ? fs2 : fr, e); return; } put(q(z, st), k, fr, e); put(q(st, lo), k, fs2, e); };
+        sk((a, b) => [[x, y + h, a], [x + w, y + h, a], [x + w, y + h, b], [x, y + h, b]], s, .8, 10); sk((a, b) => [[x, y, a], [x, y + h, a], [x, y + h, b], [x, y, b]], wz, .7, 11); sk((a, b) => [[x + w, y + h, a], [x + w, y, a], [x + w, y, b], [x + w, y + h, b]], ez, .78, 11); } }
+    return patch;
+  };
+    // past the box, to the horizon, in patches: the sea's flat face where the sea is (or nothing is known); where land is, the land at its height, a skirt south, west and east of it: no sea inland.
+    // Their px are the land's own at the land's own size (the shader, kind 7): a top an 8 x 8 quarter of a tile's paint, which quarter and which way round by the tile it lies on; a skirt its rock's front (e: 9 a top, 10 a south skirt, 11 a west or east one). Not the paint's mean colour: that reads as flat slabs.
+    // Patches are 4 tiles across for the first 16 tiles past the box, 8 beyond (8 everywhere: a mountain's flank one smooth slab a patch wide); a top's paint is a tile of the patch at its height with its four neighbours as high (its middle tile was often a rim: a stripe of the rim's brown and green over the whole patch)
+    // THE PATCHES LIE ON THE WORLD'S OWN GRID (4 and 8 tiles: x, y multiples of them), cut only at the box's edges and the far edge: walking, the patches are the ones made a step before, kept (vox_land_far.js).
+    // (Not counted from you: then a step east puts every patch 1 tile off the last one's, all made again, 3 steps in 4, with their tops' paints: half of a land's making at a sprint, and
+    //  the far land changes at each step, each patch's height read from other tiles: the far hills shimmer as you walk)
+  const patchesOf = (K, host, far, {o, r, cx, cy, patch}) => {
+    function* patches() { const fl = [], fs = []; if (o.sea === undefined) return [new Float32Array(0), new Float32Array(0)];
+      const cut = (a, b, s, l = []) => { for (let v = a; v < b;) { const e = Math.min(b, (Math.floor(v / s) + 1) * s); l.push([v, e - v]); v = e; } return l; };
+      // (the far edge out to the 8s' grid, and a run against the box: its s on the world's grid, its ragged ends a tile each. Cut from the box's edge, a patch was
+      // keyed by where the box was, and the land is made at some of the tiles you walk, not all (frames): walking back, every
+      // place it had not been made at made the patches beside the box again in every row, 13 of 35 a row walking 8 tiles and back, #240)
+      const grid = (a, b, s) => { const i = Math.ceil(a / s) * s, j = Math.floor(b / s) * s; return i >= j ? cut(a, b, 1) : cut(a, i, 1).concat(cut(i, j, s), cut(j, b, 1)); };
+      const ax = (c, box, one) => { const lo = Math.floor((c - r - 40) / 8) * 8, hi = Math.ceil((c + r + 41) / 8) * 8, a4 = Math.floor((c - r - 16) / 8) * 8, b4 = Math.ceil((c + r + 17) / 8) * 8;   // (along one axis round c: 8s past the 4s, the 4s from 16 past the box; box: the box's own span left out, or one: a tile a patch over it)
+        const mid = box ? grid(a4, c - r, 4).concat(one ? cut(c - r, c + r + 1, 1) : [], grid(c + r + 1, b4, 4)) : cut(a4, b4, 4); return cut(lo, a4, 8).concat(mid, cut(b4, hi, 8)); };
+      const out = ax(cx, false), side = ax(cx, true), one = ax(cx, true, true), b4 = Math.ceil((cy + r + 17) / 8) * 8;
+      const rows = cut(Math.floor((cy - r - 40) / 8) * 8, Math.floor((cy - r - 16) / 8) * 8, 8).map((q) => [...q, out]).concat(grid(Math.floor((cy - r - 16) / 8) * 8, cy - r, 4).map((q) => [...q, out]), grid(cy - r, cy + r + 1, 4).map((q) => [...q, side]),
+        cut(cy + r + 1, cy + r + 5, 1).map((q) => [...q, one]), grid(cy + r + 5, b4, 4).map((q) => [...q, out]), cut(b4, Math.ceil((cy + r + 41) / 8) * 8, 8).map((q) => [...q, out]));   // (the first four rows south of the box a tile each, its own paint (e 8): tall land there stands at the screen's foot, a tile as big as a hand)
+      const made = (x, y, w, h, a, b) => { K.into = []; patch(x, y, w, h, a, b); const s = K.into; K.into = null; return s; };   // (a patch drawn: the places of the paints it names, kept with it)
+      yield* far.rows(rows, made, fl, fs);
+      return [cat(fl), cat(fs)];
+    }
+    return patches;
+  };
+  // A LAND MADE, a tile a step (the caller spreads it over frames): the chunks it lacks, the far land, then all of it as lists of faces
+  const stepsOf = (K, host, cfg, P, {far, store, late, lim, slot, model, waterFaces, topSlot, topPaint, quad}) => {
+    const ground = groundOf(host, cfg, {lim, slot});
+    function* steps(cx, cy, L, o) {
+      const cols = new Map(), r = o.r, deep = o.deep, pt = o.win || null, fresh = new Map(); let made = 0; far.box(cx, cy, r);
+      const G = yield* ground({cx, cy, L, o, r, deep, pt, cols}), {D, reachA, clsA, win, cutH, X0, X1, Y0, Y1, good} = G;
+      const faces = facesOf(host, cfg, {...G, topSlot, topPaint, quad}), chunk = chunkOf(host, {...G, L, deep, model, waterFaces, faces});
+      const patches = patchesOf(K, host, far, {o, r, cx, cy, patch: patchOf(host, o, {...G, topSlot, topPaint, SL: P.SL})});
       const want = []; for (let by = Math.floor(Y0 / CH); by <= Math.floor(Y1 / CH); by++) for (let bx = Math.floor(X0 / CH); bx <= Math.floor(X1 / CH); bx++) want.push([bx, by]);
       if (P.start(!!o.again)) { store.clear(); far.clear(); }   // (a land made with its paints from none keeps no chunk made before: they name places of paints that are gone. The land was wiped (eng.lost: forget) while one was being made, that one's chunks were kept, and the next, from none, drew them with other tiles' paints: grey and green squares on a meadow, the mean colour, a shadow's black blades on the grass)
-      making = true; late.clear(); why = {};   // (why: each chunk this land makes again, why: none kept (a tile touched it, or never made), its key moved (what changed in it), or the level; tests)   // (the paints and the land that names them change together: vox_style.js)
+      K.making = true; late.clear(); K.why = {};   // (why: each chunk this land makes again, why: none kept (a tile touched it, or never made), its key moved (what changed in it), or the level; tests)   // (the paints and the land that names them change together: vox_style.js)
       try {
-        const kept = new Map(), need = want.filter(([bx, by]) => { const k = bx + "," + by, ch = store.get(k); if (good(ch, bx, by)) { kept.set(k, ch); return false; } why[k] = !ch ? "none" : ch.mk !== (host.chunkKey ? host.chunkKey(bx * CH, by * CH, CH) : "") ? "key " + ch.mk + " > " + host.chunkKey(bx * CH, by * CH, CH) : "level"; return true; }); wantK = new Set(want.map(([bx, by]) => bx + "," + by)); partN = 0; partOf = need.length + 1; for (const ch of kept.values()) P.use(ch.slots); yield "scan";   // (kept: the chunks of the store this land is made with, held from the scan to its end, their paints this land's from the scan on: a tile touched or the land forgotten meanwhile takes them out of the store, never out of this land; late makes them again for the next (#106))   // (part: how much of this land is made, the chunks and then the far land: the first screen's wait, index.html #boot)
-        for (const [bx, by] of need) { into = []; const ch = yield* chunk(bx, by); ch.slots = into; into = null; fresh.set(bx + "," + by, ch); made++; partN++; }
-        const [fl, fs] = yield* patches(); partN = partOf;
-        if (P.spill() && (!o.again || o.r > 6)) { making = false; return yield* steps(cx, cy, L, Object.assign({}, o, {again: true, r: o.again ? Math.max(6, o.r - 4) : o.r})); }   // (and from none it ran out again: a land 4 tiles narrower each time, till it fits. Never shown half made: faces made before the sheet was emptied name places of other paints)   // (the paints ran out while making it: faces made before that had another face's paint (a meadow all earth, a black hole): once more, from none)
+        const kept = new Map(), need = want.filter(([bx, by]) => { const k = bx + "," + by, ch = store.get(k); if (good(ch, bx, by)) { kept.set(k, ch); return false; } K.why[k] = !ch ? "none" : ch.mk !== (host.chunkKey ? host.chunkKey(bx * CH, by * CH, CH) : "") ? "key " + ch.mk + " > " + host.chunkKey(bx * CH, by * CH, CH) : "level"; return true; }); K.wantK = new Set(want.map(([bx, by]) => bx + "," + by)); K.partN = 0; K.partOf = need.length + 1; for (const ch of kept.values()) P.use(ch.slots); yield "scan";   // (kept: the chunks of the store this land is made with, held from the scan to its end, their paints this land's from the scan on: a tile touched or the land forgotten meanwhile takes them out of the store, never out of this land; late makes them again for the next (#106))   // (part: how much of this land is made, the chunks and then the far land: the first screen's wait, index.html #boot)
+        for (const [bx, by] of need) { K.into = []; const ch = yield* chunk(bx, by); ch.slots = K.into; K.into = null; fresh.set(bx + "," + by, ch); made++; K.partN++; }
+        const [fl, fs] = yield* patches(); K.partN = K.partOf;
+        if (P.spill() && (!o.again || o.r > 6)) { K.making = false; return yield* steps(cx, cy, L, Object.assign({}, o, {again: true, r: o.again ? Math.max(6, o.r - 4) : o.r})); }   // (and from none it ran out again: a land 4 tiles narrower each time, till it fits. Never shown half made: faces made before the sheet was emptied name places of other paints)   // (the paints ran out while making it: faces made before that had another face's paint (a meadow all earth, a black hole): once more, from none)
         const list = want.map(([bx, by]) => fresh.get(bx + "," + by) || kept.get(bx + "," + by)), parts = {far: fl, sea: fs}; let wet = 0;
         const near = list.slice().reverse();   // (the land's own faces: the chunks nearest the eye first (the south ones), so the GPU drops the px of what is behind them before painting them; far to near would paint every hidden px, then paint over it)
         for (const k of KINDS) { const l = k === "main" ? near : list; let n = 0; for (const ch of l) n += ch[k].length; const d = new Float32Array(n); n = 0; for (const ch of l) { d.set(ch[k], n); n += ch[k].length; } parts[k] = d; }
@@ -232,10 +260,23 @@ const VoxStyleLand = (() => {
         for (const [k, ch] of fresh) if (!late.has(k)) store.set(k, ch);   // (a tile changed in it while being made: not kept, made again next time)
         if (store.size > 400) { const keep = new Set(want.map(([bx, by]) => bx + "," + by)); for (const k of store.keys()) if (!keep.has(k)) store.delete(k); }
         return {parts, clip: [X0, X1 + 1, Y0, Y1 + 1], wet, made, space: pt ? {x: cx - r, y: cy - r, D, lvl: reachA, cls: clsA} : null, win, cut: cutH};
-      } finally { making = false; }
+      } finally { K.making = false; }
     }
-    return {steps, touch, touchBox, wet, model, clear() { store.clear(); far.clear(); }, farKeep: () => far.keep(), evicted(kept) { for (const k of [...store.keys()]) if (!wantK || !wantK.has(k)) store.delete(k); if (kept) far.free(kept); else far.clear(); },   // (paints given again: what was made with them and is not of this land goes)
-      get stamp() { return stamp; }, get why() { return why; }, get fars() { return far.fars; }, get forgot() { return far.forgot; }, get fresh() { return far.fresh; }, get part() { return partOf ? partN / partOf : 0; }};   // (fars: far patches made, all told: tests)
+    return steps;
+  };
+  function create(host, cfg, P) {
+    const SL = P.SL, store = new Map(), tops = new Map(), late = new Set(), far = VoxLandFar({P, CH}); const K = {making: false, stamp: 0, into: null, wantK: null, partN: 0, partOf: 0, why: {}};   // (far: the far land's patches, kept: vox_land_far.js)
+    const slot = (k, paint) => { const s = P.slot(k, paint); if (K.into && P.mk) K.into.push(s); return s; };   // (into: the places of the paints a chunk or a far patch being made names: kept with it, P.use)
+    const lim = (z) => Math.max(cfg.levels[0], Math.min(cfg.levels[1], z)), ck = (x, y) => Math.floor(x / CH) + "," + Math.floor(y / CH);
+    // what stands in the land as boxes (host.models): vox_land_model.js
+    const model = VoxLandModel({host, cfg, slot, SL, C, emit, TRI, FACES});
+    const {topPaint, topSlot, touch, touchBox, wet} = tilesOf(K, host, cfg, P, {slot, lim, ck, tops, store, late, far});
+    // WATER, STILL OR RUNNING, DRAWN ONE WAY: vox_land_water.js (a tile's water faces: waterFaces)
+    const waterFaces = VoxLandWater(host, emit, TRI);
+    // the far land's patches, kept, and when they go (a tile changed, the sheet full): vox_land_far.js
+    const quad = quadOf(SL, cfg), steps = stepsOf(K, host, cfg, P, {far, store, late, lim, slot, model, waterFaces, topSlot, topPaint, quad});
+    return {steps, touch, touchBox, wet, model, clear() { store.clear(); far.clear(); }, farKeep: () => far.keep(), evicted(kept) { for (const k of [...store.keys()]) if (!K.wantK || !K.wantK.has(k)) store.delete(k); if (kept) far.free(kept); else far.clear(); },   // (paints given again: what was made with them and is not of this land goes)
+      get stamp() { return K.stamp; }, get why() { return K.why; }, get fars() { return far.fars; }, get forgot() { return far.forgot; }, get fresh() { return far.fresh; }, get part() { return K.partOf ? K.partN / K.partOf : 0; }};   // (fars: far patches made, all told: tests)
   }
   return {create, N, CH};
 })();
