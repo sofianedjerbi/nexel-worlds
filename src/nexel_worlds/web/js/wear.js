@@ -10,7 +10,8 @@ const LOOK = {
   leather_boots: "leather", red_sneakers: "red", rain_boots: "rain", blue_slippers: "blue", copper_boots: "copper", titanium_boots: "titanium", iron_boots: "iron", gold_boots: "gold", moss_slippers: "moss",
   sparkle_charm: "sparkle", firefly_charm: "fireflies", leaf_charm: "leaves", heart_charm: "hearts", flame_charm: "flame", frost_charm: "frost", halo_charm: "halo", spore_charm: "spores", flower_charm: "flowers",
 };
-const WearParts = (() => {
+// the player's own colours and each px's class among them (WearParts')
+const WearLook = (() => {
   const rgb0 = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
   const RGB = new Map(), rgb = (h) => { let v = RGB.get(h); if (!v) RGB.set(h, v = rgb0(h)); return v; };   // (a colour's numbers, parsed once and kept, not for every px painted)
   // The player's own colours: outline, body, blush, shade, cheek, collar, bell.
@@ -18,6 +19,11 @@ const WearParts = (() => {
   const CLASS = Object.fromEntries(Object.entries(BASE).map(([k, h]) => [rgb(h).join(), k]));
   const DIRS = ["down", "up", "right", "left"];
   const classes = (d) => { const o = new Array(CELL * CELL); for (let i = 0; i < CELL * CELL; i++) o[i] = d[i * 4 + 3] ? CLASS[d[i * 4] + "," + d[i * 4 + 1] + "," + d[i * 4 + 2]] || "?" : null; return o; };   // (a frame's px as colour classes: null empty, "?" none of the cat's)
+  return {rgb, classes, DIRS};
+})();
+
+// the tops, pants and shoes (WearParts')
+const WearCloth = (() => {
   // A top, pants or shoes entry maps the player's colour classes in its rows to new colours ("a" recolours the outline: armor).
   const TOPS = [
     {id: "none", name: "Collar and bell"},
@@ -58,6 +64,11 @@ const WearParts = (() => {
     {id: "titanium", name: "Titanium boots", m: "#c9dcef", a: "#4a5f80"},
     {id: "moss", name: "Moss slippers", m: "#6fbb62", a: "#3a7350"},
   ];
+  return {TOPS, PANTS, SHOES};
+})();
+
+// the hats (WearParts')
+const WearHeads = (() => {
   // A hat draws pixels relative to the skull: (cx, sy) is the middle of its top row. P.put(x, y, colour); the outline comes after.
   const dome = (P, A, rx, ry, low, col) => { for (let y = -ry; y <= low; y++) for (let x = -rx; x < rx; x++)
     if (((x + .5) / rx) ** 2 + ((y - low + .5) / (ry + low)) ** 2 <= 1) P.put(A.cx + x, A.sy + y, col(x, y)); };
@@ -115,6 +126,12 @@ const WearParts = (() => {
       for (const [x, y, c] of [[-1, -3, "#6fbb62"], [-2, -3, "#6fbb62"], [-2, -4, "#9ada7c"], [1, -3, "#6fbb62"], [2, -4, "#6fbb62"], [1, -4, "#9ada7c"]]) P.put(A.cx + x, A.sy + y, c);
     }},
   ];
+  return HEADS;
+})();
+
+// a frame measured (where the skull starts, the collar, the feet) and dressed in an outfit (WearParts')
+const WearDress = (() => {
+  const {rgb, classes, DIRS} = WearLook, {TOPS, PANTS, SHOES} = WearCloth, HEADS = WearHeads;
   function analyse(d, row) {                      // d: one 48 x 48 frame's pixels
     // The head is measured on the body alone: the piece that wears the collar, not the tool, its arc or a hand apart
     // from the body (measured on everything, a raised axe was taken for the head, and a hat jumped onto it).
@@ -162,21 +179,12 @@ const WearParts = (() => {
       for (const [key, c] of layer) set(key % CELL, Math.floor(key / CELL), c || head.line);
     }
   }
-  // The sheet for one person: their tinted sheet (sprites.js) with what they wear painted on, built once per outfit.
-  // It carries, per frame, the pixels just outside the dressed player (for the auras) and the top of the head.
-  // (made a few frames a step, between frames (pump): `ready` says null until it is done, and a body is drawn once its sheet is there. Made in one go,
-  // a person's first sight held a slow phone still for over a second: the first screen's islanders, each one coming into view)
-  const sheets = new Map(), jobs = new Map();
-  let analysis = null, measuring = null, pumping = false;
-  function made(tint, worn, race = "cat", bot = false, now = true) {      // bot: an AI player, drawn as its race's robot
-    if (!worn) { const plain = Races.made(race, tint, bot, now); if (!plain && !pumping) pump(); return plain; }   // (races.js; the cat's is sprites.js characterSheet)
-    const o = {head: "none", top: "none", pants: "none", shoes: "none"};
-    for (const [slot, item] of Object.entries(worn)) if (LOOK[item] && slot in o) o[slot] = LOOK[item];
-    const key = tint + race + (bot ? "bot" : "") + Object.values(o).join();
-    if (sheets.has(key)) return sheets.get(key);
-    let job = jobs.get(key); if (!job) { jobs.set(key, job = steps(tint, o, race, bot, key)); if (!pumping) pump(); }
-    if (!now) return null; while (!job.next().done); return sheets.get(key);
-  }
+  return {analyse, dress};
+})();
+
+// the steps that make one person's dressed sheet (WearParts' made), given its sheets and jobs; the cat's frames measured once
+const WearSheet = ({sheets, jobs, analyse, dress}) => {
+  let analysis = null, measuring = null;
   function* steps(tint, o, race, bot, key) {
     let plain; while (!(plain = Races.made(race, tint, bot, false))) { Races.work(performance.now() + 2); yield; }
     const W = plain.width, H = plain.height, cols = W / CELL, rows = H / CELL;
@@ -207,6 +215,27 @@ const WearParts = (() => {
     g.putImageData(img, 0, 0);
     sheets.set(key, out); jobs.delete(key);
   }
+  return steps;
+};
+
+const WearParts = (() => {
+  const {rgb} = WearLook, {TOPS, PANTS, SHOES} = WearCloth, HEADS = WearHeads, {analyse, dress} = WearDress;
+  // The sheet for one person: their tinted sheet (sprites.js) with what they wear painted on, built once per outfit.
+  // It carries, per frame, the pixels just outside the dressed player (for the auras) and the top of the head.
+  // (made a few frames a step, between frames (pump): `ready` says null until it is done, and a body is drawn once its sheet is there. Made in one go,
+  // a person's first sight held a slow phone still for over a second: the first screen's islanders, each one coming into view)
+  const sheets = new Map(), jobs = new Map();
+  let pumping = false;
+  function made(tint, worn, race = "cat", bot = false, now = true) {      // bot: an AI player, drawn as its race's robot
+    if (!worn) { const plain = Races.made(race, tint, bot, now); if (!plain && !pumping) pump(); return plain; }   // (races.js; the cat's is sprites.js characterSheet)
+    const o = {head: "none", top: "none", pants: "none", shoes: "none"};
+    for (const [slot, item] of Object.entries(worn)) if (LOOK[item] && slot in o) o[slot] = LOOK[item];
+    const key = tint + race + (bot ? "bot" : "") + Object.values(o).join();
+    if (sheets.has(key)) return sheets.get(key);
+    let job = jobs.get(key); if (!job) { jobs.set(key, job = steps(tint, o, race, bot, key)); if (!pumping) pump(); }
+    if (!now) return null; while (!job.next().done); return sheets.get(key);
+  }
+  const steps = WearSheet({sheets, jobs, analyse, dress});
   // the steps of the sheets asked for, when the page is idle (at most 8 ms at a time: never a long task), until none is left
   function pump(dl) {
     pumping = true; const until = performance.now() + (dl && !dl.didTimeout ? Math.max(1, Math.min(8, dl.timeRemaining())) : 8);
