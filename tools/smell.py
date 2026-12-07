@@ -13,8 +13,9 @@ What each count is:
 - long_functions: functions over 60 lines or 6000 characters.
 - big_files: hand-written web files over BIG_FILE characters (nexel-worlds#11: lines that run to 700 characters
   kept files under the line cap of tests/test_code_size.py while they grew to 60 KB).
-- long_lines (shown, not held yet: the code is written in long lines, a hold now would fail most PRs): lines over
-  LONG_LINE characters in the hand-written web files.
+- long_lines: lines over LONG_LINE characters in the hand-written web files. Held as they are (2026-12-06, #418: no
+  mass rewrap, its churn and conflicts for little gain): new code is written under LONG_LINE, and a line is rewrapped
+  when its function is touched anyway.
 - special_cases: branches (`if`, `?`, `&&`, `||`) that test for one kind of place or body (ladder, stairs, water...),
   the guards each consumer adds for itself instead of asking one owner.
 """
@@ -113,6 +114,7 @@ def report():
         "long_functions": len(long),
         "special_cases": sum(sum(c.values()) for c in per.values()),
         "big_files": sum(len("\n".join(lines)) > BIG_FILE for name, lines in src.items() if name not in GENERATED),
+        "long_lines": long_lines(),
     }
     return counts, patches, long, per
 
@@ -142,7 +144,6 @@ def main(argv):
     print("counts (now / held in tools/smell.json):")
     for k, v in found.items():
         print(f"  {k}: {v} / {held.get(k, '-')}")
-    print(f"  long_lines: {long_lines()} (not held)")
     if "--write" in argv:
         BASELINE.write_text(json.dumps(found, indent=2) + "\n")
         print(f"wrote {BASELINE.relative_to(ROOT)}")
