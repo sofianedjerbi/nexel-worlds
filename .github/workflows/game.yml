@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 150                 # (every render at once, about 50 minutes: only when code they all share changes)
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.14"
       # the music's renders and their fingerprints (music/renders.py): the last ones kept are taken back, whatever changed
