@@ -10,6 +10,7 @@ aim_art.js
 assets.js
 swing_art.js
 tiles.js
+tiles_paint.js
 pavement.js
 furrows.js
 bridge.js

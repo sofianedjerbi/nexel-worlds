@@ -109,7 +109,7 @@ KEPT = {
     "sound_of.js BREAK": "sound: a break, by what a thing is made of",
     "sound_of.js STEP": "sound: a footstep, by the ground",
     "sound_of.js VOICE": "sound: an animal's voice",
-    "tiles.js MARKS": "art: what is drawn on a ground (tilled soil, ash, a floor, a path)",
+    "tiles_paint.js MARKS": "art: what is drawn on a ground (tilled soil, ash, a floor, a path)",
     "title_cast.js HARD": "the title scene's cast: grounds its actors walk round",
     "title_errands.js WORK": "the title scene's cast: what its actors do in the field and woods",
     "ui.js ICONS": "art: an item's icon",
