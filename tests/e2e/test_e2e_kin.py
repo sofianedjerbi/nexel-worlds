@@ -36,26 +36,45 @@ def test_the_snapbloom_rears_back_then_bites(game):
 
 
 def test_a_hob_set_down_burns_a_grumblestump_and_it_runs(game):
-    game.clear_area(8)
-    game.rpc("dev_needs", hp=20, hunger=17)
-    game.rpc("dev_time", phase=.85)
-    game.give(hob=1)
-    game.hold_item("hob")
-    game.face(1, 0)
-    assert "Light the hob" in game.actions()
-    game.press("e", wait=1200)
-    hob = kind(game, "hob")
-    assert hob and game.inv("hob") == 0                        # lit: a creature now, beside us
-    game.spawn("grumblestump", 3, 0)
-    game.wait(WINDUP.format("hob"), 10000)                     # it saw it: it hunches, its fire draws in
-    shot(game, "hob_hunch")
-    game.tick(5)
-    shot(game, "hob_burst")
-    game.wait("[...ents.values()].some((q) => q.e && q.e.kind === 'grumblestump' && q.e.hp < 14)", 15000)
-    assert not game.errors
+    try:
+        game.clear_area(8)
+        game.rpc("dev_needs", hp=20, hunger=17)
+        game.rpc("dev_time", phase=.85)
+        game.give(hob=1)
+        game.hold_item("hob")
+        game.face(1, 0)
+        assert "Light the hob" in game.actions()
+        game.press("e", wait=1200)
+        hob = kind(game, "hob")
+        assert hob and game.inv("hob") == 0                        # lit: a creature now, beside us
+        game.spawn("grumblestump", 3, 0)
+        game.wait(WINDUP.format("hob"), 10000)                     # it saw it: it hunches, its fire draws in
+        shot(game, "hob_hunch")
+        game.tick(5)
+        shot(game, "hob_burst")
+        game.wait("[...ents.values()].some((q) => q.e && q.e.kind === 'grumblestump' && q.e.hp < 14)", 15000)
+        assert not game.errors
+    finally:
+        # (a hob never goes away, its owner gone or not: left in the world the tests share, it went on flaring at what it had
+        # burnt, and the next test heard its bursts, #688. Taken away with what it burnt, red or green; it stays beside us, within reach)
+        game.rpc("dev_creatures", clear=40)
 
 
 HEAR = "(() => { window.__heard = []; const play = sfx; sfx = (n, ...a) => { window.__heard.push(n); return play(n, ...a); }; })()"
+# THIS hob's moves as the page is told them (sim/hob.py: hob_lit as it is set down, by us; then a windup, then a flare),
+# each with the sounds it played (HEAR's): [type, ...sounds]. An older hob's are not its: it has another id (#688)
+OURS = """(() => { window.__hob = {id: null, moves: []}; const on = onEvent; onEvent = (e) => { const n = window.__heard.length;
+  const out = on(e); if (e.type === 'hob_lit' && e.owner === me) window.__hob.id = e.id;
+  if (window.__hob.id !== null && e.kind === 'hob' && e.id === window.__hob.id) window.__hob.moves.push([e.type, ...window.__heard.slice(n)]);
+  return out; }; })()"""
+
+
+def hob_until(game, expr):
+    """game.until, a red printing what it read: this hob's moves and every sound heard."""
+    try:
+        game.until(expr)
+    except AssertionError as e:
+        raise AssertionError(f"{e}; the hob: {json.dumps(game.js('window.__hob'))}; heard: {', '.join(game.js('window.__heard'))}") from None
 
 
 def test_each_creature_makes_its_own_sounds(game):
@@ -69,19 +88,27 @@ def test_each_creature_makes_its_own_sounds(game):
     game.spawn("snapbloom", 0, 1)
     game.wait("window.__heard.includes('snapbloom_bite')", 15000)
     heard = game.js("window.__heard")
-    assert {"tusker_warn", "tusker_ram", "snapbloom_warn", "snapbloom_bite"} <= set(heard), heard
-    assert "punch" not in heard
+    assert {"tusker_warn", "tusker_ram", "snapbloom_warn", "snapbloom_bite"} <= set(heard), ", ".join(heard)
+    assert "punch" not in heard, ", ".join(heard)
     # (the tusker and the snapbloom sent away: the tusker still about set the hob off from three tiles, out of its burst's two)
     game.rpc("dev_creatures", clear=40)
     game.rpc("dev_time", phase=.85)
     game.give(hob=1)
     game.hold_item("hob")
     game.face(-1, 0)
-    game.press("e", wait=1200)
+    game.js(OURS)
+    game.press("e")
+    hob_until(game, "window.__hob.id !== null")                      # set down: lit, and ours (its hob_lit, owner: us)
     game.spawn("grumblestump", -3, 0)
-    game.wait("window.__heard.includes('grumblestump_hurt')", 20000)      # what it burnt cried out (with the burst: world_decor.js)
-    heard = game.js("window.__heard")
-    assert {"hob_lit", "hob_warn", "hob_burst"} <= set(heard), heard
+    # it saw it: its warning, then its burst, and what it burnt cried out (world_decor.js)
+    hob_until(game, "window.__hob.moves.some((m) => m[0] === 'flare' && m.includes('grumblestump_hurt'))")
+    moves = json.dumps(game.js("window.__hob"))
+    hob = json.loads(moves)["moves"]
+    assert hob[0][0] == "hob_lit" and "hob_lit" in hob[0], moves
+    first = next(i for i, m in enumerate(hob) if m[0] == "flare")
+    assert any(m[0] == "windup" for m in hob[1:first]), moves             # it warned before it burst
+    assert all("hob_warn" in m for m in hob if m[0] == "windup"), moves
+    assert all("hob_burst" in m for m in hob if m[0] == "flare"), moves
     assert not game.errors
 
 
