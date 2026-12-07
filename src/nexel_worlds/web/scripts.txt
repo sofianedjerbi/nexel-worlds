@@ -101,6 +101,7 @@ worn.js
 water.js
 goals.js
 keyboard.js
+keyboard_face.js
 digup.js
 buildghost.js
 target_box.js
