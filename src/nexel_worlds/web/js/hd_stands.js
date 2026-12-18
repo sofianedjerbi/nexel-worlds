@@ -23,6 +23,17 @@ const HdStands = (K) => {
       const it = Object.assign(cd ? {} : thing(s), cd, {x: x + .5, y: y + (cd ? cd.y : plain ? (s[6] + r2) / 16 : 1), z, lamp: Light.lamp(c), flat: c === "g", tx: x, ty: y, card: cd}, plain);   // (flat: a gate: a standing face of the land a tile wide, vox_style.js)
       Object.assign(o, {img: s[0], sx: s[1], sy: s[2], sw: s[3], sh: s[4], dx: s[5], dy: s[6], it}); list.push(it);
     };
+    lookRound(F);
+    { const wmp = winMap(); HdEase.frame(now); for (const part of [cand, far]) for (const [c, x, y, z, m] of part) { const n0 = list.length, a = z > floorAt(x, y) ? HdEase.of(m.ek || (m.ek = x + "," + y), !wmp.has(m.ek)) : 1; if (a > 0) { if (fill && warm < 2 && !m.it && (warm < 1 || (nw && performance.now() > until))) left = true; else { nw += fill && !m.it ? 1 : 0; stood(c, x, y, z, false, m); } } if (a < 1) for (let i = n0; i < list.length; i++) list[i].fade = a; } }   // (what grows on ground the window leaves out is left out with it: one px in two of a flower hung over your room's floor; it goes and comes over 120 ms, hd_ease.js: a tree over your room was gone in one frame)
+    // a ladder that would be put (the aim's, on your own tile in a shaft; build mode's plans): the ladder's own standing face where it will stand, as tall as its wall, pale (it was an upright picture laid over the frame: at 68 degrees two tiles over the shaft's rim, and not where the ladder comes)
+    { const a = Build.on ? Build.aim() : aimedTile(), it = a && a.it, q = it && (it.own || a.p); if (q && it.ghost === "ladder" && it.z !== undefined && it.ok !== false && !it.info) stood("l", q.x, q.y, it.z, true);
+      if (Build.on) for (const j of Build.S.plans.values()) if (j.item === "ladder" && !j.take && j.state !== "bad") stood("l", j.x, j.y, j.z, true); }
+    F.left = left; F.nw = nw;
+  }
+  // what stands round you and on the far land, looked for again when you or the land move (cand, far: things draws them)
+  function lookRound(F) {
+    const {tx, ty, L, w, h, now} = F;
+    const {api, eng, south, standAt, R, gen, cutOff, SEA_L} = K;
     const memo = (c, x, y, z) => { const k = c + "," + x + "," + y + "," + z; let o = stoodOf.get(k); if (!o) { if (stoodOf.size > 6000) stoodOf.clear(); stoodOf.set(k, o = {}); } return o; };   // (a thing's last entry, found when what stands is looked for, not each frame)
     const ck = [tx, ty, L, landVer, Floors.ver, api.builds, !!gen, Math.floor(now / 250)].join();   // (what stands: looked for four times a second and when you or the land move, not on 2400 tiles every frame)
     // ...and past it, on the far land drawn to its horizon (HdLook.far): what grows there (each block's objs, tiles.js) whose foot is on the picture, FAR px off it at the most (a step's
@@ -38,11 +49,6 @@ const HdStands = (K) => {
         for (let by = Math.floor(fb[1] / B); by <= Math.floor(fb[3] / B); by++) for (let bx = Math.floor(fb[0] / B); bx <= Math.floor(fb[2] / B); bx++) { const b = blocks.get(bkey(bx, by)); if (b) for (const [i, c] of b.objs) {
           const x = bx * B + i % B, y = by * B + (i / B | 0); if (x < fb[0] || x > fb[2] || y < fb[1] || y > fb[3] || (y >= ty - R && y <= ty + south && x >= tx - R && x <= tx + R) || HdThings.is(c, x, y)) continue;
           const z = standAt(c, x, y), a = eng.at(x + .5, y + .5, z); if (a && a[0] >= -FAR && a[0] <= w + FAR && a[1] >= -FAR && a[1] <= h + FAR && !(ty - y > hd && a[1] - TALL >= hy) && !cutOff(x, y, z)) far.push([c, x, y, z, memo(c, x, y, z)]); } } } }
-    { const wmp = winMap(); HdEase.frame(now); for (const part of [cand, far]) for (const [c, x, y, z, m] of part) { const n0 = list.length, a = z > floorAt(x, y) ? HdEase.of(m.ek || (m.ek = x + "," + y), !wmp.has(m.ek)) : 1; if (a > 0) { if (fill && warm < 2 && !m.it && (warm < 1 || (nw && performance.now() > until))) left = true; else { nw += fill && !m.it ? 1 : 0; stood(c, x, y, z, false, m); } } if (a < 1) for (let i = n0; i < list.length; i++) list[i].fade = a; } }   // (what grows on ground the window leaves out is left out with it: one px in two of a flower hung over your room's floor; it goes and comes over 120 ms, hd_ease.js: a tree over your room was gone in one frame)
-    // a ladder that would be put (the aim's, on your own tile in a shaft; build mode's plans): the ladder's own standing face where it will stand, as tall as its wall, pale (it was an upright picture laid over the frame: at 68 degrees two tiles over the shaft's rim, and not where the ladder comes)
-    { const a = Build.on ? Build.aim() : aimedTile(), it = a && a.it, q = it && (it.own || a.p); if (q && it.ghost === "ladder" && it.z !== undefined && it.ok !== false && !it.info) stood("l", q.x, q.y, it.z, true);
-      if (Build.on) for (const j of Build.S.plans.values()) if (j.item === "ladder" && !j.take && j.state !== "bad") stood("l", j.x, j.y, j.z, true); }
-    F.left = left; F.nw = nw;
   }
   // what lies on the ground: a pile of up to three things
   function ground(F) {
