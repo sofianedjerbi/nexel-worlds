@@ -11,25 +11,10 @@
 //   HdSun.box(out, x, y, L, [x0, y0, x1, y1], h0, h1): a box's (px of its tile; heights in px over the ground)
 //   HdSun.body(out, s): a body's, each frame (s: hd.js's sprite of it) -> [[x, y, box]...] into out
 //   HdSun.land(out, x, y): the land's own on a tile (a cliff's, a terrace's, a hill's); landAt(x, y): is there one (tests)
-const HdSun = (() => {
-  const UP = RELIEF_STEP, bms = new Map(), sils = new Map(), poses = new Map(), SUN = [0xe0000000, 0xc0000000], LAMP = [0xff000000, 0xa0000000];   // (a full px, a rim px: vox_style_glsl.js kind 10)
-  let H = {on: false, night: false, kx: 0, ky: 0, sun: 0}, sid = "";
-  function hour() {
-    const h = SunLand.hour(), want = !!opt("shadows") && !!opt("depth");
-    H = {on: want && h.alpha > .02, night: want && Light.now().lamps, kx: Math.round(h.kx * 8) / 8, ky: Math.round(h.ky * 8) / 8, sun: Math.min(1, h.alpha / SunLand.SHADE.alpha)};   // (kx, ky: the sun's way in the world, ground px a px of height; the eye's projection alone foreshortens it. Not ky / .6, made for the 36-degree eye: from 78.6 degrees that lays a cliff's shadow 1.6x as long on the screen)
-    return H;
-  }
-  const key = () => { hour(); return H.on ? H.kx + "," + H.ky : H.night ? "n" + fireAt.length : "-"; };
-  // the fire that lights (x, y) at night -> where its shadows go there [vx, vy], or null
-  function lamp(x, y) {
-    let best = null, bd = SunLand.SHADE.fire;
-    const see = (fx, fy) => { const d = Math.hypot(x - fx, y - fy); if (d < bd && d > .2) { bd = d; best = [fx, fy]; } };
-    for (const f of fireAt) see(f.x + .5, f.y + .5);
-    for (let j = -6; j <= 6; j++) for (let i = -6; i <= 6; i++) { const c = combAt(Math.floor(x) + i, Math.floor(y) + j); if (c === "^" || c === "x" || c === "9") see(Math.floor(x) + i + .5, Math.floor(y) + j + .5); }
-    if (!best) return null; const k = Math.min(1.5, .5 + bd * .2) / bd;
-    return [Math.round((x - best[0]) * k * 4) / 4, Math.round((y - best[1]) * k * 4) / 4];
-  }
-  const way = (x, y) => (H.on ? [H.kx, H.ky, SUN] : H.night ? ((v) => v && [v[0], v[1], LAMP])(lamp(x, y)) : null);
+// The shadows' pictures (HdSun's UP, its pictures by shape: bms): a shape's picture, the land's surface under it, a
+// piece of it on a tile, the pieces laid
+const HdSunPictures = (UP, bms) => {
+  let sid = "";
   // a shadow's picture: each(put): the shape, put(gx, gy, h0, h1): a px of it over the ground px (gx, gy), from h0 to h1 px high. (ox, oy): where the shape's (0, 0) is in its tile.
   // -> {x, y, w, h, chunk(i, j) -> its paint (16 x 16, hd_things.js's sheet) or null}: (x, y) px of the tile, a multiple of 16: its chunks are the tiles'
   function picture(k, ox, oy, v, each) {
@@ -72,6 +57,57 @@ const HdSun = (() => {
       }
     }
   }
+  return {picture, surface, piece, lay};
+};
+// What stands, a box, a body: their shadows (HdSun's key, way, the pictures and their maps)
+const HdSunStands = (key, way, picture, lay, bms, sils, poses) => {
+  const open = (x, y, L, roofed) => { const c = Voxels.host.column(x, y); if (!c || !c.length || c[c.length - 1] > L) return false; const cells = !roofed && Floors.any(x, y) && Floors.cells(x, y); if (cells) for (const z of cells.keys()) if (z > L) return false; return true; };   // (under the sky: no land and nothing built over it)
+  function thing(out, x, y, L, P, dx, dy, r2) {
+    if (!open(x, y, L)) return; const v = way(x + .5, y + (dy + r2) / 16); if (!v) return;
+    const bm = picture("t" + P.key + "," + r2, dx, dy + r2, v, (put) => { for (let j = 0; j < Math.min(P.h, r2); j++) for (let i = 0; i < P.w; i++) if ((P.px[j * P.w + i] >>> 24) >= 128) put(i, 0, r2 - 1 - j, r2 - j); });
+    if (bm) lay(out, x, y, L, bm, bm.x + ((dx >> 4) << 4), bm.y + (((dy + r2) >> 4) << 4));
+  }
+  function box(out, x, y, L, r, h0, h1, built) {      // (built: a block of a floor or a roof: it is what is over its own tile)
+    if (!built && !open(x, y, L, true)) return; const v = way(x + .5, y + .5); if (!v) return;   // (a wall under its own roof throws its shadow too: there was a lit strip between a house's foot and its roof's shadow; indoors nothing takes it)
+    const bm = picture("b" + [r[2] - r[0], r[3] - r[1], Math.round(h0), Math.round(h1)], r[0], r[1], v, (put) => { for (let j = 0; j < r[3] - r[1]; j++) for (let i = 0; i < r[2] - r[0]; i++) put(i, j, Math.round(h0), Math.round(h1)); });
+    if (bm) lay(out, x, y, L, bm, bm.x + ((r[0] >> 4) << 4), bm.y + ((r[1] >> 4) << 4));
+  }
+  // a body's: the shape it has NOW (its pose, the way it faces: its own picture this frame, not the shape it had when first seen), thrown from its feet
+  function body(out, s) {
+    const kind = s.q.e ? s.q.e.kind || "agent" : "agent", X = Math.floor(s.x), Y = Math.floor(s.y + .42), Z = s.zh ?? s.z; if (!open(X, Y, Z)) return; const v = way(s.x, s.y); if (!v) return;   // (Z: where the body stands as the land's depth has it (hd.js zh): a swimmer lifted to a river's rim cast its shadow on the bank)
+    const c = s.canvas, pk = c._h === undefined ? undefined : kind + c._h; let sk = pk === undefined ? undefined : poses.get(pk), S = sk ? sils.get(sk) : null;   // (a picture made by the same calls as one looked at before (canvas._h, hd.js): its shape is known: its px were read and counted every frame)
+    if (sk === undefined || (sk && !S)) { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let hsh = 0, n = 0;
+    for (let i = 3, k = 0; i < d.length; i += 4, k++) if (d[i] >= 128) { hsh = (Math.imul(hsh, 31) + k) | 0; n++; }
+    sk = n ? kind + hsh + "," + n : null; if (pk !== undefined) { if (poses.size > 600) poses.clear(); poses.set(pk, sk); } S = sk ? sils.get(sk) : null;
+    if (sk && !S) { const px = []; let low = 0; for (let j = 0; j < c.height; j++) for (let i = 0; i < c.width; i++) if (d[(j * c.width + i) * 4 + 3] >= 128) { px.push([i - s.fx, j]); low = Math.max(low, j); }
+      if (sils.size > 300) sils.clear(); S = px.map(([i, j]) => [i, low - j]); sils.set(sk, S); } }
+    if (!sk) return;
+    if (bms.size > 1500) bms.clear();
+    const bm = picture("e" + sk, 0, 0, v, (put) => { for (const [i, h] of S) put(i, 0, h, h + 1); });
+    if (bm) lay(out, X, Y, Z, bm, bm.x + Math.round((s.x - X) * 16), bm.y + Math.round((s.y + .42 - Y) * 16), true);
+  }
+  return {open, thing, box, body};
+};
+// the fire that lights (x, y) at night -> where its shadows go there [vx, vy], or null
+function HdSunLamp(x, y) {
+  let best = null, bd = SunLand.SHADE.fire;
+  const see = (fx, fy) => { const d = Math.hypot(x - fx, y - fy); if (d < bd && d > .2) { bd = d; best = [fx, fy]; } };
+  for (const f of fireAt) see(f.x + .5, f.y + .5);
+  for (let j = -6; j <= 6; j++) for (let i = -6; i <= 6; i++) { const c = combAt(Math.floor(x) + i, Math.floor(y) + j); if (c === "^" || c === "x" || c === "9") see(Math.floor(x) + i + .5, Math.floor(y) + j + .5); }
+  if (!best) return null; const k = Math.min(1.5, .5 + bd * .2) / bd;
+  return [Math.round((x - best[0]) * k * 4) / 4, Math.round((y - best[1]) * k * 4) / 4];
+}
+const HdSun = (() => {
+  const UP = RELIEF_STEP, bms = new Map(), sils = new Map(), poses = new Map(), SUN = [0xe0000000, 0xc0000000], LAMP = [0xff000000, 0xa0000000];   // (a full px, a rim px: vox_style_glsl.js kind 10)
+  let H = {on: false, night: false, kx: 0, ky: 0, sun: 0};
+  function hour() {
+    const h = SunLand.hour(), want = !!opt("shadows") && !!opt("depth");
+    H = {on: want && h.alpha > .02, night: want && Light.now().lamps, kx: Math.round(h.kx * 8) / 8, ky: Math.round(h.ky * 8) / 8, sun: Math.min(1, h.alpha / SunLand.SHADE.alpha)};   // (kx, ky: the sun's way in the world, ground px a px of height; the eye's projection alone foreshortens it. Not ky / .6, made for the 36-degree eye: from 78.6 degrees that lays a cliff's shadow 1.6x as long on the screen)
+    return H;
+  }
+  const key = () => { hour(); return H.on ? H.kx + "," + H.ky : H.night ? "n" + fireAt.length : "-"; };
+  const way = (x, y) => (H.on ? [H.kx, H.ky, SUN] : H.night ? ((v) => v && [v[0], v[1], LAMP])(HdSunLamp(x, y)) : null);
+  const {picture, surface, piece, lay} = HdSunPictures(UP, bms);
   // The land's own shadow: a cliff, a terrace, a hill throws the hour's shadow on the land under it (the classic picture had it). For a tile's surface, px by px: is some
   // column towards the sun, two levels or more over it, between the px and the sun? (a px h px under a top is in its shadow when the px, moved h back along the sun's
   // way, is on that top's tile.) The same tone and the same soft rim as the things' shadows, on tops only (never a wedge on a wall's face); kept until the land or the sun moves on.
@@ -99,30 +135,6 @@ const HdSun = (() => {
   }
   // is a tile's top in the land's shadow at its middle (tests)
   const landAt = (x, y) => { hour(); const o = []; land(o, x, y); return o.length > 0; };
-  const open = (x, y, L, roofed) => { const c = Voxels.host.column(x, y); if (!c || !c.length || c[c.length - 1] > L) return false; const cells = !roofed && Floors.any(x, y) && Floors.cells(x, y); if (cells) for (const z of cells.keys()) if (z > L) return false; return true; };   // (under the sky: no land and nothing built over it)
-  function thing(out, x, y, L, P, dx, dy, r2) {
-    if (!open(x, y, L)) return; const v = way(x + .5, y + (dy + r2) / 16); if (!v) return;
-    const bm = picture("t" + P.key + "," + r2, dx, dy + r2, v, (put) => { for (let j = 0; j < Math.min(P.h, r2); j++) for (let i = 0; i < P.w; i++) if ((P.px[j * P.w + i] >>> 24) >= 128) put(i, 0, r2 - 1 - j, r2 - j); });
-    if (bm) lay(out, x, y, L, bm, bm.x + ((dx >> 4) << 4), bm.y + (((dy + r2) >> 4) << 4));
-  }
-  function box(out, x, y, L, r, h0, h1, built) {      // (built: a block of a floor or a roof: it is what is over its own tile)
-    if (!built && !open(x, y, L, true)) return; const v = way(x + .5, y + .5); if (!v) return;   // (a wall under its own roof throws its shadow too: there was a lit strip between a house's foot and its roof's shadow; indoors nothing takes it)
-    const bm = picture("b" + [r[2] - r[0], r[3] - r[1], Math.round(h0), Math.round(h1)], r[0], r[1], v, (put) => { for (let j = 0; j < r[3] - r[1]; j++) for (let i = 0; i < r[2] - r[0]; i++) put(i, j, Math.round(h0), Math.round(h1)); });
-    if (bm) lay(out, x, y, L, bm, bm.x + ((r[0] >> 4) << 4), bm.y + ((r[1] >> 4) << 4));
-  }
-  // a body's: the shape it has NOW (its pose, the way it faces: its own picture this frame, not the shape it had when first seen), thrown from its feet
-  function body(out, s) {
-    const kind = s.q.e ? s.q.e.kind || "agent" : "agent", X = Math.floor(s.x), Y = Math.floor(s.y + .42), Z = s.zh ?? s.z; if (!open(X, Y, Z)) return; const v = way(s.x, s.y); if (!v) return;   // (Z: where the body stands as the land's depth has it (hd.js zh): a swimmer lifted to a river's rim cast its shadow on the bank)
-    const c = s.canvas, pk = c._h === undefined ? undefined : kind + c._h; let sk = pk === undefined ? undefined : poses.get(pk), S = sk ? sils.get(sk) : null;   // (a picture made by the same calls as one looked at before (canvas._h, hd.js): its shape is known: its px were read and counted every frame)
-    if (sk === undefined || (sk && !S)) { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let hsh = 0, n = 0;
-    for (let i = 3, k = 0; i < d.length; i += 4, k++) if (d[i] >= 128) { hsh = (Math.imul(hsh, 31) + k) | 0; n++; }
-    sk = n ? kind + hsh + "," + n : null; if (pk !== undefined) { if (poses.size > 600) poses.clear(); poses.set(pk, sk); } S = sk ? sils.get(sk) : null;
-    if (sk && !S) { const px = []; let low = 0; for (let j = 0; j < c.height; j++) for (let i = 0; i < c.width; i++) if (d[(j * c.width + i) * 4 + 3] >= 128) { px.push([i - s.fx, j]); low = Math.max(low, j); }
-      if (sils.size > 300) sils.clear(); S = px.map(([i, j]) => [i, low - j]); sils.set(sk, S); } }
-    if (!sk) return;
-    if (bms.size > 1500) bms.clear();
-    const bm = picture("e" + sk, 0, 0, v, (put) => { for (const [i, h] of S) put(i, 0, h, h + 1); });
-    if (bm) lay(out, X, Y, Z, bm, bm.x + Math.round((s.x - X) * 16), bm.y + Math.round((s.y + .42 - Y) * 16), true);
-  }
+  const {thing, box, body} = HdSunStands(key, way, picture, lay, bms, sils, poses);
   return {key, thing, box, body, way, land, landAt, surface, get sun() { return H.on ? H.sun : 1; }, get hour() { return H; }};
 })();
