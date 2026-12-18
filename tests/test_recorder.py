@@ -91,16 +91,15 @@ def test_the_recorded_person_is_told_at_login_and_nobody_else_is(tmp_path):
     assert "This session is recorded" in (page / "menu.js").read_text()                 # ...and in Settings
 
 
-def test_other_people_in_a_look_are_a_salted_hash_and_their_words_only_with_chat(tmp_path):
-    for chat, kept in ((False, False), (True, True)):
-        world = tmp_path / f"s{chat}"
+def test_other_people_in_a_look_are_a_salted_hash_and_their_words_only_if_they_opted_into_chat(tmp_path):
+    for bob_chat, kept in (("", False), (" chat", True)):
+        world = tmp_path / f"s{bob_chat.strip()}"
         world.mkdir()
-        gs = GameServer(world, seed=3)
-        sim = gs.sim
-        ash, bob = sim.login("Ash", "t1", "", ""), sim.login("Bobby", "t2", "", "")
+        sim = GameServer(world, seed=3).sim
+        ash, bob = sim.enter("ash", "Ash", "t1"), sim.enter("bob", "Bobby", "t2")
         bob.x, bob.y, bob.online, ash.online = ash.x + 1, ash.y, True, True
         rec = Recorder(sim, world)
-        rec.opted["ash"] = chat
+        rec.opted.update({"ash": True, "bob": bool(bob_chat)})          # (the recorded player keeps chat; the speaker may not)
         ses = rec.open(ash, "ash")
         sim.emit("say", bob.x, bob.y, z=sim.height(bob), **{"from": "Bobby"}, text="secret words")
         ses.look()
@@ -108,4 +107,5 @@ def test_other_people_in_a_look_are_a_salted_hash_and_their_words_only_with_chat
         text = gzip.open(next((world / "sessions").rglob("*.jsonl.gz")), "rt").read()
         assert "Bobby" not in text, "another person's name in the file"
         assert rec.hashed("Bobby") in text and '"name":"Ash"' in text      # (the same salted hash; its own name in clear)
-        assert ("secret words" in text) is kept, (chat, "what another said")
+        assert '"type":"say"' in text                                       # (that a line was said stays)
+        assert ("secret words" in text) is kept, (bob_chat, "what another said")

@@ -7,7 +7,7 @@ ticket (gate.py) can be, never an AI player. One file per session, saves/<world>
 JSON record a line: `who` is a hash of the account (salted by record.salt, made with the world), never its name.
 The person is told at login (hello's reply carries recorded: true, the page says so, in Settings too). Only their own
 play is kept in clear form: the names of the other people in what they saw or heard are the same salted hash, and
-what others said is kept only when the account opted into chat.
+what others said is kept only when the speaker's own account opted into chat (a line said stays, its text goes).
 
     {"k":"start","t":tick,"ts":epoch}                    session opened
     {"k":"act","t","tool","args"}                        a tool call the client sent (say/shout text only if opted in)
@@ -76,11 +76,13 @@ class Session:
 
     def scrub(self, v):
         """The look with the other people's names hashed: any string that is another body's name, and the words they
-        said left out unless the account kept chat. Its own name and the rest stay as they are."""
+        said left out unless the speaker's own account opted into chat. Its own name and the rest stay as they are."""
         names = {o.name for o in self.sim.agents.values() if o is not self.agent}
+        by_id = {i: acc for acc, i in self.sim.owners.items()}
+        lets = {o.name: self.rec.opted.get(by_id.get(o.id), False) for o in self.sim.agents.values()}   # (speaker -> chat kept)
         def walk(x):
             if isinstance(x, dict):
-                if x.get("type") in SPOKEN + ("mail",) and not self.chat and x.get("from") != self.agent.name:
+                if x.get("type") in SPOKEN + ("mail",) and not lets.get(x.get("from"), False):
                     x = {k: w for k, w in x.items() if k != "text"}
                 return {k: walk(w) for k, w in x.items()}
             if isinstance(x, list):
