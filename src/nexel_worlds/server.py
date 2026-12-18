@@ -20,6 +20,7 @@ from .admin import Admins
 from .devtools import dev_op
 from .gate import Gate
 from .limits import LIMITS, RateLimiter
+from .recorder import Recorder
 from .rules import rules_table
 from .sim import DAY_TICKS, TICK_HZ, TOOL_SPECS, ActionError, Simulation
 from .tiles import RECIPES
@@ -58,6 +59,7 @@ class GameServer(Views, Ticking):
         self.init_clock()              # (the world's ticks on the wall's clock, till a test's page drives them: ticking.py)
         self.started = time.time()
         self.stopping = asyncio.Event()
+        self.recorder = Recorder(self.sim, world_dir)       # (the sessions of the accounts that opted in, recorder.py)
         self.admin = Admins(self, world_dir, admins)      # (an operator, out of the world: the server's /commands, admin.py)
 
     # ---------------------------------------------------------------- tick
@@ -138,7 +140,7 @@ class GameServer(Views, Ticking):
                 await ws.send(await out.get())
 
         wtask = asyncio.create_task(writer())
-        agent, account, refused = None, None, 0
+        agent, account, refused, rec = None, None, 0, None
         limits = RateLimiter()
         try:
             async for raw in ws:
@@ -177,15 +179,17 @@ class GameServer(Views, Ticking):
                         await old.close(4000, "logged in elsewhere")
                         agent.online = True
                     self.conns[agent.id] = ws
+                    rec = self.recorder.open(agent, account)
                     self.notify[agent.id] = lambda m: out.put_nowait(json.dumps(m, separators=(",", ":")))
                     log.info("agent %s (#%d) connected from %s", agent.name, agent.id, ws.remote_address)
-                    reply(mid, agent=agent.to_json(), tick=self.sim.tick, protocol=PROTOCOL, tick_hz=TICK_HZ, rules=RULES_TABLE)   # (rules: as a screen's hello, #624)
+                    reply(mid, agent=agent.to_json(), tick=self.sim.tick, protocol=PROTOCOL, tick_hz=TICK_HZ, rules=RULES_TABLE, **({"recorded": True} if rec else {}))   # (rules: as a screen's hello, #624)
                     continue
                 if op == "me":                             # your own body, the page's and an agent's alike (#643)
                     if not limits.allow("me"):
                         reply(mid, False, error="rate_limited", detail=f"me: {LIMITS['me'][0]}/min")
                         continue
                     reply(mid, me=self.sim.me(agent))
+                    rec and rec.look(20)
                 elif op == "act":
                     tool, args = str(msg.get("tool", "")), msg.get("args") or {}
                     if not isinstance(args, dict):
@@ -195,14 +199,19 @@ class GameServer(Views, Ticking):
                         reply(mid, False, error="rate_limited", detail=f"limits: {LIMITS}")
                         continue
 
+                    rec and rec.act(tool, args)
+
                     def done(result, mid=mid):
                         ok = result.pop("ok", True)
+                        rec and rec.result(tool, ok, result.get("error"))
                         if ok:
                             reply(mid, result=result)
                         else:
                             reply(mid, False, error=result.get("error"), detail=result.get("detail"), result=result)
 
                     self.sim.submit(agent, tool, args, on_done=done)
+                elif op == "away":                                 # the page hidden or shown again (recorder.py)
+                    rec and rec.away(bool(msg.get("away"))); reply(mid)  # noqa: E702
                 elif op == "hold":                                 # what is in your hand (the bar's selected slot): the others see it in your paw (views.py)
                     agent.held = str(msg["item"])[:40] if msg.get("item") else None; reply(mid, held=agent.held)  # noqa: E702
                 elif op in ("dev_lockstep", "dev_step") and self.dev and not account:   # (the browser tests' one clock: ticking.py)
@@ -233,7 +242,7 @@ class GameServer(Views, Ticking):
                     reply(mid, recipes={k: {"inputs": r.inputs, "output": r.output, "station": r.station,
                                             "ticks": r.ticks} for k, r in RECIPES.items()})
                 else:
-                    reply(mid, False, error="unknown_op", detail="ops: hello, me, act, hold, watch, region, tools, recipes, metrics, ping")
+                    reply(mid, False, error="unknown_op", detail="ops: hello, me, act, away, hold, watch, region, tools, recipes, metrics, ping")
         finally:
             self.spectators.pop(out, None); self.players.pop(out, None); self.behind.discard(out); self.agent_watch.discard(out)   # (its stream, if it watched)  # noqa: E702
             if self.driver is ws:                                 # (a driver gone: the world back on the wall's clock, never left frozen)
@@ -243,6 +252,8 @@ class GameServer(Views, Ticking):
                 self.notify.pop(agent.id, None)
                 self.sim.logout(agent)
                 log.info("agent %s disconnected", agent.name)
+            if rec:                                               # (after the logout: what it interrupts is answered, and written)
+                rec.close()
             await asyncio.sleep(0.05)  # let queued replies drain
             wtask.cancel()
 

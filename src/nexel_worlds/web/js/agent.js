@@ -20,6 +20,8 @@ function joinGame(name) {
     $("mode").textContent = "playing as " + me;
     toast(TOUCH ? `**Welcome, ${me}.**\nYou wake up in a meadow.`
       : `**Welcome, ${me}.**\nYou wake up in a meadow.\n${["w", "a", "s", "d"].map((k) => `\`${keyCap(k)}\``).join(" ")} walk ·\`${capOf("jump")}\` jump\n\`${capOf("use")}\` use · \`${capOf("alt")}\` break · \`Enter\` talk\n\`G\` goals · \`H\` help`, false, 16000, true);      // (said once as you arrive: kept in the chat)
+    RECORDED = !!r.recorded;
+    if (RECORDED) toast("**This session is recorded: your moves and what you see, for research on AI players.**", false, 12000);
     refresh();
   };
   agentWs.onmessage = (m) => {
@@ -41,6 +43,8 @@ function rpc(op, extra) {
   });
 }
 let refreshing = false, hurtAt = 0;
+// (a recorded session marks its idle minutes, recorder.py)
+addEventListener("visibilitychange", () => me && rpc("away", {away: document.visibilityState === "hidden"}));
 // What a fall cost you, on your hearts as you land (leap.js land): at once, not by the next look the poll gets back, up to a second after the "-1" over your head.
 // A look asked for before that landing is older than it: it does not put the hearts back (refresh)
 function hurtNow(n) {
