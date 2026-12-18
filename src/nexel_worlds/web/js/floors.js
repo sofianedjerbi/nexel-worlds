@@ -52,6 +52,8 @@ const floorsStand = ({colOf}) => {
 };
 
 const floorsIntent = ({STOREY, get, fits, no, colOf}) => {
+  // what stands on a cell, a bed's head (Z beside a bed turned east or west, #542) read as its bed: slept in, taken down whole
+  const bedOf = (on, x, y, z) => (on === "Z" && Object.keys(HEAD).find((b) => (get(x - HEAD[b][0], y - HEAD[b][1], z) || [])[1] === b)) || on;
   // What a click or a key means with a block in hand, or on a tile whose ground at your height is a built block
   // (intent.js asks first): said in a few words, with what does it. Nothing: the ground's own (intent.js goes on)
   function intent(p, shift) {
@@ -60,7 +62,7 @@ const floorsIntent = ({STOREY, get, fits, no, colOf}) => {
     // not seen: the aim is the highest block under it that is drawn, #535: "Take the roof block" on a wall whose roof is cut)
     const unseen = (zz) => FLOORS && typeof HdLook !== "undefined" && HdLook.live && !!get(p.x, p.y, zz) && HdThings.hid(p.x, p.y, zz);
     let z = settleNear(p.x, p.y, myZ(s.x, s.y)); while (unseen(z) && get(p.x, p.y, z - 1)) z--;
-    const c = FLOORS ? get(p.x, p.y, z) : null, on = c ? c[1] : "", zArg = (zz) => (FLOORS ? {z: zz} : {});
+    const c = FLOORS ? get(p.x, p.y, z) : null, on = c ? bedOf(c[1], p.x, p.y, z) : "", zArg = (zz) => (FLOORS ? {z: zz} : {});
     const place = (zz, text) => ({text, ghost: it, ok: true, z: zz, run: (d) => act("place", {dir: d, item: it, ...zArg(zz)})});
     const h = myZ(s.x, s.y);
     // A block of the land in hand, aimed over ground lower than your own (past a cliff's edge, over a hole): it goes at your own level, the
@@ -83,6 +85,8 @@ const floorsIntent = ({STOREY, get, fits, no, colOf}) => {
     if (it === "glass" && !isMe) { const zz = z + 1, why = fits(p.x, p.y, zz); return why ? no(why, {ghost: it, z: zz}) : place(zz, "Place glass"); }      // glass: a block on what you face, the ground or a block (#135)
     if (!c || isMe || (TORCH_AT[PLACEABLE_BLOCK[it]] && get(p.x, p.y, h + 1))) return null;      // (a torch aimed at the face of a block before you hangs on it, as on a wall: intent.js torchSpot)
     if (it && PLACEABLE_BLOCK[it] && c[0] === "stairs") return {text: "Not on a step", ghost: it, ok: false, z};
+    const hd = it === "bed" && !on && HEAD[blockAs(it, p.x, p.y)], hx = hd && p.x + hd[0], hy = hd && p.y + hd[1], hc = hd && get(hx, hy, z);
+    if (hd && (!hc || hc[1] || solidAt(hx, hy, z + 1))) return {text: "No room for its head", ghost: it, ok: false, z};   // (#542; on a step: the server says)
     if (it && PLACEABLE_BLOCK[it]) return on ? {text: "Something is there", ghost: it, ok: false, z} : tileOf(PLACEABLE_BLOCK[it]).upstairs ? place(z, `Place ${label(it)}`) : {text: "It needs the ground", ghost: it, ok: false, z};
     if (BED_FACE[on] && !shift) return {text: "Sleep", z, run: sleepIn};
     if (on && !shift) return {text: label(CH[on]), info: true, quiet: true, z};      // (shift: X's verb, intent.js: E takes nothing down)

@@ -1,6 +1,7 @@
 """Beds (#502): set down, a bed's head points away from you, as its ghost showed; each way has its own picture, and
 any of them is slept in."""
 
+import json
 import os
 
 SHOT = os.environ.get("BED_SHOTS")           # a folder to keep a picture of each bed slept in
@@ -53,4 +54,40 @@ def test_a_bed_points_away_from_you_as_its_ghost_showed_and_any_is_slept_in(game
         game.until_world(lambda s, at=[x + dx, y + dy]: (s["spawn"] or [])[:2] == at)
         game.until("!myAction")
         assert game.js(PICTURE, [c, x + dx, y + dy]) == bare[c], f"the bed {dx, dy} {c!r}, left: {game.js(PICTURE, [c, x + dx, y + dy])}, bare {bare[c]}"
+    assert not game.errors
+
+
+def says(game, text):
+    """Until the keys beside what you face say `text`; red with what they say."""
+    try:
+        game.until(f"$('prompts').innerText.includes({json.dumps(text)})")
+    except AssertionError:
+        raise AssertionError(f"not said: {text!r}; said: {game.actions()!r}, you {game.pos()}") from None
+
+
+def test_a_bed_turned_east_lies_on_two_tiles_and_from_its_head_is_slept_in(game):
+    """#542: a bed turned east covers its head's tile too. A rock there: its ghost says so and nothing is put; put, its
+    head's tile is a part of it, and from beside its head the keys say Sleep, and E lies down in the bed."""
+    game.clear_area(4)
+    game.give(bed=1)
+    x, y = game.pos()
+    game.stamp(2, 0, ["M"])                                           # (a rock where its head would lie)
+    game.hold_item("bed")
+    game.face(1, 0)
+    says(game, "Needs a clear 2×1 spot")
+    game.stamp(2, 0, ["."])
+    says(game, "Place bed")
+    game.press("e")
+    game.until(f"combAt({x + 1}, {y}) === '3' && combAt({x + 2}, {y}) === 'Z'")   # (the server's word, drawn: however late)
+    assert game.rpc("dev_teleport", x=x + 3, y=y)
+    game.arrive()
+    game.press("0", 100)
+    game.face(-1, 0)
+    says(game, "Sleep")
+    game.js(ASLEEP, ["3", x + 1, y])
+    game.press("e", 0)
+    game.until("window.slept")                                        # (myAction.tool === 'sleep', as the world said it: ASLEEP)
+    slept = game.js("window.slept")
+    assert slept["inbed"], f"nobody in the bed at {[x + 1, y]}: {slept}, you {game.pos()}"
+    game.until_world(lambda s: (s["spawn"] or [])[:2] == [x + 1, y])
     assert not game.errors

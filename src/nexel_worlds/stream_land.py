@@ -104,7 +104,7 @@ class StreamLand(Bodies, Storeys, Climbing):
 
     ENCLOSE = Simulation.ENCLOSE
     put_at = Building.put_at
-    bed_at, describe, resolve = Sleeping.bed_at, Building.describe, Building.resolve   # (the sleep's bed: nexel-agent#278)
+    bed_at, bed_of, describe, resolve = Sleeping.bed_at, Sleeping.bed_of, Building.describe, Building.resolve   # (the sleep's bed: nexel-agent#278)
 
     def __init__(self):
         self.floors, self.placed = RegionFloors(), RegionPlaced()

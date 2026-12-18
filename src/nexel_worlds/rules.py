@@ -48,7 +48,7 @@ def rules_table() -> dict:
     tiles = {g.char: _said(name=g.name, ground=True, walk=g.walkable, liquid=g.liquid, burns=g.flammable, depth=T.DEPTH.get(g.name))
              for g in T.GROUNDS}
     tiles.update({b.char: _said(name=b.name, solid=b.solid, burns=b.flammable, tool=b.tool, needs=b.needs_tool, quick=b.quick,
-                                foot=T.FOOTPRINT.get(b.name), upstairs=b.name in UPSTAIRS, holds=b.name in RESTS_ON)
+                                foot=T.FOOTPRINT.get(b.name), head=T.BED_HEAD.get(b.name), upstairs=b.name in UPSTAIRS, holds=b.name in RESTS_ON)
                   for b in T.BLOCKS[1:]})
     sown = {item: "".join(sorted(char(g) for g in T.SEED_GROUNDS)) for item, block in T.PLACEABLE.items() if block == "sprout"}
     return {

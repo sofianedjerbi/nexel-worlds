@@ -162,14 +162,15 @@ function intentOfPlacing(p, s, c, g, hasBlock, isMe) {
       return tileOf(GROUND.has(c) ? g : c).burns ? {text: "Set on fire", ok: true, run: (d) => act("ignite", {dir: d, with: "torch"})}
                                                  : {text: "That won't burn", ok: false};
     }
-    if (FOOT[block]) {
-      const f = footprint(block, p.x, p.y, s.x, s.y);
+    const bc = it === "bed" ? blockAs(it, p.x, p.y) : block;     // (a bed: its block the way it would point; east or west, two tiles: #542)
+    if (FOOT[bc] || HEAD[bc]) {
+      const f = footprint(bc, p.x, p.y, s.x, s.y);
       const bad = f.tiles.filter((q) => { const tq = tile(q.x, q.y);
         return !tq || !(GROUND.has(tq[0]) || tq[0] === "f") || !WALKABLE_GROUND.has(tq[1]) || tq[1] === ":"
-          || (q.x === s.x && q.y === s.y) || (SOLID.has(block) && entityAt(q)) || rimAt(q.x, q.y) || floorAt(q.x, q.y) !== floorAt(p.x, p.y); });
+          || (q.x === s.x && q.y === s.y) || (SOLID.has(bc) && entityAt(q)) || rimAt(q.x, q.y) || floorAt(q.x, q.y) !== floorAt(p.x, p.y); });
       const near = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([dx, dy]) => ({x: p.x + dx, y: p.y + dy}))
         .filter((q) => !f.tiles.some((r) => r.x === q.x && r.y === q.y));
-      return {text: bad.length ? (bad.some((q) => q.x === s.x && q.y === s.y) ? "Step aside first" : bad.some((q) => entityAt(q)) ? "Something is in the way" : `Needs a clear ${FOOT[block].join("×")} spot`) : `Place ${label(it)}`,
+      return {text: bad.length ? (bad.some((q) => q.x === s.x && q.y === s.y) ? "Step aside first" : bad.some((q) => entityAt(q)) ? "Something is in the way" : `Needs a clear ${(FOOT[bc] || [2, 1]).join("×")} spot`) : `Place ${label(it)}`,
         ghost: it, ok: !bad.length, bad, foot: f.tiles, anchor: {x: f.ax, y: f.ay}, from: near, run: (d) => act("place", {dir: d, item: it})};
     }
     if (it === "hob") return free ? {text: "Light the hob", ok: true, run: (d) => act("place", {dir: d, item: it})}   // (a creature, not a tile: sim/hob.py)

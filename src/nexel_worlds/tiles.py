@@ -120,9 +120,12 @@ BLOCKS = [
 # A torch's block, by the side of its tile the wall it hangs on is (None: it stands on the floor). What it hangs on:
 # a block somebody put (sim/building.py put_at; there are no wall pieces, #457)
 TORCHES = {None: "torch", **{d: "torch_" + d.lower() for d in DIRS}}
-# A bed's block, by the way its head points (#502: "a bed works in all 4 directions"). It stands on one tile, its foot's
+# A bed's block, by the way its head points (#502: "a bed works in all 4 directions"). Its block is on its foot's tile
 BEDS = {"N": "bed", "E": "bed_e", "S": "bed_s", "W": "bed_w"}
 BED_BLOCKS = frozenset(BEDS.values())
+# A bed turned east or west lies on two tiles (#542): its foot's, where its block is, and its head's beside it, a part as
+# a structure's (its picture is two tiles wide: web/js/sprites.js BED_AT). Turned north or south it is on its one tile.
+BED_HEAD = {"bed_e": (1, 0), "bed_w": (-1, 0)}
 
 
 def bed_block(face, dx: int = 0, dy: int = 0) -> str | None:
@@ -158,12 +161,30 @@ B = {b.name: i for i, b in enumerate(BLOCKS)}
 FOOTPRINT = {"well": (2, 2), "coop": (2, 2), "picnic_blanket": (3, 2)}
 
 
+def cells(block: str, x: int, y: int) -> list[tuple[int, int]]:
+    """The tiles a thing whose block is on (x, y) covers, that one first: a structure's footprint, a bed's two tiles
+    (BED_HEAD), else that one alone."""
+    if block in BED_HEAD:
+        dx, dy = BED_HEAD[block]
+        return [(x, y), (x + dx, y + dy)]
+    w, h = FOOTPRINT.get(block, (1, 1))
+    return [(x + i, y - j) for j in range(h) for i in range(w)]
+
+
+def span(block: str) -> tuple[int, int]:
+    """How many tiles wide and deep a thing of more than one tile is (FOOTPRINT, BED_HEAD)."""
+    return FOOTPRINT.get(block, (2, 1))
+
+
 def footprint(block: str, x: int, y: int, px: int | None = None, py: int | None = None):
     """Tiles a structure placed at target (x, y) covers: ((anchor x, anchor y), tiles).
 
     It covers the target and extends away from the placer at (px, py) when they stand right next to it
     (north of it: it grows south; west/east of it: it grows the other way); otherwise it is centred on the
-    target column and grows north (the target is its front row)."""
+    target column and grows north (the target is its front row). A bed: its foot on the target, its head the way it
+    points (BED_HEAD)."""
+    if block in BED_HEAD:
+        return (x, y), cells(block, x, y)
     w, h = FOOTPRINT[block]
     x0 = x - (w - 1) // 2
     if (px, py) == (x - 1, y):
@@ -181,6 +202,9 @@ def structure_at(block_at, x: int, y: int):
             for j in range(h):
                 if block_at(x - i, y + j) == name:
                     return x - i, y + j, name
+    for name, (dx, dy) in BED_HEAD.items():
+        if block_at(x - dx, y - dy) == name:
+            return x - dx, y - dy, name
     return None
 
 # items that place as a block (item name -> block name)

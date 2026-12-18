@@ -21,12 +21,9 @@ class Building:
 
     def clear_structure(self, x, y, by=None, cause=None, ground=None):
         """Remove a structure (given its own tile) together with the rest of its footprint."""
-        name = self.world.block(x, y)
-        w, h = T.FOOTPRINT.get(name, (1, 1))
-        tiles = [(x + i, y - j) for j in range(h) for i in range(w)]
-        for tx, ty in tiles:
-            if (tx, ty) == (x, y) or self.world.block(tx, ty) in ("part", "flat_part"):
-                self.set_tile(tx, ty, block="none", ground=ground, by=by, cause=cause)
+        tiles = [t for t in T.cells(self.world.block(x, y), x, y) if t == (x, y) or self.resolve(*t) == (x, y)]   # (a part only
+        for tx, ty in tiles:                                                     #  if it is this one's: a bed set down before #542
+            self.set_tile(tx, ty, block="none", ground=ground, by=by, cause=cause)   #  is on its one tile, its head maybe on another's part)
 
     def describe(self, x, y) -> str:
         x, y = self.resolve(x, y)
@@ -172,7 +169,7 @@ class Building:
             raise ActionError("not_placeable", f"{item} cannot be placed. Placeable: "
                               f"{', '.join(sorted(PLACEABLE) + sorted(T.FILLERS))}")
         block = self._torch(x, y, args.get("wall")) if item == "torch" else self.faced(a, item, x, y, args.get("face"))
-        if block in T.FOOTPRINT:
+        if block in T.FOOTPRINT or block in T.BED_HEAD:
             return (yield from self._place_structure(a, item, block, x, y))
         if b != "none":
             raise ActionError("occupied", f"{args.get('dir') or 'that tile'} has {b}", on=b)
@@ -243,7 +240,7 @@ class Building:
         for tx, ty in tiles:
             if (tx, ty) == (a.x, a.y):
                 raise ActionError("occupied", f"stand outside the {block.replace('_', ' ')}'s spot (it covers "
-                                  f"{T.FOOTPRINT[block][0]}x{T.FOOTPRINT[block][1]} tiles in front of you)", on="you")
+                                  f"{T.span(block)[0]}x{T.span(block)[1]} tiles in front of you)", on="you")
             if self.world.rim(tx, ty) or self.world.level(tx, ty) != self.world.level(x, y):
                 raise ActionError("cliff_edge", f"the {block.replace('_', ' ')} has to stand on one level, clear of the edge")
             g = GROUNDS[self.world.get(tx, ty)[0]]

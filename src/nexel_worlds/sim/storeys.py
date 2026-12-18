@@ -155,20 +155,23 @@ class Storeys:
         if not a.count(item):
             raise ActionError("missing_item", f"you have no {item}", item=item, have=0)
         self.reach(a, x, y, z=z)
+        tiles = T.cells(block, x, y)                         # (a bed turned east or west: its head's cell too, #542)
         for again in (False, True):
-            cell = self.floors.get(x, y, z)
-            if cell is None or self.world.solid(x, y, z + 1) or cell[0] == "stairs":
-                raise ActionError("bad_target", "there is no floor there to stand it on", why="no_floor")
-            if block == "ladder" and not self.leans(x, y, z):
-                raise ActionError("bad_target", "a ladder goes against something taller beside it", why="no_lean")
-            if cell[1] != "none":
-                raise ActionError("occupied", f"there is a {cell[1].replace('_', ' ')} there", on=cell[1])
-            if BLOCKS[B[block]].solid and any(self.height(b) == z for b in self.bodies_on(x, y)):
-                raise ActionError("occupied", "someone is standing there", on="body")
+            got = [self.floors.get(tx, ty, z) for tx, ty in tiles]
+            for (tx, ty), cell in zip(tiles, got):
+                if cell is None or self.world.solid(tx, ty, z + 1) or cell[0] == "stairs":
+                    raise ActionError("bad_target", "there is no floor there to stand it on", why="no_floor")
+                if block == "ladder" and not self.leans(x, y, z):
+                    raise ActionError("bad_target", "a ladder goes against something taller beside it", why="no_lean")
+                if cell[1] != "none":
+                    raise ActionError("occupied", f"there is a {cell[1].replace('_', ' ')} there", on=cell[1])
+                if BLOCKS[B[block]].solid and any(self.height(b) == z for b in self.bodies_on(tx, ty)):
+                    raise ActionError("occupied", "someone is standing there", on="body")
             if not again:
                 yield from self.wait(a, 0.3)
         a.add(item, -1)
-        self.set_block(x, y, z, cell[0], block, by=a)
+        for (tx, ty), cell in zip(tiles, got):
+            self.set_block(tx, ty, z, cell[0], block if (tx, ty) == (x, y) else "part", by=a)
         a.bump("placed")
         return {"z": z}
 
@@ -178,6 +181,8 @@ class Storeys:
         if cell is None:
             raise ActionError("bad_target", "nothing is built there", why="nothing_built")
         self.reach(a, x, y, z=z)
+        if cell[1] == "part" and self.floors.get(*self.bed_of(x, y, z), z) is not None:   # (a bed's head: the bed, #542)
+            x, y = self.bed_of(x, y, z); cell = self.floors.get(x, y, z)
         kind, thing = cell
         if kind == "stairs":
             return (yield from self.take_stairs(a, x, y, z))
@@ -189,6 +194,8 @@ class Storeys:
             for k, n in block.drops.items():
                 a.add(k, n)
             self.worked(a, tool, block)
+            for tx, ty in self.bed_heads(thing, x, y, z):   # (its head's cell, #542)
+                self.set_block(tx, ty, z, self.floors.get(tx, ty, z)[0], by=a, cause="dig")
             self.set_block(x, y, z, kind, by=a, cause="dig")
             a.bump("dug")
             return {"got": dict(block.drops)}
@@ -203,52 +210,6 @@ class Storeys:
         self.set_block(x, y, z, None, by=a, cause="dig")
         a.bump("dug")
         return {"got": {kind: 1}}
-
-    def raise_land(self, a, x, y, item):
-        """A block of earth or stone on the land: the ground there comes up a layer, as digging takes it down one."""
-        for again in (False, True):
-            top = self.world.top(x, y)
-            if self.world.col(x, y) != col_solid(top) or top >= HIGH:
-                raise ActionError("bad_target", "earth goes on open ground", why="not_open_ground")
-            if self.world.block(x, y) not in ("none", "flower"):
-                raise ActionError("occupied", f"there is a {self.world.block(x, y).replace('_', ' ')} there", on=self.world.block(x, y))
-            if self.bodies_on(x, y):
-                raise ActionError("occupied", "someone is standing there", on="body")
-            if not again:
-                yield from self.wait(a, 0.3)
-        if self.world.block(x, y) == "flower":
-            a.add("flower")
-            self.world.set(x, y, block="none")
-        a.add(item, -1)
-        self.placed.put(x, y, top + 1, item)             # (dug again it is this block, whatever the height)
-        self.set_cell(x, y, top + 1, True, by=a, cause="place")
-        a.bump("placed")
-        return {"level": top + 1}
-
-    def put_land(self, a, x, y, z, item):
-        """A block of earth or stone into the empty cell (x, y, z): anywhere within reach where something solid is
-        beside it (under it, over it, on one of its four sides: land, or a built block): a wall of stone two high, a
-        roof from wall to wall, a hole in a cliff shut again ("why cant i place block in that mode also ??": earth
-        went on open ground only). Not into a cell somebody stands in, nor onto water or onto what stands on a tile."""
-        w, near = self.world, ((0, 0, -1), (0, 0, 1), (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0))
-        self.reach(a, x, y, z=z)
-        for again in (False, True):
-            if not LOW < z <= HIGH or w.solid(x, y, z) or self.floors.get(x, y, z) is not None:
-                raise ActionError("occupied", "that cell is not empty", on="thing")
-            if not any(w.solid(x + i, y + j, z + k) or self.floors.get(x + i, y + j, z + k) is not None for i, j, k in near):
-                raise ActionError("bad_target", "a block goes against something solid: the ground, a wall, another block", why="no_support")
-            if z == w.top(x, y) + 1 and z - w.level(x, y) < STOREY and (w.block(x, y) != "none" or w.ground(x, y) not in T.LAND):
-                # (what stands on the land fills the storey over it; a cell higher, on a floor or on a block, is clear of it)
-                raise ActionError("occupied", "something is on that ground (or it is water: place without z fills it)", on="thing")
-            if any(self.height(b) < z <= self.height(b) + 2 for b in self.bodies_on(x, y)):
-                raise ActionError("occupied", "someone is standing there", on="body")
-            if not again:
-                yield from self.wait(a, 0.3)
-        a.add(item, -1)
-        self.placed.put(x, y, z, item)
-        self.set_cell(x, y, z, True, by=a, cause="place")
-        a.bump("placed")
-        return {"cell": [x, y, z]}
 
     # ============================================================== the tools' way in (building.py)
 

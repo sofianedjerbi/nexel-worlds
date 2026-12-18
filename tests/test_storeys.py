@@ -193,12 +193,12 @@ def two_storeys(s, a, x0, y0, W=5, H=5):
     for part, stand in (([(x0 + i, y0 + j, 3, "plank") for j in range(H) for i in range(W) if (x0 + i, y0 + j) not in well], room),
                         ([(x0 + 1, y0 + 2, 1, "plank"), (x0 + 1, y0 + 1, 1, "plank"), (x0 + 1, y0 + 1, 2, "plank")], room),
                         *(([(x0 + i, y0 + j, z, "plank") for j in range(H) for i in range(W) if i in (0, W - 1) or j in (0, H - 1)], up) for z in (4, 5)),   # (the walls upstairs: blocks two high, #457)
-                        ([(x0 + 3, y0 + 1, 3, "bed")], up),
+                        ([(x0 + 3, y0 + 1, 3, "bed", "N")], up),   # (its head north: east, it would lie in the wall, #542)
                         ([(x0 + i, y0 + j, 6, "roof") for j in range(H - 1, -1, -1) for i in range(W)], up)):
-        for x, y, z, item in part:
+        for x, y, z, item, *face in part:
             q = next(q for q in stand if (q[0] - x) ** 2 + (q[1] - y) ** 2 + ((z - q[2]) * .5) ** 2 <= 6 and (q[0], q[1]) != (x, y))
             dev_op(s, a, "dev_teleport", {"x": q[0], "y": q[1], "z": q[2]})
-            r = run(s, a, "place", {"x": x, "y": y, "z": z, "item": item})
+            r = run(s, a, "place", {"x": x, "y": y, "z": z, "item": item, **({"face": face[0]} if face else {})})
             assert r["ok"], (x, y, z, item, r)
 
 

@@ -61,10 +61,12 @@ function lookAt(p, c, now) {
 // whose head is not to the north. Its sleeper is in its picture, not drawn as a body beside it: a body stands on its
 // own tile, behind a bed to its south and under the ground where that bed lies). One picture a bed, a blanket, a
 // sleeper's sheet and a breath, kept: the HD look knows a picture by the canvas it is (hd_sheet.js pix).
-function sleeperIn(x, y) {
+function sleeperIn(x, y, c = combAt(x, y)) {      // (c: the bed's char there; turned east or west, lain in from beside its head too: #542)
+  const h = HEAD[c] || [0, 0];
   for (const p of ents.values()) { const e = p.e; if (!e || e.kind !== "agent") continue;
     const a = me && e.id === myId ? myAction : e.doing === "sleep" ? e : null, d = a && (a.tool || a.doing) === "sleep" && DIRV[a.dir];
-    if (d && Math.round(p.tx) + d[0] === x && Math.round(p.ty) + d[1] === y) return p; }
+    const ax = d && Math.round(p.tx) + d[0], ay = d && Math.round(p.ty) + d[1];
+    if (d && ((ax === x && ay === y) || (ax === x + h[0] && ay === y + h[1]))) return p; }
   return null;
 }
 const SLEPT = new WeakMap();
