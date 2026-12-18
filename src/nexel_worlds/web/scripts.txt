@@ -35,6 +35,7 @@ relief.js
 caves.js
 death.js
 state.js
+state_events.js
 zoom.js
 boss.js
 bossbar.js
