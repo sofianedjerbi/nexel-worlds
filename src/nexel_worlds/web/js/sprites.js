@@ -103,7 +103,7 @@ function flowerSprite(x, y, h) {
 }
 // bed: foot on this tile (B, 5, 7, 3: BED_AT), and who sleeps in it
 function bedSprite(c, x, y, t, h) {
-  const [s, bx, by, w, hh, dx, dy, vx, vy, hx] = BED_AT[c], v = Math.floor(h * 3), in_ = hx !== undefined && typeof sleeperIn === "function" && sleeperIn(x, y), k = in_ && sleptIn(c, v, in_, t);
+  const [s, bx, by, w, hh, dx, dy, vx, vy, hx] = BED_AT[c], v = Math.floor(h * 3), in_ = hx !== undefined && typeof sleeperIn === "function" && sleeperIn(x, y, c), k = in_ && sleptIn(c, v, in_, t);
   if (k) return S7(k, 0, 0, w, hh, dx, dy);
   return S7(IMG[s], bx + v * vx, by + v * vy, w, hh, dx, dy);
 }

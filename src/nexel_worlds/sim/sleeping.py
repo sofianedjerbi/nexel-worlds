@@ -43,6 +43,19 @@ class Sleeping:
             self.world.tick = self.tick
             self.emit("sleep", 0, 0, everywhere=True, what="passed", **n)
 
+    def bed_of(self, x, y, z) -> tuple[int, int]:
+        """The tile of the bed whose head is at (x, y, z), a part beside its foot (#542: a bed turned east or west, on
+        the land or upstairs); else (x, y)."""
+        if self.thing(x, y, z) == "part":
+            hit = T.structure_at(lambda i, j: self.thing(i, j, z), x, y)
+            if hit and hit[2] in T.BED_HEAD:
+                return hit[0], hit[1]
+        return x, y
+
+    def bed_heads(self, block, x, y, z) -> list[tuple[int, int]]:
+        """The cells built upstairs at height z that hold the head of the bed at (x, y, z) (none: no such bed)."""
+        return [t for t in T.cells(block, x, y)[1:] if self.floors.get(*t, z) is not None and self.bed_of(*t, z) == (x, y)]
+
     def bed_at(self, a, args) -> tuple[int, int, int]:
         """The bed a sleep of `a` aimed by `args` lies in, (x, y, z), or ActionError: reached as target reaches it (a
         bed upstairs at its floor's height), on the ground there nearest you, else the land's own bed where it stands
@@ -50,9 +63,10 @@ class Sleeping:
         agent's copy of the land's (stream_land.py, nexel-agent#278)."""
         x, y = self.target(a, args, at_floor=True)
         z = self.surface(a, x, y)                          # (a bed upstairs: on the floor nearest your own height)
-        if self.floors.get(x, y, z) is None and self.thing(x, y, z) not in T.BED_BLOCKS and self.world.block(x, y) in T.BED_BLOCKS:   # (the land's own bed, where
+        if self.floors.get(x, y, z) is None and self.thing(x, y, z) not in T.BED_BLOCKS | {"part"} and self.world.block(x, y) in T.BED_BLOCKS | {"part"}:   # (the land's own bed, where
             z = self.world.stands(x, y)                    #  target reached it: up where it stood over a tunnel dug under it,
             #                                                 not on the tunnel's floor, #250; never a bed on a floor under you)
+        x, y = self.bed_of(x, y, z)                        # (a bed's head: its bed, #542)
         if self.thing(x, y, z) not in T.BED_BLOCKS:
             raise ActionError("no_bed", f"{args.get('dir')} is {self.describe(x, y)}, not a bed")
         return x, y, z

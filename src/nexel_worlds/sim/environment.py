@@ -54,12 +54,11 @@ class Environment(Working):
                         self.ignite(x + dx, y + dy)
                 if self.fires[pos] <= 0:
                     del self.fires[pos]
-                    w, h = T.FOOTPRINT.get(self.world.block(x, y), (1, 1))
+                    tiles = T.cells(self.world.block(x, y), x, y)
                     self.clear_structure(x, y, ground="ash", cause="burnt")
-                    for j in range(h):
-                        for i in range(w):
-                            if self.world.ground(x + i, y - j) == "ash":
-                                self.timers[(x + i, y - j)] = [self.tick + sec(240), "regrass"]   # the scar heals
+                    for tx, ty in tiles:
+                        if self.world.ground(tx, ty) == "ash":
+                            self.timers[(tx, ty)] = [self.tick + sec(240), "regrass"]   # the scar heals
         self.step_water()                                  # (waters.py: four steps a second)
         if self.timers and self.tick % sec(2) == 0:
             dark = self.is_night()

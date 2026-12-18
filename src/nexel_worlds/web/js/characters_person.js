@@ -17,7 +17,7 @@ function drawAgent(p, e, x, y, z, S, t, now, sx, sy, pl, j, cl, moving) {
     ({anim, frame} = movePose(p, e, mine, action, pl, j, cl, now, anim, frame));
     if (tool === "sleep" && action.dir && DIRV[action.dir]) {
       // tucked into the bed: head on the pillow, the bed's blanket drawn over the body
-      const bx = Math.round(p.tx) + DIRV[action.dir][0], by = Math.round(p.ty) + DIRV[action.dir][1];
+      const [bx, by] = bedFoot(Math.round(p.tx) + DIRV[action.dir][0], Math.round(p.ty) + DIRV[action.dir][1]);   // (lain in from its head: #542)
       if (combAt(bx, by) === "B") {
         const bed = objectSprite("B", bx, by, t), px0 = sx(bx), py0 = sy(by, bx);
         ctx.drawImage(sheetImg, (Math.floor(now / 400) % 2) * 48, 0, 48, 48, px0 - 16 * z, py0 - 26 * z, 48 * z, 48 * z);

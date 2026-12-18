@@ -94,11 +94,11 @@ def test_a_second_floor_is_built_and_climbed_by_keys_alone(game):
 # the cursor on the block (x, y, z): its tile, and the level it rides moved to z (as E and Q move it)
 AIM = """([x, y, z]) => { const S = Build.S; S.at = {x, y}; S.plane = null; S.deep = null; const r = Build.level(); if (z > r) S.plane = z; else if (z < r) S.deep = z; return Build.level(); }"""
 PUT = """async ([list, stand]) => { const bad = [];
-  for (const [x, y, z, item] of list) {
+  for (const [x, y, z, item, face] of list) {
     const s = stand.find((q) => (q[0] - x) ** 2 + (q[1] - y) ** 2 + ((z - q[2]) * .5) ** 2 <= 6 && !(q[0] === x && q[1] === y));
     if (!s) { bad.push([x, y, z, item, 'no stand']); continue; }
     await rpc('dev_teleport', {x: s[0], y: s[1], z: s[2]});
-    const r = await rpc('act', {tool: 'place', args: {x, y, item, z}});
+    const r = await rpc('act', {tool: 'place', args: {x, y, item, z, ...(face ? {face} : {})}});
     if (!r.ok) bad.push([x, y, z, item, r.detail || r.error]);
   } return bad; }"""
 
@@ -115,7 +115,7 @@ def house(game, x0, y0, W=5, H=5):
     for part, stand in (([(x0 + i, y0 + j, 3, "plank") for j in range(H) for i in range(W) if (x0 + i, y0 + j) not in well], room),
                         ([(x0 + 1, y0 + 2, 1, "plank"), (x0 + 1, y0 + 1, 1, "plank"), (x0 + 1, y0 + 1, 2, "plank")], room),
                         *(([(x0 + i, y0 + j, z, "plank") for j in range(H) for i in range(W) if i in (0, W - 1) or j in (0, H - 1)], up) for z in (4, 5)),   # (the walls upstairs: blocks two high, #457)
-                        ([(x0 + 3, y0 + 1, 3, "bed")], up),
+                        ([(x0 + 3, y0 + 1, 3, "bed", "N")], up),   # (its head north: east, it would lie in the wall, #542)
                         ([(x0 + i, y0 + j, 6, "roof") for j in range(H - 1, -1, -1) for i in range(W)], up)):
         assert game.js(PUT, [part, stand]) == []
 
