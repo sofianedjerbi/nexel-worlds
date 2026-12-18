@@ -9,8 +9,10 @@
 // going off between two whiles by it for a walk, a letter, the well.
 // The dice are thrown anew at each visit: no two are the same.
 // An errand is written as a generator: each `yield` is a tenth of a second going by.
-const TitleCast = (() => {
-  let I = null, spoke = 0, loud = 0, last = null;    // the island; when someone last spoke to themselves; when the next shout is due, and the last one
+// How they go about the island (TitleCast's own, split out: #418): the ways, who is where, a word to themselves, the
+// way to a place. I: the island (wake gives it), spoke: when someone last spoke to themselves
+const TitleWay = () => {
+  let I = null, spoke = 0;
   const WAYS = {N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0]}, taken = new Map();      // (a place -> who has it)
   const lv = (x, y) => levelAt(I.ox + x, I.oy + y) || 0, one = (list) => list[I.pick(list.length)];
   const bare = (x, y) => standOn(I.at(x, y), false);
@@ -42,6 +44,13 @@ const TitleCast = (() => {
     }
     return null;
   }
+  return {WAYS, taken, lv, one, bare, afloat, far, someone, toward, mutter, route, wake(island) { I = island; spoke = 0; }};
+};
+// What they do there (TitleCast's own, split out: #418): going, working on the spot, a free place of a kind, the field,
+// a talk, and what each likes doing, and how much (W: TitleWay's; I: the island, wake gives it)
+const TitleDo = (W) => {
+  let I = null;
+  const {route, lv, one, taken, far, WAYS, bare, someone, toward} = W;
   // There on foot (how.run: at a run; how.ok, how.pace: a swimmer's water, and its time a tile) -> were they able to
   function* go(p, x, y, how = {}) {
     const way = route(p, x, y, how.ok);
@@ -89,10 +98,6 @@ const TitleCast = (() => {
     I.say(p, a); yield* rest(p, 32, toward(p, q));
     I.say(q, b); yield* rest(p, 34, toward(p, q));
   }
-  // Berries off a bush, fruit off a tree: picked, eaten there; they grow back
-  // What each of them does, and what it does to the island: title_errands.js (the island read when an errand runs: K.I)
-  const DO = TitleErrands({get I() { return I; }, afloat, beside, crop, dry, far, go, mutter, one, rest, ripe, route, someone, talk, toward, visit, work});
-  // What each likes doing, and how much; and what cannot be done just now
   const LIKES = {
     Mira: {harvest: 6, water: 4, feed: 2, eggs: 1.5, milk: 2, well: 1, mail: 3, picnic: 1, chat: 2.5, flower: 1, view: .5},
     Tobi: {chop: 4, mine: 3, berries: 1.5, fruit: 1, picnic: 1, view: 1, sign: .5, well: .5, chat: 2.5, stroll: .5},
@@ -100,6 +105,16 @@ const TitleCast = (() => {
     Pip: {sail: 5, post: 2.5, view: 2, chat: 3, picnic: 1.5, fruit: 1, stroll: 1},
     Lou: {swim: 1},
   };
+  return {go, work, rest, place, visit, beside, field, crop, ripe, dry, talk, LIKES, wake(island) { I = island; }};
+};
+const TitleCast = (() => {
+  let I = null, loud = 0, last = null;    // the island; when the next shout is due, and the last one
+  const W = TitleWay(), D = TitleDo(W), {afloat, far, mutter, one, route, someone, toward, taken} = W;
+  const {beside, crop, dry, go, rest, ripe, talk, visit, work, field, LIKES} = D;
+  // Berries off a bush, fruit off a tree: picked, eaten there; they grow back
+  // What each of them does, and what it does to the island: title_errands.js (the island read when an errand runs: K.I)
+  const DO = TitleErrands({get I() { return I; }, afloat, beside, crop, dry, far, go, mutter, one, rest, ripe, route, someone, talk, toward, visit, work});
+  // What each likes doing, and how much; and what cannot be done just now
   const DAY = ["harvest", "water", "chop", "mine", "sail", "milk", "feed"], CAN = {harvest: () => field(ripe).length > 0, water: () => field(dry).length > 0, mail: () => I.mail, post: () => !I.mail, feed: () => I.trough < I.tick, sail: (p) => p.ashore >= 2};
   function choose(p) {
     if (p.sail) return DO.sail(p);                   // (at sea when the island wakes: the lap is finished first)
@@ -138,7 +153,7 @@ const TitleCast = (() => {
   }
   // The island wakes: who lives there, and where each is found (somewhere else each time)
   function wake(island) {
-    I = island; taken.clear(); spoke = 0; last = null; loud = 40 + I.pick(30);
+    I = island; taken.clear(); W.wake(island); D.wake(island); last = null; loud = 40 + I.pick(30);
     const C = I.C, on = 1 + I.pick(C.ring.length - 1), at = ([x, y]) => ({x, y});
     const P = (id, name, race, worn, more) => ({id, kind: "agent", name, race, worn, doing: null, dir: null, hold: 0, ...more});
     return [P(9001, "Mira", "bunny", {head: "straw_hat"}, at(C.door)), P(9002, "Tobi", "bear", null, at(one(C.places.trees))),
