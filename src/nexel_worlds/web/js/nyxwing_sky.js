@@ -4,8 +4,9 @@
 // shakes, a gold tear splits the air beside you, taller than it, cracks of light run out over the ground and up the air,
 // it tears open wider than its wings, stars pour out, two eyes open in it, a roar (beat 24), it comes up out of the
 // dark, and on the drop (beat 32) it steps out in a flash and a shockwave, the rift slammed shut behind it.
-const NyxRift = (K) => {
-  const {ARRIVE, BEAT, GOLD, began, speck, st} = K;
+// Its shape: the rift's and the cracks' sizes and colours, its cracks and stars (drawn once, from one seed), how hard the land
+// shakes, and the pieces its pictures are made of (speck: nyxwing.js, a body's picture at a size)
+const NyxRiftShape = (speck) => {
   const RX = 72, RY = 82, UP = 86, CW = 2 * RX + 100, CH = UP + RY + 62, GY = CH - 6, CX = CW / 2, CY = GY - UP;   // art px: the rift, its canvas
   const GW = 300, GH = 96;                                                       // the ground's cracks (seen flat: a third as deep)
   const rgb = (r, g, b) => (255 << 24 | b << 16 | g << 8 | r) >>> 0;               // (a px of an ImageData, read as one number)
@@ -38,6 +39,13 @@ const NyxRift = (K) => {
   };
   // the tear's half widths on a row (its left, its right): an almond, pointed top and bottom, jagged
   const half = (t, rx) => { const h = Math.pow(Math.max(0, 1 - Math.abs(t) ** 1.9), .72) * rx, i = Math.round((t + 1) / 2 * N); return [h * JAG[(i + N) % 44], h * JAG[i % 44]]; };
+  return {RX, RY, UP, CW, CH, GY, CX, CY, GW, GH, PALE, WHITE, VIO, LILAC, WIDE, r1, rgb, ground, air, stars,
+    clamp, seg, ease, shakeOf, picture, pixels, lines, half};
+};
+// Its pictures, a beat at a time (A: NyxRiftShape's): the rift in the air, the cracks on the ground
+const NyxRiftPaint = (A) => {
+  const {RX, RY, CW, CH, GY, CX, CY, GW, GH, PALE, WHITE, VIO, LILAC, WIDE, r1, rgb, ground, air, stars, clamp, seg, ease,
+    picture, pixels, lines, half} = A;
   function tear(b, u, rx, ry, k) {                                              // open: night turning in it, a gold rim, a violet glow round it
     for (let y = Math.max(0, Math.floor(CY - ry)); y <= Math.min(CH - 1, CY + ry); y++) {
       const t = (y + .5 - CY) / ry, [hl, hr] = half(t, rx);
@@ -83,6 +91,11 @@ const NyxRift = (K) => {
     h.putImageData(gm, 0, 0); gc._v = (gc._v || 0) + 1;
     return [rc, gc];
   }
+  return {paint};
+};
+const NyxRift = (K) => {
+  const {ARRIVE, BEAT, GOLD, began, speck, st} = K;
+  const A = NyxRiftShape(speck), {RX, RY, UP, GW, GH, CW, GY, WIDE, seg, ease, half, shakeOf} = A, {paint} = NyxRiftPaint(A);
   function pour(cx, y, u, rx, ry) {                                             // stars and sparks pouring out of it, more and more as the drop comes; a burst as it shuts
     const n = u > 32 && u < 32.3 ? 25 : u > 9 && u < 32 ? .5 + 2.5 * seg(u, WIDE, 32) : 0;
     for (let i = 0; i < n; i++) { if (Math.random() > n - i) break; const a = Math.random() * Math.PI * 2, t = Math.sin(a) * .9, [hl, hr] = half(t, rx), side = Math.cos(a) < 0 ? -hl : hr, burst = u > 32;

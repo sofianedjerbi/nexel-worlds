@@ -4,8 +4,8 @@
   "cell_defs": 1,
   "hdlook_chars": 59175,
   "hdlook_branches": 262,
-  "long_functions": 10,
+  "long_functions": 9,
   "special_cases": 355,
   "big_files": 4,
-  "long_lines": 2157
+  "long_lines": 2156
 }
