@@ -3,9 +3,10 @@
 Water lies in the land's empty cells (cells.py), each at a level: 1 to 7 as it runs, 8 full. The sea, rivers and
 lakes are sources where they are (a water ground, at its tile's own height: tiles.py); what a player pours from a can
 is one too (kept here, with what runs). The rules, at each step (sim/waters.py: four a second, only near players):
-  under the sea's face it is full: a cell lower than the sea, river or lake its water comes from (its HEAD), lying on
+  to the sea's face it is full: a cell lower than, or level with, the sea, river or lake its water comes from (its HEAD), lying on
   something (land, water), fills (8): a hole dug beside a river fills to the river's face, from its floor up, and a
-  tunnel dug on under it floods on as far as it goes (MAXD cells of water from the source at most);
+  tunnel dug on under it floods on as far as it goes (MAXD cells of water from the source at most): one level surface
+  (#703: the layer at the face ran as a film, 7 down to 1, over the full water under it);
   down first: a cell with water over it is 7, falling;
   then sideways, a level less a tile, from a neighbour that lies on land, or on water that others may lie on (full,
   or a layer of running water full from wall to wall: Water.settled): water over air only falls, a waterfall stays
@@ -92,7 +93,7 @@ class Water:
             return None                                  # (over the sea: it is the sea)
         up = self.cell(x, y, z + 1)
         if below or self.firm(x, y, z - 1):              # under a head: full, from the nearest
-            near = [c for c in (up, *(self.cell(x + dx, y + dy, z) for dx, dy in N4)) if c and c[1] > z and c[2] < MAXD]
+            near = [c for c in (up, *(self.cell(x + dx, y + dy, z) for dx, dy in N4)) if c and (c[1] > z or c[1] == z and below) and c[2] < MAXD]
             if near:
                 h, d = min((c[2], -c[1]) for c in near)
                 return (FULL, -d, h + 1)
