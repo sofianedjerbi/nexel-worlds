@@ -25,13 +25,27 @@ const HdMarks = (K) => {
     if (!words) { ctx.save(); const m = seen.me; if (m) HdLevel.cut(ctx, m, api.screenOf(m.x, m.y, m.z), zoom / seen.k); }   // (no mark lies on your body: hd_level.js cut)
     if (words) { const at = Build.on && Build.S.at, s = at && myPos(), r = at && Build.S.rect; if (s && r) { const L1 = Build.level(); Keyhole.mark(r.x, r.y, r.h, L1 - myZ(s.x, s.y), landSolid(at.x, at.y, L1) && landSolid(at.x, at.y, L1 + 1), sx, sy, r.right); } }
     else if (Build.on) {   // build mode: what is planned, each on its own tile at its own height as this camera has it, and the cursor (the game drew them at the classic picture's places)
+      planned({quad, ghost, fill, bound, api});
+    } else {          // the aim: what stands there, round its picture; a ghost of what would be put; else the corners of the tile as the land shows it; its keys beside it (prompts.js)
+      aimed({ghost, api, shown, px, now, seen, t, boxed, box, snap, rectOf, standAt, corners, bound, quad});
+    }
+    if (!words) { ctx.restore(); Target.top(ctx); return; }   // (the selected cell at your body or over it: drawn over you, out of the cut: target.js)
+    const nsy = {of: (q) => sy.of(q) - Math.max(0, 12 - 3 * zoom)};   // (a name: higher where an art px is small, a phone's 2 px: the letters are 18 px whatever the zoom, and seen from behind a body's ears were in its name)
+    for (const s of seen.list) if (s.q && s.q.e && (s.q.e.kind === "agent" || s.q.e.name) && (s.top || !api.hidden(s.q.x + .5, s.q.y + .5, s.z))) drawNameplate(s.q, sx, nsy, S);   // (not over a roof its body is behind)
+    for (const s of seen.list) if (s.q && s.q.e && (ANIMALS[s.q.e.kind] || !bubbles.some((b) => b.name === s.q.e.name))) drawEmote(s.q, sx, sy, S);
+    drawProgress(sx, sy, S); HdFx.words(seen, api.screenOf); drawBubbles(sx, sy, S, t); ctx.textAlign = "start";   // (hearts lost, things gained: over heads, hd_fx.js)
+  }
+  // build mode: what is planned, each on its own tile, and the cursor (written's own helpers, under the same names)
+  function planned({quad, ghost, fill, bound, api}) {
       for (const j of Build.S.plans.values()) { const c = quad(j.x, j.y, j.z); if (c.some((v) => !v)) continue;
         if (j.item !== "ladder" && !j.take && !j.dig && !HdThings.pieced(j.item, j.steps, j.up ? j.z : undefined)) ghost(blockAs(j.item, j.x, j.y), j.x, j.y, j.state === "doing" ? .75 : .5);   // (pieces: in the land, see-through: pieces())
         fill(c, j.state === "bad" ? "rgba(230,80,70,.4)" : j.take ? "rgba(255,150,60,.3)" : j.state === "doing" ? "rgba(255,241,168,.35)" : "rgba(140,190,255,.28)"); if (j.dig) fill(c.map((v, i) => [v[0] + (c[(i + 2) % 4][0] - v[0]) * .2, v[1] + (c[(i + 2) % 4][1] - v[1]) * .2]), "rgba(60,36,30,.5)"); }
       const at = Build.S.at; if (at) { const c = quad(at.x, at.y, Build.level()), it = Build.aim().it, mx = (myPos() || at).x; if (it && it.ghost && it.ghost !== "ladder" && it.ok !== false && !HdThings.pieced(it.ghost, it.steps, it.draw ? undefined : it.z)) ghost(blockAs(it.ghost, at.x, at.y), at.x, at.y, .7);
         Build.S.rect = Object.assign(bound(c), {under: mx !== at.x, right: mx < at.x}); Prompts.build(); Target.paint(ctx, api.art());   // (the cursor's cell, the block X takes: boxes in the land, target.js)
         }
-    } else {          // the aim: what stands there, round its picture; a ghost of what would be put; else the corners of the tile as the land shows it; its keys beside it (prompts.js)
+  }
+  // the aim: what stands there, round its picture; a ghost of what would be put; its keys beside it (written's own helpers)
+  function aimed({ghost, api, shown, px, now, seen, t, boxed, box, snap, rectOf, standAt, corners, bound, quad}) {
       const aim = aimedTile(), it = aim && aim.it, a = aim && aim.p, on = a && tile(a.x, a.y) && it && !it.info && !it.walk; let r = null, thing = false;
       if (on && it.ghost && it.ghost !== "ladder" && !HdThings.pieced(it.ghost, it.steps, it.draw ? undefined : it.z)) ghost(blockAs(it.ghost, a.x, a.y), a.x, a.y, .7);
       if (on) { const e = it.ent && seen.list.find((s) => s.q && s.q.e === it.ent || s.q === it.ent), c0 = combAt(a.x, a.y), spr = !e && c0 && isObject(c0) && objectSprite(c0, a.x, a.y, t), f = e && api.screenOf(e.x, e.y, e.z);
@@ -41,12 +55,6 @@ const HdMarks = (K) => {
         if (c) corners(c, it.ok === false ? "#e8554a" : aim.brk ? "#ff9d3c" : "#fff8e8"); r = bound(c || quad(a.x, a.y, it.cell !== undefined ? it.cell : shown(a.x, a.y))); }
       Target.paint(ctx, api.art(), {thing, at: thing ? a : null, shown, quiet: true});   // (a cell of the land, what Space, X and R act on: boxes in the land, target.js; what stands keeps its brackets, and only them. quiet: out of build mode the cell's box is not painted, the owner, #504: "orange thing should be build mode only")
       WayShow.paint(ctx, api.markOf, px, now, 1, api.art().wall); Prompts.show(r, WayShow.rows(faceRows)); api.aim = r;   // (the way out of the ground, shown: wayshow.js)
-    }
-    if (!words) { ctx.restore(); Target.top(ctx); return; }   // (the selected cell at your body or over it: drawn over you, out of the cut: target.js)
-    const nsy = {of: (q) => sy.of(q) - Math.max(0, 12 - 3 * zoom)};   // (a name: higher where an art px is small, a phone's 2 px: the letters are 18 px whatever the zoom, and seen from behind a body's ears were in its name)
-    for (const s of seen.list) if (s.q && s.q.e && (s.q.e.kind === "agent" || s.q.e.name) && (s.top || !api.hidden(s.q.x + .5, s.q.y + .5, s.z))) drawNameplate(s.q, sx, nsy, S);   // (not over a roof its body is behind)
-    for (const s of seen.list) if (s.q && s.q.e && (ANIMALS[s.q.e.kind] || !bubbles.some((b) => b.name === s.q.e.name))) drawEmote(s.q, sx, sy, S);
-    drawProgress(sx, sy, S); HdFx.words(seen, api.screenOf); drawBubbles(sx, sy, S, t); ctx.textAlign = "start";   // (hearts lost, things gained: over heads, hd_fx.js)
   }
   return {written};
 };
