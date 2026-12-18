@@ -30,6 +30,12 @@ function onEvent(e) {
   }
   if (e.type === "water") { Flow.set(e.cells); return; }        // (water that runs, a step of it: flow.js)
   if (e.type === "roof") { Floors.set(e.x, e.y, floorAt(e.x, e.y) + Floors.STOREY, e.on ? "roof" : null); sfx(e.on ? "plant" : "rustle", e.x, e.y); return; }     // (a server from before blocks)
+  eventMarks(e, t);
+  eventSounds(e);
+  eventChat(e);
+}
+// What shows on the bodies and round them: a face, a bubble, a blow, a hop, a fall, a death, a creature gone
+function eventMarks(e, t) {
   if (e.type === "say" || e.type === "shout") { const em = emoteFor(e.text); if (em) setTimeout(() => emote(e.from, em), 2500); }
   if (e.type === "give") { emote(e.to, "love"); emote(e.from, "happy"); }
   if (e.type === "craft") emote(e.name, "star");
@@ -83,6 +89,9 @@ function onEvent(e) {
     if (e.kind !== "nyxwing") sfx("poof", e.x, e.y);
   }
   if (e.type === "death") { smoke(e.x, e.y, 10); sfx("poof", e.x, e.y); dropLoot(e.x, e.y, e.dropped, performance.now()); }
+}
+// The sound and the dust of what was done
+function eventSounds(e) {
   const warn = e.type === "windup" && (CRY[e.kind] || {}).warn;
   if (warn) sfx(warn, e.x, e.y);                       // a wild creature warns (the wisp's call is a sigh)
   if (e.type === "boss") bossEvent(e);                 // (boss.js)
@@ -114,6 +123,9 @@ function onEvent(e) {
   if (e.type === "born") { burst(e.x, e.y, "food", 8, {dy: -.5, g: 3}); sfx("love", e.x, e.y); }
   if (e.type === "craft") { burst(e.x, e.y, "spark", 10, {dy: -.6, g: 4}); sfx("craft", e.x, e.y); }
   if (e.type === "drop") dropLoot(e.x, e.y, e.items, performance.now(), e.ox, e.oy);      // (let go of: it hops from the hands down to where it lies, loot.js)
+}
+// Its line in the chat, if it has one
+function eventChat(e) {
   if (["xp", "pick_up", "drop", "chest", "works", "milk", "shear", "love", "lay", "fill", "picnic", "trough"].includes(e.type)) return;
   if (e.type === "attack") return;                     // hits show on screen; the chat only tells of deaths
   let text;
