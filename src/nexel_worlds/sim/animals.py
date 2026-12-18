@@ -8,6 +8,7 @@ from .constants import (
     CROWD_R,
     FARM,
     FLEE_STRIDE,
+    MILK_EVERY,
     NAME_MAX,
     SHEAR_EVERY,
     SHEAR_WOOL,
@@ -132,8 +133,8 @@ class Animals:
 
     def _tool_milk(self, a, args):
         cow = self._creature_target(a, args, "cow")
-        if cow.milked and self.tick - cow.milked < sec(120):
-            raise ActionError("not_ready", "this cow was milked recently; try again in a while")
+        if cow.milked and self.tick - cow.milked < sec(MILK_EVERY):     # (ready_at: the tick it gives milk again, as data)
+            raise ActionError("not_ready", "this cow was milked recently; try again in a while", ready_at=cow.milked + sec(MILK_EVERY))
         cow.cooldown = max(cow.cooldown, sec(1.5))  # stands still while being milked
         yield from self.wait(a, 1.2)
         cow.milked = self.tick
@@ -149,7 +150,8 @@ class Animals:
         """Take a sheep's fleece: wool, and the sheep goes about bare until it has grown back."""
         sheep = self._creature_target(a, args, "sheep")
         if self.shorn(sheep):
-            raise ActionError("not_ready", "this sheep was shorn not long ago; its wool grows back in a while", why="shorn")
+            raise ActionError("not_ready", "this sheep was shorn not long ago; its wool grows back in a while", why="shorn",
+                              ready_at=sheep.milked + sec(SHEAR_EVERY))
         sheep.cooldown = max(sheep.cooldown, sec(1.5))  # stands still while being shorn
         yield from self.wait(a, 1.2)
         if sheep.id not in self.creatures or self.shorn(sheep):

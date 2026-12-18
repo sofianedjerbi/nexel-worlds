@@ -31,7 +31,8 @@ def test_a_sheep_is_shorn_for_wool_and_its_fleece_grows_back(world):
     assert seen(s, a, c)["shorn"] is True                                  # the page draws it bare
     r = run(s, a, "shear", {"target": c.id})
     assert r["error"] == "not_ready" and a.count("wool") == SHEAR_WOOL, str(r)
-    s.tick = c.milked + sec(SHEAR_EVERY)                                   # its fleece is back
+    assert r["data"]["ready_at"] == c.milked + sec(SHEAR_EVERY), str(r)    # (when its fleece is back: as data)
+    s.tick = r["data"]["ready_at"]                                         # its fleece is back
     assert "shorn" not in seen(s, a, c)
     assert run(s, a, "shear", {"target": c.id})["ok"] and a.count("wool") == 2 * SHEAR_WOOL
 

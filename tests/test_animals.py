@@ -35,7 +35,12 @@ def test_chickens_lay_cows_give_milk_and_beds_set_spawn(world):
         sim.step()
     assert any("egg" in pile for pile in sim.items.values()) or a.count("egg")   # laid (the magnet may bring it)
     assert run(sim, a, "milk", {"target": cow.id})["changed"]["inventory"] == {"milk": 1}
+    no = run(sim, a, "milk", {"target": cow.id})
+    assert no["error"] == "not_ready" and sim.tick < no["data"]["ready_at"], str(no)   # (when it gives milk again: as data)
+    sim.tick = no["data"]["ready_at"] - sec(1)
     assert run(sim, a, "milk", {"target": cow.id})["error"] == "not_ready"
+    sim.tick = no["data"]["ready_at"]
+    assert run(sim, a, "milk", {"target": cow.id})["ok"] and a.count("milk") == 2, "ready again at ready_at"
     sim.world.set(a.x - 1, a.y, block="bed")
     assert run(sim, a, "sleep", {"dir": "W"})["ok"] and a.spawn == [a.x - 1, a.y]
     a.hp = 1
