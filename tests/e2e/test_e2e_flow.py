@@ -75,6 +75,36 @@ def test_a_hole_dug_beside_a_river_fills_a_layer_at_a_time_on_the_screen(browser
         tidy(g, x, y)
 
 
+SURFACE = """([x0, y0, w, h]) => { const out = [];
+  for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { const c = Flow.col(x, y); if (!c) { out.push(null); continue; }
+    out.push(Math.max(...[...c].map(([z, v]) => z - 1 + v / 8))); }
+  return out; }"""
+
+
+def test_the_water_of_a_pit_filled_from_a_river_is_one_level_surface_when_the_flow_is_at_rest(browser, server):
+    """#703 (flow-2.png, flow-3.png): the layer at the river's face ran as a film over the full water under it, 7 eighths
+    down to 1 away from the river: floating see-through steps, the surface at two or three heights. Once the flow is
+    at rest, every water cell of the pit stands to the same height, the river's face. Waits on the flow's own
+    version (still()), not on time: the same at 16 ms a frame as at 200."""
+    g = hd(browser, server)
+    calm(g)
+    x, y = g.pos()
+    try:
+        g.stamp(-6, -7, ["~"] * 7)                                                    # a river, north-south, west of you
+        g.stamp(-4, -6, ["........"] * 5, levels=["cccccccc"] * 5)                   # a pit three deep, 8 by 5, a bank left between
+        g.rest()
+        g.stamp(-5, -5, ["."], levels=["a"])                                         # the bank cut: the river comes in
+        g.wait(f"Flow.at({x - 2}, {y - 4}, -1) === 8", 15000)
+        still(g)
+        g.rest()
+        shot(g, "pit_rest")
+        tops = g.js(SURFACE, [x - 4, y - 6, 8, 5])
+        assert all(t is not None for t in tops), f"dry cells in the pit: {tops}"
+        assert set(tops) == {0}, f"the pit's water is not one level surface (the river's face, 0), per tile: {tops}"
+    finally:
+        tidy(g, x, y)
+
+
 def test_a_can_poured_on_flat_ground_is_drawn_thinner_as_it_runs_out(browser, server):
     g = hd(browser, server)
     calm(g)
@@ -127,18 +157,19 @@ def test_running_water_is_one_surface_stepping_down_with_no_seam_and_none_on_the
         g.stamp(-3, -4, [".."] * 2, levels=["ff"] * 2)                                # a pit in it, five more down (water fills it full)
         g.stamp(5, -4, ["((("] * 3)                                                   # a still pond on the meadow east of it, for its deep tint
         g.rest()
-        wet, rows = range(-6, 1), (-4, -3)                                            # (where it will run: 7 at -6 ... 1 at 0; its middle rows)
-        face = lambda dx: -1 + (1 - dx) / 8                                           # (its face: cell 0 at level 1 - dx)
+        RUN = dict(zip(range(-6, 4), [7, 6, 7, 8, 8, 7, 6, 5, 4, 3]))                  # (what each tile holds: the pit full to the river's face (#703), the water on from it)
+        wet, rows = RUN, (-4, -3)                                                     # (its middle rows)
+        face = lambda dx: -1 + RUN[dx] / 8                                            # (its face)
         dry = {(dx, dy): g.js(TILE, [x + dx, y + dy, face(dx)]) for dx in wet for dy in rows}
-        past = {(dx, dy): g.js(TILE, [x + dx, y + dy, -1]) for dx in (1, 2, 3) for dy in rows}
+        past = {}                                                                     # (the plain runs wet to its end now: the pit's water runs on, nothing dry past it)
         bank = {(dx, -1): g.js(TILE, [x + dx, y - 1, 0]) for dx in range(-6, 5) if abs(dx) > 1}   # (the meadow along its south bank; not under you)
         g.stamp(-7, -8, ["~"] * 7, levels=["0"] * 7)                                  # a river at the plain's west end, a level up
-        g.wait(f"Flow.at({x}, {y - 4}, 0) === 1 && Flow.at({x}, {y - 3}, 0) === 1", 15000)
+        g.wait(f"Flow.at({x + 3}, {y - 4}, 0) === 3 && Flow.at({x + 3}, {y - 3}, 0) === 3", 15000)
         still(g)                                                                     # (the river run its course)
         g.rest()
         shot(g, "plain")
         got = [g.js(f"[{','.join(f'Flow.at({x + dx}, {y + dy}, 0)' for dx in range(-6, 4))}]") for dy in rows]
-        assert got == [[7, 6, 5, 4, 3, 2, 1, 0, 0, 0]] * 2, got
+        assert got == [list(RUN.values())] * 2, got
         # ONE SURFACE: how much of the water's tint lies over each tile (0: none, 1: all of it; wet = dry + k (tint - dry)),
         # alike over all of them, to the last. (The film's end was hardly tinted, k .1: "a light box"; tints laid over
         # each other were more than one's.) Not the tile beside the river (the river's deeper water covers its near part), nor the pit
@@ -151,7 +182,7 @@ def test_running_water_is_one_surface_stepping_down_with_no_seam_and_none_on_the
         assert min(k.values()) > .35 and max(k.values()) - min(k.values()) < .12, k
         # NO SEAM at a step down: across each tile's east edge, from its face down to the next one's, every px is water's
         # (the bed showed through there, untinted: a dark sliver; the east side was never drawn)
-        for dx in (-6, -5, -1):
+        for dx in (-6, -1, 0):
             for dy in rows:
                 X, Y = x + dx + 1, y + dy
                 a, b = g.js("([x, y, z]) => HdLook.screenOf(x, y, z)", [X, Y + .3, face(dx)]), g.js("([x, y, z]) => HdLook.screenOf(x, y, z)", [X, Y + .7, face(dx + 1)])

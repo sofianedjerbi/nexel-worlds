@@ -36,16 +36,14 @@ def test_a_hole_beside_a_river_fills_a_layer_at_a_time(world):
     assert not sim.water.at                                 # walled off: dry
     sim.world.set_cell(rx + 1, y, 0, False)                 # the wall cut
     steps(sim, 1)
-    assert lv(sim, rx + 1, y, 0) == FALL                    # in at once, a level under the river
+    assert lv(sim, rx + 1, y, 0) == FALL                    # in at once, a level under the river, until the water under it is there
     seen_bottom_first = False
     for _ in range(20):
         steps(sim, 1)
         if lv(sim, rx + 4, y, -2) and not lv(sim, rx + 4, y, 0):
             seen_bottom_first = True                        # the floor is wet while the top is not yet
     assert seen_bottom_first
-    assert all(lv(sim, x, y, z) == FULL for x in range(rx + 2, rx + 6) for z in (-2, -1))   # under the river's face: full
-    top = [lv(sim, x, y, 0) for x in range(rx + 1, rx + 6)]
-    assert top == sorted(top, reverse=True) and top[0] == FALL and top[-1] < FALL         # at its face: it sinks away from the river
+    assert all(lv(sim, x, y, z) == FULL for x in range(rx + 2, rx + 6) for z in (-2, -1, 0))   # to the river's face: full, one level surface (#703)
     assert lv(sim, rx + 6, y, 1) == 0                        # nothing over the bank
 
 
@@ -128,7 +126,7 @@ def test_a_block_dams_it_and_the_tunnel_behind_dries(world):
     r = run(sim, a, "place", {"x": rx + 1, "y": y, "z": 0, "item": "dirt"})
     assert r["ok"], (r["error"], r.get("detail"))           # a dam in the cut
     assert lv(sim, rx + 1, y, 0) == 0
-    steps(sim, 20)
+    steps(sim, MAXD + 40)                                     # (full cells hold each other up while the distance from a source climbs to MAXD)
     assert not any(lv(sim, x, y, 0) for x in range(rx + 2, rx + 6))
 
 
