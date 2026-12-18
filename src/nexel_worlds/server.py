@@ -182,7 +182,7 @@ class GameServer(Views, Ticking):
                     rec = self.recorder.open(agent, account)
                     self.notify[agent.id] = lambda m: out.put_nowait(json.dumps(m, separators=(",", ":")))
                     log.info("agent %s (#%d) connected from %s", agent.name, agent.id, ws.remote_address)
-                    reply(mid, agent=agent.to_json(), tick=self.sim.tick, protocol=PROTOCOL, tick_hz=TICK_HZ, rules=RULES_TABLE)   # (rules: as a screen's hello, #624)
+                    reply(mid, agent=agent.to_json(), tick=self.sim.tick, protocol=PROTOCOL, tick_hz=TICK_HZ, rules=RULES_TABLE, **({"recorded": True} if rec else {}))   # (rules: as a screen's hello, #624)
                     continue
                 if op == "me":                             # your own body, the page's and an agent's alike (#643)
                     if not limits.allow("me"):

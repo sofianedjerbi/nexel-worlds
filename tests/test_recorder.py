@@ -4,11 +4,13 @@ agent's play has; nobody else is recorded, and what was said is kept only when t
 import asyncio
 import gzip
 import json
+from pathlib import Path
 
+from nexel_worlds.recorder import Recorder
 from nexel_worlds.server import GameServer
 
 
-def session(tmp_path, record, account="ash@example.com", ops=(), name="w"):
+def session(tmp_path, record, account="ash@example.com", ops=(), name="w", sent=None):
     """A person's socket (through a gate that knows `account`) doing `ops`, the world's ticks made between them ->
     (the world dir, the records of the session's file or None)."""
     world = tmp_path / name
@@ -22,7 +24,8 @@ def session(tmp_path, record, account="ash@example.com", ops=(), name="w"):
         remote_address = ("127.0.0.1", 0)
 
         async def send(self, m):
-            pass
+            if sent is not None:
+                sent.append(json.loads(m))
 
         async def close(self, *x):
             pass
@@ -73,3 +76,36 @@ def test_the_file_never_holds_the_account(tmp_path):
 def test_an_account_not_opted_in_and_an_ai_player_are_not_recorded(tmp_path):
     assert session(tmp_path, "someone@else.com\n", ops=OPS)[1] is None
     assert session(tmp_path, "ash@example.com\n", account=None, ops=OPS, name="w2")[1] is None
+
+
+def test_the_recorded_person_is_told_at_login_and_nobody_else_is(tmp_path):
+    sent = []
+    session(tmp_path, "ash@example.com\n", ops=OPS, sent=sent)
+    hello = next(m for m in sent if m.get("agent"))                    # (the reply to hello, which names the body)
+    assert hello["recorded"] is True, hello
+    other = []
+    session(tmp_path, "someone@else.com\n", ops=OPS, name="w2", sent=other)
+    assert "recorded" not in next(m for m in other if m.get("agent"))
+    page = (Path(__file__).parent.parent / "src/nexel_worlds/web/js")
+    assert "RECORDED = !!r.recorded" in (page / "agent.js").read_text()                 # the page says so at login...
+    assert "This session is recorded" in (page / "menu.js").read_text()                 # ...and in Settings
+
+
+def test_other_people_in_a_look_are_a_salted_hash_and_their_words_only_with_chat(tmp_path):
+    for chat, kept in ((False, False), (True, True)):
+        world = tmp_path / f"s{chat}"
+        world.mkdir()
+        gs = GameServer(world, seed=3)
+        sim = gs.sim
+        ash, bob = sim.login("Ash", "t1", "", ""), sim.login("Bobby", "t2", "", "")
+        bob.x, bob.y, bob.online, ash.online = ash.x + 1, ash.y, True, True
+        rec = Recorder(sim, world)
+        rec.opted["ash"] = chat
+        ses = rec.open(ash, "ash")
+        sim.emit("say", bob.x, bob.y, z=sim.height(bob), **{"from": "Bobby"}, text="secret words")
+        ses.look()
+        ses.close()
+        text = gzip.open(next((world / "sessions").rglob("*.jsonl.gz")), "rt").read()
+        assert "Bobby" not in text, "another person's name in the file"
+        assert rec.hashed("Bobby") in text and '"name":"Ash"' in text      # (the same salted hash; its own name in clear)
+        assert ("secret words" in text) is kept, (chat, "what another said")

@@ -20,6 +20,8 @@ function joinGame(name) {
     $("mode").textContent = "playing as " + me;
     toast(TOUCH ? `**Welcome, ${me}.**\nYou wake up in a meadow.`
       : `**Welcome, ${me}.**\nYou wake up in a meadow.\n${["w", "a", "s", "d"].map((k) => `\`${keyCap(k)}\``).join(" ")} walk ·\`${capOf("jump")}\` jump\n\`${capOf("use")}\` use · \`${capOf("alt")}\` break · \`Enter\` talk\n\`G\` goals · \`H\` help`, false, 16000, true);      // (said once as you arrive: kept in the chat)
+    RECORDED = !!r.recorded;
+    if (RECORDED) toast("**This session is recorded: your moves and what you see, for research on AI players.**", false, 12000);
     refresh();
   };
   agentWs.onmessage = (m) => {

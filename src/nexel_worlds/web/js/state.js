@@ -58,6 +58,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;"}[c]));
 const fmt = (o) => Object.entries(o || {}).map(([k, v]) => `${v} ${label(k)}`).join(", ");
 
+let RECORDED = false;                            // (this session is recorded, said at login: recorder.py; the page says so, menu.js)
 let spec, sid = 0, lastWatch = "", webStamp = 0;
 function connectSpec() {
   spec = openSocket("/spectate");

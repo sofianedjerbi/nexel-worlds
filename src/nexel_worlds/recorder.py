@@ -5,6 +5,9 @@ Opt-in per account, never on by default: an account is recorded when saves/<worl
 ("<account>", or "<account> chat" to keep what it said too; read when the server starts). Only people who came by
 ticket (gate.py) can be, never an AI player. One file per session, saves/<world>/sessions/<who>/<date>.jsonl.gz, one
 JSON record a line: `who` is a hash of the account (salted by record.salt, made with the world), never its name.
+The person is told at login (hello's reply carries recorded: true, the page says so, in Settings too). Only their own
+play is kept in clear form: the names of the other people in what they saw or heard are the same salted hash, and
+what others said is kept only when the account opted into chat.
 
     {"k":"start","t":tick,"ts":epoch}                    session opened
     {"k":"act","t","tool","args"}                        a tool call the client sent (say/shout text only if opted in)
@@ -42,6 +45,9 @@ class Recorder:
             salt.write_text(secrets.token_hex(16))
         return hashlib.sha256((salt.read_text().strip() + account).encode()).hexdigest()[:16]
 
+    def hashed(self, name: str) -> str:
+        return "p-" + self.who(name)[:10]
+
     def open(self, agent, account):
         """The session of a player who came in, or None: no account (an AI player), or not opted in."""
         if not account or account not in self.opted:
@@ -51,7 +57,7 @@ class Recorder:
 
 class Session:
     def __init__(self, rec: Recorder, agent, folder: Path, chat: bool):
-        self.sim, self.agent, self.chat, self.last, self.n = rec.sim, agent, chat, -OBS_EVERY, 0
+        self.rec, self.sim, self.agent, self.chat, self.last, self.n = rec, rec.sim, agent, chat, -OBS_EVERY, 0
         folder.mkdir(parents=True, exist_ok=True)
         self.out = gzip.open(folder / (time.strftime("%Y-%m-%dT%H%M%S") + ".jsonl.gz"), "wt")
         self.write("start", ts=round(time.time()))
@@ -66,7 +72,21 @@ class Session:
         """What it sees now (observe, its events kept for the game to tell it): at most once per `every` ticks."""
         if self.sim.tick - self.last >= every:
             self.last = self.sim.tick
-            self.write("obs", obs=self.sim.observe(self.agent, consume_events=False))
+            self.write("obs", obs=self.scrub(self.sim.observe(self.agent, consume_events=False)))
+
+    def scrub(self, v):
+        """The look with the other people's names hashed: any string that is another body's name, and the words they
+        said left out unless the account kept chat. Its own name and the rest stay as they are."""
+        names = {o.name for o in self.sim.agents.values() if o is not self.agent}
+        def walk(x):
+            if isinstance(x, dict):
+                if x.get("type") in SPOKEN + ("mail",) and not self.chat and x.get("from") != self.agent.name:
+                    x = {k: w for k, w in x.items() if k != "text"}
+                return {k: walk(w) for k, w in x.items()}
+            if isinstance(x, list):
+                return [walk(w) for w in x]
+            return self.rec.hashed(x) if isinstance(x, str) and x in names else x
+        return walk(v)
 
     def act(self, tool: str, args: dict):
         self.look()
