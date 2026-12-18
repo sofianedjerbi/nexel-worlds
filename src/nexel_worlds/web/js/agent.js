@@ -41,6 +41,7 @@ function rpc(op, extra) {
   });
 }
 let refreshing = false, hurtAt = 0;
+addEventListener("visibilitychange", () => me && rpc("away", {away: document.visibilityState === "hidden"}));   // (a recorded session marks its idle minutes, recorder.py)
 // What a fall cost you, on your hearts as you land (leap.js land): at once, not by the next look the poll gets back, up to a second after the "-1" over your head.
 // A look asked for before that landing is older than it: it does not put the hearts back (refresh)
 function hurtNow(n) {
