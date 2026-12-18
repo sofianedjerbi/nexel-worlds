@@ -82,6 +82,7 @@ FLEE_STRIDE = 0.3
 TROUGH_R = 5               # animals this close to a filled trough feed themselves...
 
 TROUGH_EVERY = 30          # ...about this often (seconds)
+MILK_EVERY = 120           # a milked cow gives milk again after this long (seconds)
 SHEAR_EVERY = 300          # a shorn sheep's fleece is back after this long (seconds)
 SHEAR_WOOL = 2             # the wool of one fleece
 
