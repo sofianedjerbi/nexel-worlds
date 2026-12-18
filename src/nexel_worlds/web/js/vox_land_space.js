@@ -4,10 +4,9 @@
 // in it, cx, cy, r: its middle and reach, L: your level, pt: the window's settings (null: none), D, NO, BIG, DIR: the box's side and its marks, solidC: is a column's cell solid).
 //   VoxLandSpace(K) -> {hollow, hop, floorOf, inTo, mouth, upsOf: the game's own walk over that land; flood(): your space into the
 //     reach arrays; boxes() -> win: the window's boxes; cut(cutH): the cut's height a column; reachA, clsA, reached, win, sky0}
-const VoxLandSpace = ({host, real, topOf, inBox, at, cx, cy, r, L, pt, D, NO, BIG, DIR, solidC}) => {
-  // (pt.at: the cell the space is looked for from when it is not the land's middle: build mode's cursor, hd.js #466; out of the land made, the middle)
-  const [sx, sy, sL] = pt && pt.at && at(pt.at[0], pt.at[1]) >= 0 ? pt.at : [cx, cy, L];
-  const reachA = new Int16Array(D * D).fill(NO), farA = new Uint8Array(D * D), nearA = new Uint8Array(D * D), clsA = new Uint8Array(D * D), lowA = new Int16Array(D * D).fill(BIG), reached = [], win = [];
+// The game's own walk over that land (VoxLandSpace's host, real, topOf, solidC): a hollow, a hop, a step's floor,
+// a way in, a mouth, the floors over
+const VoxLandWalk = ({host, real, topOf, solidC}) => {
   // HOLLOW: a top under the open sky at f with land over it (f + 1) within 12 tiles NORTH of it (land south hides it: host.sunk), or both east and west: a trench, a pit, a gorge's floor, a strip under a cliff.
   // (north alone, not north and south both: a strip's ends past the plateau south of it, its corners leaning over them, open too)
   // Only such a tile, land hiding it, carries your space on and is a box of the window (the near ones aside). (Not any tile land hides: at a mountain's north foot every meadow tile behind the
@@ -24,6 +23,11 @@ const VoxLandSpace = ({host, real, topOf, inBox, at, cx, cy, r, L, pt, D, NO, BI
   const mouth = (ox, oy, f, mx, my) => { if (host.water && host.water(ox, oy)) return false; const g = inTo(ox, oy, mx, my, f); return g !== null && inTo(mx, my, 2 * mx - ox, 2 * my - oy, g) !== null; };
   // from a floor at f0 on (x0, y0): the floors of (x, y) over it (up to 8 levels) from which a step lands on f0: the way you came down by
   const upsOf = (x0, y0, x, y, f0) => { const c = real(x, y), l = []; if (c) for (let j = 0; j < c.length; j += 2) { const f = c[j]; if (f > f0 && f <= f0 + 8) { const g = floorOf(x, y, x0, y0, f); if (g !== null && Math.floor(g) === f0) l.push(f); } } return l; };
+  return {hollow, hop, floorOf, inTo, mouth, upsOf};
+};
+// Your space into the reach arrays (flood) and the window's boxes over it (boxes), and whether you stand under the open sky (sky0)
+const VoxLandReach = ({host, real, topOf, inBox, at, cx, cy, r, pt, D, NO, DIR, solidC,
+                       sx, sy, sL, reachA, farA, nearA, clsA, lowA, reached, win, floorOf, hollow, upsOf}) => {
   let sky0 = false;
   function flood() {
     // YOUR SPACE, three passes: 1 where you can WALK, there and back; 2 from there where you can only drop to and on from there; 3 the floors you could have dropped FROM, and on from those (the stair over the room you
@@ -54,6 +58,15 @@ const VoxLandSpace = ({host, real, topOf, inBox, at, cx, cy, r, L, pt, D, NO, BI
         for (let j = 0; j + 2 < c.length; j += 2) if (c[j] >= lo - 4 && c[j] <= hi + 6) { own.add(k); const t = [X, Y, c[j], Math.min(c[j] + 6, c[j + 1])]; win.push(t); nx.push(t); break; } } fr = nx; } }
     return win;
   }
+  return {flood, boxes, get sky0() { return sky0; }};
+};
+const VoxLandSpace = ({host, real, topOf, inBox, at, cx, cy, r, L, pt, D, NO, BIG, DIR, solidC}) => {
+  // (pt.at: the cell the space is looked for from when it is not the land's middle: build mode's cursor, hd.js #466; out of the land made, the middle)
+  const [sx, sy, sL] = pt && pt.at && at(pt.at[0], pt.at[1]) >= 0 ? pt.at : [cx, cy, L];
+  const reachA = new Int16Array(D * D).fill(NO), farA = new Uint8Array(D * D), nearA = new Uint8Array(D * D), clsA = new Uint8Array(D * D), lowA = new Int16Array(D * D).fill(BIG), reached = [], win = [];
+  const {hollow, hop, floorOf, inTo, mouth, upsOf} = VoxLandWalk({host, real, topOf, solidC});
+  const R = VoxLandReach({host, real, topOf, inBox, at, cx, cy, r, pt, D, NO, DIR, solidC,
+                          sx, sy, sL, reachA, farA, nearA, clsA, lowA, reached, win, floorOf, hollow, upsOf}), {flood, boxes} = R;
   function cut(cutH) {
     // THE CUT (the owner's pick, the mockup page: "under the land, the real blocks round you"; "the whole cave should show up to the player, not a small
     // radius"): covered by the land, it is not drawn over YOUR SPACE (the window's boxes: every floor you can walk or drop to, the whole cave, as far
@@ -75,5 +88,5 @@ const VoxLandSpace = ({host, real, topOf, inBox, at, cx, cy, r, L, pt, D, NO, BI
     if (cutH.size) { const own = new Set(win.map((t) => t[0] * 1048576 + t[1])); for (const [kk, h] of cutH) { if (own.has(kk)) continue;
       const c = real(Math.round(kk / 1048576), kk - Math.round(kk / 1048576) * 1048576); let keep = h; for (let j = 1; j < c.length; j += 2) if (c[j] < c[c.length - 1] && c[j - 1] < keep) keep = Math.max(keep, c[j] + 1); if (keep > h) cutH.set(kk, keep); } }   // (a floor of your space is never cut: a step up south of a lower one stays)
   }
-  return {hollow, hop, floorOf, inTo, mouth, upsOf, flood, boxes, cut, reachA, clsA, reached, win, get sky0() { return sky0; }};
+  return {hollow, hop, floorOf, inTo, mouth, upsOf, flood, boxes, cut, reachA, clsA, reached, win, get sky0() { return R.sky0; }};
 };
