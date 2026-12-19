@@ -218,7 +218,9 @@
   #ttop { position:fixed; right:calc(10px + env(safe-area-inset-right)); top:calc(10px + env(safe-area-inset-top)); z-index:4; gap:8px; }
   @media (max-width:600px) { body.touch.playing #ttop { flex-direction:column; align-items:flex-end; } body.touch #toast { top:auto; bottom:45vh; max-width:86vw; } }
   body.touch.playing #ttop { display:flex; } body.touch.playing #tctx { display:flex; }
-  #tnear { position:fixed; left:0; top:0; z-index:4; } #tnear div { position:absolute; left:0; top:0; }   /* (by the build cursor: prompts.js places it each frame) */
+  /* (by the build cursor: prompts.js places it each frame; out of build mode, none) */
+  body:not(.building) #tTurn { display:none !important; }
+  #tnear { position:fixed; left:0; top:0; z-index:4; } #tnear div { position:absolute; left:0; top:0; }
   #tctx div, #ttop div, #tnear div { display:none; padding:6px 12px; background:#f7e7c6; color:var(--ink); border:2px solid var(--ink); border-bottom-width:5px;
     border-radius:8px; font-size:18px; touch-action:none; }
   #ttop div { display:block; }

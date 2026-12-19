@@ -194,9 +194,9 @@ def test_a_bed_is_turned_on_a_phone_by_a_button_by_its_ghost(browser, server):
         tap("tA")
         g.until(f"combAt({at['x']}, {at['y']}) === BED_OF[{turned!r}] && Build.S.plans.size === 0", 2400)     # (built the way it was turned: the server's word, drawn)
         g.js("selectItem('plank')")
-        g.until("$('tTurn').style.display === 'none'")                       # (planks in hand: nothing to turn)
+        g.until("getComputedStyle($('tTurn')).display === 'none'")                       # (planks in hand: nothing to turn)
         tap("tBuild")
-        g.until("!Build.on && $('tTurn').style.display === 'none'")
+        g.until("!Build.on && getComputedStyle($('tTurn')).display === 'none'")
         assert not g.errors, (g.errors, seen())
     finally:
         ctx.close()

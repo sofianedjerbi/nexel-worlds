@@ -128,7 +128,8 @@ if (TOUCH) {
   holdButton($("tA"), (again) => { if (!me) return; if (!Build.on) useFacing(false, again); else if (!again) { Build.click(Build.S.at, false); Build.S.hold = " "; } });
   for (const ev of ["pointerup", "pointercancel"]) $("tA").addEventListener(ev, () => { if (Build.S.hold === " ") Build.S.hold = null; });
   holdButton($("tB"), () => { if (!me) return; if (Build.on) Build.click(Build.S.at, true); else useFacing(true); });
-  tapButton($("tBuild"), () => Build.toggle()); tapButton($("tUp"), () => Build.onKey("e", {})); tapButton($("tDown"), () => Build.onKey("q", {})); tapButton($("tTurn"), () => Build.turn());
+  tapButton($("tBuild"), () => Build.toggle()); tapButton($("tUp"), () => Build.onKey("e", {})); tapButton($("tDown"), () => Build.onKey("q", {}));
+  tapButton($("tTurn"), () => Build.turn());
   $("tA").style.backgroundImage = padDisc(28, "#f7e7c6"); $("tB").style.backgroundImage = padDisc(22, "#e3d3b8"); knob.style.backgroundImage = padDisc(20, "#f7e7c6"); base.style.backgroundImage = padDisc(50, "", true);
   $("craftfind").placeholder = "Search"; $("say").placeholder = "Say something…";                     // (no Enter, no Esc: the keyboard's own key sends, a tap elsewhere gives up)
   for (const ev of ["gesturestart", "dblclick"]) document.addEventListener(ev, (e) => e.preventDefault(), {passive: false});   // (no pinch or double tap of the page itself)
@@ -166,7 +167,7 @@ if (TOUCH) {
       $("tB").classList.toggle("idle", !b);
       $("tDig").style.display = up ? "flex" : "none"; $("tDig").textContent = up ? up[1] : "Dig up";
       $("tPick").style.display = get(capOf("pick")) ? "flex" : "none"; $("tJump").style.display = get(capOf("jump")) ? "flex" : "none";
-      $("tBuild").style.display = bd ? "flex" : "none"; $("tBuild").textContent = Build.on ? "Done" : "Build"; $("tUp").style.display = $("tDown").style.display = Build.on ? "flex" : "none"; if (!Build.on) $("tTurn").style.display = "none";   // (in the mode, by the ghost: prompts.js)
+      $("tBuild").style.display = bd ? "flex" : "none"; $("tBuild").textContent = Build.on ? "Done" : "Build"; $("tUp").style.display = $("tDown").style.display = Build.on ? "flex" : "none";
     }
     if (hudFit()) return;                                      // (the bar's pixel changed: measured at the next turn)
     const hud = $("hud"), w = Math.max(hud.scrollWidth, $("vitals").scrollWidth), h = hud.offsetHeight;

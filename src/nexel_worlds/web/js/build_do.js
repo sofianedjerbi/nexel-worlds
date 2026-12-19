@@ -44,7 +44,8 @@ const BuildDo = (S, K) => {
     }
     if (j.take) return went(await dig());
     actTarget = {x: j.x, y: j.y};
-    return went(await act("place", {dir: "N", item: j.item, ...z, ...(j.face ? {face: j.face} : {})}, true));   // (a bed the way its plan points, wherever you stand to put it)
+    const face = j.face ? {face: j.face} : {};          // (a bed the way its plan points, wherever you stand to put it)
+    return went(await act("place", {dir: "N", item: j.item, ...z, ...face}, true));
   }
 
   return {build};

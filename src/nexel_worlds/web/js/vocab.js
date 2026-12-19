@@ -61,7 +61,7 @@ const BED_FACE = {B: "N", 3: "E", 5: "S", 7: "W"};
 // face: the way it points, said (a plan's: build.js); none said, build mode's turned ghost (R turns it: build_keys.js), else away from you.
 const BED_OF = {N: "B", E: "3", S: "5", W: "7"};
 const blockAs = (item, x, y, face) => { if (item !== "bed") return PLACEABLE_BLOCK[item];
-  const turned = face || (typeof Build !== "undefined" && Build.on && Build.S.face);
+  const turned = face || (typeof Build !== "undefined" && Build.turned());
   if (turned) return BED_OF[turned];
   const p = typeof myPos === "function" && myPos(), dx = p ? x - Math.round(p.x) : 0, dy = p ? y - Math.round(p.y) : 0;
   return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "3" : "7") : dy > 0 ? "5" : "B"; };

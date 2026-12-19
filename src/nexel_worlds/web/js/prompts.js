@@ -39,7 +39,11 @@ const Prompts = (() => {
     const r = Build.S.rect, ways = Build.ways();
     BuildGhost.paint();      // (a block of the land in hand: its ghost where it will go, what X will take: buildghost.js)
     const turn = document.getElementById("tTurn");        // (a phone: R's Turn, a button under the ghost, touch.js; its rows here are not shown)
-    if (turn) { const on = !!r && Build.turns(); turn.style.display = on ? "flex" : "none"; if (on) turn.style.transform = `translate(${Math.round(r.x)}px, ${Math.round(r.y + r.h + 12)}px)`; }
+    if (turn) {
+      const on = !!r && Build.turns();
+      turn.style.display = on ? "flex" : "none";
+      if (on) turn.style.transform = `translate(${Math.round(r.x)}px, ${Math.round(r.y + r.h + 12)}px)`;
+    }
     show(r, Build.rows().filter(([k]) => ![capOf("build"), "B", "Esc", Build.LAYER_CAP()].includes(k)), ways.up ? ["E", "Up"] : null, ways.down ? [keyCap("keyq"), "Down"] : null);
   }
   return {show, build, set keep(v) { keep = v; }, get keep() { return keep; }};
