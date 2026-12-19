@@ -19,17 +19,21 @@ const BuildKeys = (S, K) => {
     const again = () => { if (S.on && S.dir === dir && move(dir)) S.timer = setTimeout(again, STEP_MS); };
     S.timer = setTimeout(again, FIRST_MS);
   }
+  // A bed in hand: its ghost a quarter turn clockwise from the way it points now (none turned yet: away from you, vocab.js blockAs)
+  const CLOCKWISE = {N: "E", E: "S", S: "W", W: "N"};
+  function turn() { if (K.piece() !== "bed" || !S.at) return false; S.face = CLOCKWISE[BED_FACE[blockAs("bed", S.at.x, S.at.y)]]; sfx("pick"); return true; }
   // A key in build mode -> true when the mode takes it (the rest, the bar's numbers among them, go on as ever)
   function onKey(k, e) {
     if (!S.on) return false;
     if (k === "b" || k === keyOf("build")) { if (!e.repeat) toggle(false); return true; }
     if (k === "escape") { if (!e.repeat) { if (todo().length) drop(); else toggle(false); } return true; }
     if (KEYDIR[k]) { if (!e.repeat) held(KEYDIR[k]); return true; }
+    if (k === keyOf("up") && K.piece() === "bed") { if (!e.repeat) turn(); return true; }      // (R: no digging up with a bed in hand here)
     if (k === " " || k === "x") { if (!e.repeat) { S.hold = k; S.row = undefined; if (k === " ") plan(S.at); else take(S.at); } return true; }
     if (k === "e" || k === "keyq" || k === "q" || k === "pageup" || k === "pagedown") { if (!e.repeat) lift(k === "e" || k === "pageup" ? 1 : -1); return true; }
     return false;
   }
   addEventListener("keyup", (e) => { const k = keyId(e); if (k === S.hold) S.hold = null; if (KEYDIR[k] === S.dir) held(null); });
   addEventListener("blur", () => { S.hold = null; held(null); });
-  return {move, held, onKey};
+  return {move, held, onKey, turn};
 };

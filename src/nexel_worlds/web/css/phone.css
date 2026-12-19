@@ -5,10 +5,10 @@
 
 /* ---- the buttons at the top, the ones that come and go over A: a face, a bevel, an edge that leaves the corners out ---- */
 body.touch { --tq:var(--p2, 2px); }
-#tctx div, #ttop div { min-width:calc(36 * var(--tq)); height:calc(22 * var(--tq)); padding:0 calc(5 * var(--tq)) var(--tq); align-items:center; justify-content:center; border:0; border-radius:0; white-space:nowrap;
+#tctx div, #ttop div, #tnear div { min-width:calc(36 * var(--tq)); height:calc(22 * var(--tq)); padding:0 calc(5 * var(--tq)) var(--tq); align-items:center; justify-content:center; border:0; border-radius:0; white-space:nowrap;
   background:#f3e5c2; box-shadow:inset var(--tq) var(--tq) 0 #fff8e6, inset calc(-1 * var(--tq)) calc(-2 * var(--tq)) 0 #d9bd8f, calc(-1 * var(--tq)) 0 #6b4a3a, var(--tq) 0 #6b4a3a, 0 calc(-1 * var(--tq)) #6b4a3a, 0 var(--tq) #6b4a3a, 0 calc(3 * var(--tq)) 0 rgba(60,40,30,.3); }
 #ttop div { display:flex; }
-#tctx div.down, #ttop div.down { transform:translateY(var(--tq)); box-shadow:inset var(--tq) var(--tq) 0 #d9bd8f, inset calc(-1 * var(--tq)) calc(-1 * var(--tq)) 0 #fff8e6, calc(-1 * var(--tq)) 0 #6b4a3a, var(--tq) 0 #6b4a3a, 0 calc(-1 * var(--tq)) #6b4a3a, 0 var(--tq) #6b4a3a; }
+#tctx div.down, #ttop div.down, #tnear div.down { transform:translateY(var(--tq)); box-shadow:inset var(--tq) var(--tq) 0 #d9bd8f, inset calc(-1 * var(--tq)) calc(-1 * var(--tq)) 0 #fff8e6, calc(-1 * var(--tq)) 0 #6b4a3a, var(--tq) 0 #6b4a3a, 0 calc(-1 * var(--tq)) #6b4a3a, 0 var(--tq) #6b4a3a; }
 #ttop { gap:calc(4 * var(--tq)); } #tctx { gap:calc(4 * var(--tq)); }
 /* the thumbs' own: discs cut in art px (touch.js: disc), three screen px each; nothing round is drawn by the page */
 #tA, #tB, #stickbase, #stickknob { border:0; border-radius:0; background:none center / 100% 100% no-repeat; image-rendering:pixelated; filter:none; }

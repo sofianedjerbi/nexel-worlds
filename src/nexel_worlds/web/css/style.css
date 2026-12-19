@@ -197,8 +197,8 @@
   /* a phone: what is said hangs from the top, beside the buttons there (it lay across the middle of the screen, on you, for as long as the welcome stays) */
   @media (max-width:600px), (max-height:520px) { body.touch #chatbox { top:calc(44px + env(safe-area-inset-top)); bottom:auto; left:calc(8px + env(safe-area-inset-left)); width:min(300px, calc(100vw - 130px)); }
     body.touch #chatlog { max-height:30vh; } body.touch #chatlog div { font-size:14px; line-height:17px; } body.touch #chatlog .note:has(br), body.touch #chatlog .note:has(kbd) { line-height:19px; } }
-  #pad, #tbtns, #tctx, #ttop { display:none; }
-  body.touch.playing #pad, body.touch.playing #tbtns, body.touch.playing #tctx, body.touch.playing #ttop { display:block; }
+  #pad, #tbtns, #tctx, #ttop, #tnear { display:none; }
+  body.touch.playing #pad, body.touch.playing #tbtns, body.touch.playing #tctx, body.touch.playing #ttop, body.touch.playing #tnear { display:block; }
   #pad { position:fixed; left:0; top:25vh; width:45vw; bottom:0; z-index:2; touch-action:none; }
   #stickbase, #stickknob { position:fixed; display:none; transform:translate(-50%,-50%); border-radius:50%; pointer-events:none; }
   #pad.on #stickbase, #pad.on #stickknob { display:block; }
@@ -208,7 +208,7 @@
   #tA, #tB { position:absolute; border-radius:50%; background:#f7e7c6; border:3px solid var(--ink); border-bottom-width:7px; box-sizing:border-box;
     display:flex; align-items:center; justify-content:center; touch-action:none; filter:drop-shadow(0 3px 0 rgba(60,40,30,.3)); }
   #tA { width:84px; height:84px; right:0; bottom:8px; } #tB { width:62px; height:62px; right:96px; bottom:0; background:#e3d3b8; }
-  #tA.down, #tB.down, #tctx div.down, #ttop div.down { border-bottom-width:3px; transform:translateY(3px); }
+  #tA.down, #tB.down, #tctx div.down, #ttop div.down, #tnear div.down { border-bottom-width:3px; transform:translateY(3px); }
   #tA.idle, #tB.idle { opacity:.55; } #tA.bad { background-color:#f3c7b8; }
   #tA .lbl, #tB .lbl { font-size:26px; color:var(--ink); } #tB .lbl { font-size:20px; }
   #tA .cap, #tB .cap { position:absolute; bottom:100%; margin-bottom:6px; right:-4px; white-space:nowrap; color:#fff8e8; font-size:16px; pointer-events:none;
@@ -218,7 +218,8 @@
   #ttop { position:fixed; right:calc(10px + env(safe-area-inset-right)); top:calc(10px + env(safe-area-inset-top)); z-index:4; gap:8px; }
   @media (max-width:600px) { body.touch.playing #ttop { flex-direction:column; align-items:flex-end; } body.touch #toast { top:auto; bottom:45vh; max-width:86vw; } }
   body.touch.playing #ttop { display:flex; } body.touch.playing #tctx { display:flex; }
-  #tctx div, #ttop div { display:none; padding:6px 12px; background:#f7e7c6; color:var(--ink); border:2px solid var(--ink); border-bottom-width:5px;
+  #tnear { position:fixed; left:0; top:0; z-index:4; } #tnear div { position:absolute; left:0; top:0; }   /* (by the build cursor: prompts.js places it each frame) */
+  #tctx div, #ttop div, #tnear div { display:none; padding:6px 12px; background:#f7e7c6; color:var(--ink); border:2px solid var(--ink); border-bottom-width:5px;
     border-radius:8px; font-size:18px; touch-action:none; }
   #ttop div { display:block; }
 

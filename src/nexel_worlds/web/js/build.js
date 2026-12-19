@@ -9,6 +9,8 @@
 //              ground: a hole, a layer deeper each time (a pickaxe digs faster); in the ground: that block. Held: a row
 //   Q E        the cursor a layer down, and up (also PgDn, PgUp); Q by place: the key over A (A on an AZERTY)
 //   Esc        drop every plan (with none: out of the mode)
+//   R          a bed in hand: its ghost a quarter turn clockwise, N E S W (the settings' "Dig up" key; elsewhere it digs up).
+//              The plan keeps the way its ghost pointed, and the bed is built that way (#542); a phone's Turn is by the ghost
 // The cursor has a height. It starts on the block in front of you, at your own height ("show the most pertinent block first: in front of the player, direction where he's facing at his exact level"): a wall there, the block in front of your eyes ("default block to dig should be the one at player eye-level"; that one gone, the one in front of your legs); else the ground there (at your height, not the top of the land over the wall, a mountain's seventeen
 // layers up). It rides the ground nearest your own (the floor you stand on); E lifts it a storey, into the air over a room or onto the floor above, and there it stays as it moves, until Q brings it down. Below your
 // own floor Q sinks it to what is under it: the floor under yours (the ground floor from upstairs), a cave's floor,
@@ -29,11 +31,11 @@ const Build = (() => {
   const REACH = 10, FIRST_MS = 230, STEP_MS = 75, BAD_MS = 2600;   // how far from you the cursor goes; a held arrow: its wait, then its pace; how long a failed plan shows
   const SWAP = {gate: ["fence"]};   // a piece that goes in the place of another: a gate in a fence (a door went in a wall's: walls are blocks, #457)
   const swaps = (it, c) => !!SWAP[it] && SWAP[it].some((n) => CHAR[n] === c);
-  const S = {on: false, at: null, plane: null, deep: null, plans: new Map(), hold: null, working: false, dir: null, timer: 0, pan: {x: 0, y: 0}};
+  const S = {on: false, at: null, plane: null, deep: null, face: null, plans: new Map(), hold: null, working: false, dir: null, timer: 0, pan: {x: 0, y: 0}};
   const now = () => performance.now(), UPMOST = 9, DEEPEST = 12, LOWEST = LOW;   // (how far over your own height the cursor goes: three floors; under it, layers; the deepest ground there is: the top of the bottom cell, sim/underground.py)
   const K = {S, REACH, FIRST_MS, STEP_MS, UPMOST, DEEPEST, LOWEST, swaps, now, toggle};   // (the parts, each its own file, look each other up here when called)
   for (const part of [BuildCursor, BuildPlans, BuildSays, BuildWork, BuildDo, BuildKeys]) Object.assign(K, part(S, K));
-  const {ride, level, stops, todo, taking, plan, take, landFits, hint, work, held, onKey} = K;
+  const {ride, level, stops, todo, taking, plan, take, landFits, hint, work, held, onKey, turn} = K;
   function toggle(on = !S.on) {
     if (on === S.on || (on && !me)) return;
     S.on = on; S.hold = null; S.plane = null; S.deep = null; held(null); document.body.classList.toggle("building", on);
@@ -63,10 +65,11 @@ const Build = (() => {
     const out = [[capOf("build"), up ? `BUILD · ${sign(up)} · leave` : "BUILD MODE · leave", "head"]];
     if (!it.far) out.push([it.key || "Space", it.text, it.ok === false && !it.key ? "bad" : ""]);
     out.push([LAYER_CAP(), "A layer down, up"]);
+    if (K.piece() === "bed") out.push([capOf("up"), "Turn the bed"]);
     if (hit && !hit.shut) out.push(["X", hit.plan ? "Take the plan back" : hit.dig ? "Break" : hit.verb || `Break ${hit.what}`]);   // (out of reach yet: no row, its box is dotted)
     if (n) out.push(["Esc", `Drop the ${n} plan${n > 1 ? "s" : ""}`]);
     return out;
   }
   const waiting = () => (!S.on && todo().length ? todo().length : 0);        // plans left on the ground, out of the mode
-  return {S, LAYER_CAP, toggle, onKey, ways: () => { const L = level(), all = S.at && myPos() ? stops(S.at) : []; return {up: all.some((z) => z > L), down: all.some((z) => z < L)}; }, click, point, tick, pan, rows, hint, taking, waiting, level, landFits, get on() { return S.on; }, aim: () => { const it = hint(S.at); return {p: S.at, it: it.ghost || it.z !== undefined ? it : {...it, z: level()}}; }};
+  return {S, LAYER_CAP, toggle, onKey, turn, turns: () => K.piece() === "bed", ways: () => { const L = level(), all = S.at && myPos() ? stops(S.at) : []; return {up: all.some((z) => z > L), down: all.some((z) => z < L)}; }, click, point, tick, pan, rows, hint, taking, waiting, level, landFits, get on() { return S.on; }, aim: () => { const it = hint(S.at); return {p: S.at, it: it.ghost || it.z !== undefined ? it : {...it, z: level()}}; }};
 })();
