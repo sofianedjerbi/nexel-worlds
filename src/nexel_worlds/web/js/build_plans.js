@@ -37,7 +37,7 @@ const BuildPlans = (S, K) => {
     if (it.far) return;                               // (out of reach yet: its box is dotted; nothing is said)
     if (!it.ghost || it.ok === false) return S.hold ? null : toast(it.text, true);
     if (BLOCK(selected) && S.hold && S.row !== undefined && S.row !== z) return;     // (a row of blocks is at one height: over a floor already laid it does not pile them up)
-    S.row = z; S.plans.set(key(q, z), {x: q.x, y: q.y, z, item: selected, up: it.z !== undefined && !it.draw, ground: it.ghostGround || null, swap: !!it.swap, steps: it.steps || null, state: "todo"});
+    S.row = z; S.plans.set(key(q, z), {x: q.x, y: q.y, z, item: selected, up: it.z !== undefined && !it.draw, ground: it.ghostGround || null, swap: !!it.swap, steps: it.steps || null, face: selected === "bed" ? BED_FACE[blockAs("bed", q.x, q.y)] : null, state: "todo"});   // (a bed: the way its ghost points, kept: build_do.js puts it so)
     sfx("pick"); work();
   }
   function take(p) {                                  // a plan back; or, of what is built there, a plan to take it down

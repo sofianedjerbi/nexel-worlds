@@ -7,11 +7,13 @@ const BuildDo = (S, K) => {
     const at = myPos(); if (j.dig && !j.up && at && at.x === j.x && at.y === j.y && myZ(at.x, at.y) === j.z) { const r = await act("dig_down", bestTool("pickaxe") ? {with: bestTool("pickaxe")} : {}, true); return r && r.ok ? null : (r && errorText(r)) || "It could not be done"; }   // (the block you stand on: from on it, you come down with it)
     for (let i = 0; j.tunnel && !j.tried && i < 24 && !open(j.x, j.y, j.z); i++) await new Promise((done) => setTimeout(done, 25));   // (the hole dug before it may be on your screen a moment after it is dug)
     if (j.tunnel && !open(j.x, j.y, j.z)) return "It could not be reached";     // (what was to open it is gone: it could not be done)
+    const head = j.face && HEAD[BED_OF[j.face]];
     const here = () => { const s = myPos(); return {...s, z: myZ(s.x, s.y)}; };
     // from (q, h): within the game's reach of it, height counted; and not where it goes (a block in your body, a wall on your feet)
     const ok = (q, h) => (q.x - j.x) ** 2 + (q.y - j.y) ** 2 + ((j.z - h) * RULES.layer) ** 2 <= (reach("use") + .5) ** 2
       && !(q.x === j.x && q.y === j.y && (j.up ? j.z - h >= 0 && j.z - h <= 2 : true))
       && !(j.steps || []).some(([x, y]) => x === q.x && y === q.y)             // (not where a flight of stairs goes)
+      && !(head && q.x === j.x + head[0] && q.y === j.y + head[1])            // (not where a bed's head goes: turned east or west it lies on two tiles)
       && (!j.tunnel || (Math.abs(q.x - j.x) + Math.abs(q.y - j.y) === 1 && j.z >= h && j.z <= h + 2));      // (a tunnel: from beside it, feet to head)
     if (!ok(here(), here().z) || (solid(j) && !wayOut(here(), j))) {
       const s = here(), spots = [];                    // (beside it for choice, on your own floor for choice)
@@ -42,7 +44,8 @@ const BuildDo = (S, K) => {
     }
     if (j.take) return went(await dig());
     actTarget = {x: j.x, y: j.y};
-    return went(await act("place", {dir: "N", item: j.item, ...z}, true));
+    const face = j.face ? {face: j.face} : {};          // (a bed the way its plan points, wherever you stand to put it)
+    return went(await act("place", {dir: "N", item: j.item, ...z, ...face}, true));
   }
 
   return {build};

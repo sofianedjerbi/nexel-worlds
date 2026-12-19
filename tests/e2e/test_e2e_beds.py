@@ -91,3 +91,29 @@ def test_a_bed_turned_east_lies_on_two_tiles_and_from_its_head_is_slept_in(game)
     assert slept["inbed"], f"nobody in the bed at {[x + 1, y]}: {slept}, you {game.pos()}"
     game.until_world(lambda s: (s["spawn"] or [])[:2] == [x + 1, y])
     assert not game.errors
+
+
+def test_a_planned_bed_keeps_the_way_its_ghost_pointed_and_r_turns_it(game):
+    """#542 part 2: in build mode, a bed in hand, R turns its ghost a quarter clockwise (N, E, S, W) and says so by the
+    cursor; the plan keeps the way its ghost pointed, and the bed is built that way, not away from where your character
+    stands to put it (it was: planned west, built east from where you stood)."""
+    game.clear_area(5)
+    game.give(bed=1)
+    x, y = game.pos()
+    game.hold_item("bed")
+    game.face(1, 0)
+    game.press("b")
+    game.until("Build.on")
+    game.press("ArrowRight")
+    seen = lambda: game.js(f"JSON.stringify({{at: Build.S.at, face: Build.S.face, ghost: blockAs('bed', {x + 2}, {y}), rows: Build.rows(), plans: [...Build.S.plans.values()]}})")
+    assert game.js(f"blockAs('bed', {x + 2}, {y})") == "3", seen()                   # (none turned yet: away from you, east)
+    assert [game.js("capOf('up')"), "Turn the bed"] in [r[:2] for r in game.js("Build.rows()")], seen()
+    for face, c in (("S", "5"), ("W", "7")):
+        game.press("r")
+        game.until(f"Build.S.face === {face!r} && blockAs('bed', {x + 2}, {y}) === {c!r}")
+    game.press("Space")
+    try:
+        game.until(f"combAt({x + 2}, {y}) === '7' && combAt({x + 1}, {y}) === 'Z' && Build.S.plans.size === 0", 2400)   # (the server's word, drawn: its head west, on the tile beside)
+    except AssertionError:
+        raise AssertionError(f"built: {game.js(f'[combAt({x + 2}, {y}), combAt({x + 1}, {y}), combAt({x + 3}, {y})]')}, you {game.pos()}; {seen()}") from None
+    assert game.inv("bed") == 0 and not game.errors

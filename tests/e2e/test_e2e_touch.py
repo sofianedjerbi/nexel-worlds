@@ -168,3 +168,35 @@ def test_out_of_your_own_shaft_with_the_thumbs_and_a_pickaxe_alone(browser, serv
         assert not g.errors, g.errors
     finally:
         ctx.close()
+
+
+def test_a_bed_is_turned_on_a_phone_by_a_button_by_its_ghost(browser, server):
+    """#542 part 2: a phone has no R. In build mode, a bed in hand, Turn shows by the ghost (under the cursor's cell) and
+    turns it a quarter clockwise; A plans it that way. Another piece in hand, or out of the mode: no Turn."""
+    ctx, g = touch_game(browser, server, 390, 844)
+    try:
+        mid = lambda i: g.js(f"(() => {{ const r = $('{i}').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }})()")
+        tap = lambda i: (g.page.touchscreen.tap(*mid(i)), g.until(f"({QUIET})()"))   # (what it did answered)
+        g.give(bed=1, plank=1)
+        g.js("selectItem('bed')")
+        g.face(1, 0)
+        g.wait("$('tBuild').style.display === 'flex'", 3000)
+        tap("tBuild")
+        g.until("Build.on && Build.S.rect && $('tTurn').style.display === 'flex'")
+        seen = lambda: g.js("JSON.stringify({at: Build.S.at, face: Build.S.face, rect: Build.S.rect, turn: $('tTurn').getBoundingClientRect(), plans: [...Build.S.plans.values()]})")
+        r, b = g.js("Build.S.rect"), g.js("(() => { const b = $('tTurn').getBoundingClientRect(); return {x: b.x, y: b.y}; })()")
+        assert abs(b["x"] - r["x"]) <= 2 and 0 < b["y"] - (r["y"] + r["h"]) <= 20, seen()      # (under the ghost's cell, not in the corner)
+        at = g.js("Build.S.at")
+        was = g.js(f"BED_FACE[blockAs('bed', {at['x']}, {at['y']})]")
+        tap("tTurn")
+        turned = {"N": "E", "E": "S", "S": "W", "W": "N"}[was]
+        g.until(f"Build.S.face === {turned!r}")
+        tap("tA")
+        g.until(f"combAt({at['x']}, {at['y']}) === BED_OF[{turned!r}] && Build.S.plans.size === 0", 2400)     # (built the way it was turned: the server's word, drawn)
+        g.js("selectItem('plank')")
+        g.until("getComputedStyle($('tTurn')).display === 'none'")                       # (planks in hand: nothing to turn)
+        tap("tBuild")
+        g.until("!Build.on && getComputedStyle($('tTurn')).display === 'none'")
+        assert not g.errors, (g.errors, seen())
+    finally:
+        ctx.close()
