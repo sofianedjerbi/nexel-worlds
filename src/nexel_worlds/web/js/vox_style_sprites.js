@@ -27,7 +27,8 @@ const VoxStyleSprites = (() => {
     const SB = [new Float32Array(4096), new Float32Array(4096)], ORD = [[], [], [], []], ON = [0, 0, 0, 0], RUN = [[], [], [], []], UPS = [], QX = new Float64Array(4), QY = new Float64Array(4), QZ = new Float64Array(4), BX = new Float64Array(4);
     const S6 = [0, 1, 2, 0, 2, 3], CU = [0, 1, 1, 0], CV = [0, 0, 1, 1], QA = [-1, 1, 1, -1], QB = [1, 1, -1, -1], SR = {d: SB[0], n: 0, runs: RUN, rn: [0, 0, 0, 0], ups: UPS, un: 0, quad: 0, me: null};
     function list(v, m, mp, last) {
-      const RW = v.w, RH = v.h, all = v.sprites || []; let me = null; for (const s of all) if (s.top) { me = s; break; }
+      // (me: you, standing. Lying in a bed you stand nowhere: nothing is in front of you, #720)
+      const RW = v.w, RH = v.h, all = v.sprites || []; let me = null; for (const s of all) if (s.top && !s.lain) { me = s; break; }
       const late = (s) => !!me && (s.ty !== undefined && !s.flat ? s.ty > Math.floor(me.y) : s.y > me.y);
       ON[0] = ON[1] = ON[2] = ON[3] = 0; for (const s of all) { const g = s.lie ? 3 : s.top ? 1 : late(s) ? 2 : 0; ORD[g][ON[g]++] = s; }   // (?hd: you (top) are drawn after the water: you stand in it, not under it; what stands south of you after you, and where it covers you a checker of it)   // (lie: on the water's face: after it (not tinted by it), before you (you are over it))
       const need = (ON[0] + ON[1] + ON[2] + ON[3] + 1) * 6 * SV6, bi = last === SB[0] ? 1 : 0; if (SB[bi].length < need) SB[bi] = new Float32Array(Math.ceil(need * 1.5));
