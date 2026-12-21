@@ -77,6 +77,7 @@ function lamp(g, cx, cy, r, color, a, shift, steps = LIGHT.steps) {
 //     open: your lantern under the sky, 0..1: none by day (the clock's: the owner, "remove the halo around the player, especially in daylight"), from the day's last dark (DUSK, read off the
 //     row above at the hour the night begins) up to the night's deepest, one line. (Not from .45 of dark: a pool of light round you in the day's last minutes; and no third number, .35, for
 //     "a fire casts the shadows", that nothing hangs on: the sun's shadow fades with dark by itself, sunland.js)}
+//   Light.earth(ud) -> ud: the land over you (hd.js says it each frame); Light.burning() -> fires and torches are lit (the night, or under the land)
 //   Light.lamp(what, roof) -> a lamp's strength: a fire or a torch 2; a person 1, under the land 2 (roof: hd_level.js cover: your lantern is the light there); else 0
 const Light = (() => {
   const LAMPS = .2, NIGHT_AT = .75, FIRE = new Set(["^", "x", "9", "fire", "|", "{", "]", "}", "["]);   // (a fire, and a torch: sprites.js TORCH_AT)
@@ -89,5 +90,8 @@ const Light = (() => {
       open: Math.max(0, (dark - DUSK) / (1 - DUSK)) * (1 - n / 100)});
   }
   const lamp = (what, roof) => (what === "person" ? (roof ? 2 : 1) : FIRE.has(what) ? 2 : 0);
-  return {now, lamp, fire: (c) => FIRE.has(c)};   // (fire: it throws no sun shadow, hd_cards.js)
+  let ud = 0;   // (the land over you, 0..1, eased: the HD look says it each frame, hd.js. Under it is the dark of the earth whatever the hour, #716)
+  const earth = (v) => (ud = v);
+  // (fire: it throws no sun shadow, hd_cards.js; burning: a torch's flame is lit: at night, and under the land at any hour)
+  return {now, lamp, earth, fire: (c) => FIRE.has(c), burning: () => now().lamps || ud > 0};
 })();
