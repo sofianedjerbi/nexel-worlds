@@ -101,7 +101,8 @@ function fallOf(p, now, st = BodyPlace.state(p)) {
   //  (and down from it, on your way to the middle of the tile you came down on (leap.js leapAt): come down by a hole's far
   //  wall, 0.45 of a tile off the middle, going back to it read as stepping off the wall's top into the hole: a fall from
   //  the rim, the body up 60 px in a frame and down again)
-  if (p.e && p.e.kind === "agent" && p.e.id === myId && (Leap.on() || Leap.gliding())) { st.fall = null; return null; }
+  const mine = ents.get("agent" + myId) === p;
+  if (mine && (Leap.on() || Leap.gliding())) { st.fall = null; return null; }
   const [ax, ay, bx, by, la, lb] = Floors.between(p), between = (ax !== bx || ay !== by) && la !== lb;
   const fwd = (ax === bx ? p.ty - p.y || p.fy : p.tx - p.x || p.fx) >= 0, down = between && fwd === la > lb;   // going to the lower one?
   const f = ax === bx ? p.y - ay : p.x - ax, u = la > lb ? f : 1 - f;         // how far from the higher tile's middle to the lower one's
@@ -111,19 +112,25 @@ function fallOf(p, now, st = BodyPlace.state(p)) {
   const far = Math.abs(tile[0] - from[0]) + Math.abs(tile[1] - from[1]), hi = far ? Floors.standOf(p, from[0], from[1]) : 0, lo = far ? Floors.standOf(p, tile[0], tile[1]) : 0;
   const over = far > 0 && far <= 2 && hi > lo && drops(from[0], from[1], hi, tile[0], tile[1], lo);
   let F = st.fall;
-  if (!F && over) F = st.fall = {top: hi, land: lo, t0: now};
+  if (!F && over) F = st.fall = {top: hi, land: lo, t0: now, at: tile};
   if (!F) {
     if (!down || !drops(ax, ay, la, bx, by, lb)) return null;
     if (mineWalking(p) && Leap.ledge(p, ...DIRV[walking.dir])) return null;   // (yours, walking: on the ground to the edge, and over it the jump's fall, leap.js dropDue. This one began on the tile before the edge, the eye on the ground under it at once: the body 13 px up the screen a frame)
     // (a fall is from the higher tile: already down at the lower one's level (yours, myAt; another's, the world's), going
     //  back to its middle from beside a wall is no fall. Come down by a wide hole's far wall, the body went up to the
     //  rim in a frame and fell again: "jumping above a biiiig hole ... only the nametag jumps")
-    const zNow = p.e && p.e.kind === "agent" && p.e.id === myId ? myAt && myAt.z : p.e && p.e.z;
+    const zNow = mine ? myAt && myAt.z : p.e && p.e.z;
     if (typeof zNow === "number" && zNow <= Math.min(la, lb)) return null;
-    F = st.fall = {top: Math.max(la, lb), land: Math.min(la, lb), t0: 0};
+    const at = la < lb ? [ax, ay] : [bx, by];             // (the lower one: where it comes down)
+    F = st.fall = {top: Math.max(la, lb), land: Math.min(la, lb), t0: 0, at};
   }
+  // (a fall is over the tile it comes down on (at): the body on its way off it, between two other tiles, is down. A
+  //  walk the world makes (move_to: an agent's, a click far off) goes through the tiles' middles with no frame on one:
+  //  let go there only, the fall's level held on every step down a stair tunnel, the body over the land, #724)
+  const off = (F.at[0] !== ax || F.at[1] !== ay) && (F.at[0] !== bx || F.at[1] !== by);
+  if (off && F.t0 && !F.done) landed(p, F.top - F.land, now, mine, st);   // (off it in the air: down)
+  if (off || (F.done && !between)) { st.fall = null; return null; }
   if (F.done) {                                           // down before the step was over: on the ground, to the end of it
-    if (!between) { st.fall = null; return null; }
     return {z: F.land, ground: F.land, air: false};
   }
   if (!F.t0) {                                            // to the edge, on the ground it leaves
@@ -131,7 +138,7 @@ function fallOf(p, now, st = BodyPlace.state(p)) {
     if (u < .5 && !over) return {z: F.top, ground: F.top, air: false};
     F.t0 = now;
   }
-  const t = (now - F.t0) / 1000, h = F.top - .5 * FALL.g / RELIEF_STEP * t * t, mine = p.e && p.e.kind === "agent" && p.e.id === myId;
+  const t = (now - F.t0) / 1000, h = F.top - .5 * FALL.g / RELIEF_STEP * t * t;
   if (h <= F.land || t > 3) {
     landed(p, F.top - F.land, now, mine, st);
     st.fall = between ? {...F, done: true} : null;
