@@ -65,7 +65,7 @@ function objectSprite(c, x, y, t, out) {
 // head and flame over its wall, the side ones close to theirs). Lit when the lamps are (daylight.js), flickering like the campfire
 const TORCH_AT = {"|": ["floor", P, 0, -6], "{": ["n", 22, 0, -18], "}": ["s", 20, 0, -6], "[": ["w", 20, -3, -12], "]": ["e", 20, 3, -12]}, torchCells = new Map();
 function torchSprite(c, x, t) {
-  const [k, h, dx, dy] = TORCH_AT[c], n = "torch_" + k + (Light.now().lamps ? (Math.floor(t * 6 + x) % 2 ? "_lit1" : "_lit0") : "");
+  const [k, h, dx, dy] = TORCH_AT[c], n = "torch_" + k + (Light.burning() ? (Math.floor(t * 6 + x) % 2 ? "_lit1" : "_lit0") : "");
   let cv = torchCells.get(n);
   if (!cv) { if (!IMG.gen || !IMG.gen.complete || GEN[n] === undefined) return null;
     cv = document.createElement("canvas"); cv.width = P; cv.height = h; cv.id = n;      // (an id: a picture is kept by its sheet's src or id)
