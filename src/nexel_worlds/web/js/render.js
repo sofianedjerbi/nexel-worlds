@@ -22,11 +22,12 @@ function update(now) {
   const dt = Math.max(0, Math.min(FRAME_S, (now - lastT) / 1000)); lastT = now;   // (never back in time: a frame stamped before the last one moved every body standing still by 0/0, for good)
   const t = now / 1000;
   stepBodies(dt, now);
+  trackMe();             // (your tile and height where the walk put you, before the camera asks BodyPlace where you are drawn:
+                         //  put five tiles on by the world, a frame drew you at the land's top there, over a stair tunnel, #724)
   stepCamera(dt, now);
   const [vx, vy, vw, vh0] = viewRect(2), vh = vh0 + 6;   // (+6 rows south: high ground there is drawn up into view)
   const inRect = (x, y, w, h) => { const out = []; for (let by = Math.floor(y / B); by <= Math.floor((y + h) / B); by++) for (let bx = Math.floor(x / B); bx <= Math.floor((x + w) / B); bx++) { const b = blocks.get(bkey(bx, by)); if (b) out.push(b); } return out; };
   const vis = inRect(vx, vy, vw, vh);
-  trackMe();
   // Land coming in (a new block's ground, tiles to draw again, raised ground and water: relief.js) is built a little
   // a frame, all of it within LAND_MS: what is on the screen first, then what is about to be, then the rest of what
   // was asked for (state.js: six tiles out). More of the frame while something on the screen is still missing, most
