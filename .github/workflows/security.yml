@@ -47,7 +47,10 @@ jobs:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
       # every package in uv.lock (extras and dev group too, by default) against the OSV database
-      - run: uv audit --frozen --preview-features audit
+      # GHSA-rr9w-vmjp-9cg9 (pillow <= 13.0.0, ImageMath integer division): no fixed pillow yet. Pillow is the `art`
+      # extra only, our build tools on our own pictures, and nothing calls ImageMath; skipped only while no fix exists,
+      # so the audit turns red again the day a fixed pillow is out (then: uv lock --upgrade-package pillow), #727
+      - run: uv audit --frozen --preview-features audit --ignore-until-fixed GHSA-rr9w-vmjp-9cg9
 
   gitleaks:
     name: Secrets (gitleaks)
