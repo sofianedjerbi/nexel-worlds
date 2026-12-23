@@ -11,7 +11,7 @@ const HdStands = (K) => {
   function things(F) {
     const {p, tx, ty, L, Lf, w, h, now, dt, list, roof, wet, H0, fill, until} = F;
     let {left, nw} = F;
-    const {api, eng, ent, seen, solidAt, south, sprs, standAt, thing, topAt, warm, R, gen, EDGE, byY, cutOff, winMap, winRect, SEA_L} = K;
+    const {api, eng, ent, seen, solidAt, south, sprs, standAt, thing, topAt, warm, R, gen, EDGE, byY, winMap, winRect, SEA_L} = K;
     const stood = (c, x, y, z, gh, m) => {      // a thing that stands: furniture as its card (hd_things.js: px for px, its top leaning with where it is on the screen), the rest a billboard
       if (c === "l") { const k = [x, y, z, landVer, Floors.ver].join(), ln = Climb.lean(x, y, z); let lc = lads.get(k); if (!lc) { if (lads.size > 60) lads.clear(); const LH = Math.ceil((shOf(ln ? ln.top - z : 2) + 48) / 16) * 16, R0 = LH - 32, a = HdThings.painted(48, LH, () => Climb.drawLadder(x, y, z, (X) => 16 + (X - x) * 16, (Y) => R0 + (Y - y) * 16 + shOf(z), 16, 1)); lc = document.createElement("canvas"); lc.width = 48; lc.height = LH;
         const q = lc.getContext("2d"); q.drawImage(a, 0, 0, 48, R0 - 10, 0, 12, 48, R0 - 10); q.drawImage(a, 0, R0 + 2, 48, LH - R0 - 2, 0, R0 + 2, 48, LH - R0 - 2); lads.set(k, lc); }   // (the game's picture of it runs 12 px on, a tile's depth in the classic picture: here it stood over the rim. Three rungs taken out of its middle; its canvas as tall as the wall it leans on: a deep shaft's ladder was cut at 128 px)   // (a ladder: a standing face of the land, a px of it a px of the land's own fronts: as tall as the wall it leans on at any pitch. Upright px for px it stood three tiles over the rim of a shaft)
@@ -33,28 +33,28 @@ const HdStands = (K) => {
   // what stands round you and on the far land, looked for again when you or the land move (cand, far: things draws them)
   function lookRound(F) {
     const {tx, ty, L, w, h, now} = F;
-    const {api, eng, south, standAt, R, gen, cutOff, SEA_L} = K;
+    const {api, eng, south, standAt, R, gen, SEA_L} = K;
     const memo = (c, x, y, z) => { const k = c + "," + x + "," + y + "," + z; let o = stoodOf.get(k); if (!o) { if (stoodOf.size > 6000) stoodOf.clear(); stoodOf.set(k, o = {}); } return o; };   // (a thing's last entry, found when what stands is looked for, not each frame)
     const ck = [tx, ty, L, landVer, Floors.ver, api.builds, !!gen, Math.floor(now / 250)].join();   // (what stands: looked for four times a second and when you or the land move, not on 2400 tiles every frame)
     // ...and past it, on the far land drawn to its horizon (HdLook.far): what grows there (each block's objs, tiles.js) whose foot is on the picture, FAR px off it at the most (a step's
     // walk before the next look), and not sunk past the horizon (the sea's line, the lowest the land in front of it shows: TALL px under it, all of it under the land there). A far hill comes
     // up over the horizon with its trees (#380); the ones sunk past it are not drawn (400 more each frame, 3 ms of a desk's)
     if (ck !== candKey) { candKey = ck; cand = []; for (let y = ty - R; y <= ty + south; y++) for (let x = tx - R; x <= tx + R; x++) {
-      const c = combAt(x, y), up = Floors.any(x, y) ? HdThings.loose(x, y) : null; if (up) for (const [ch, z] of up) if (!cutOff(x, y, z)) cand.push([ch, x, y, z, memo(ch, x, y, z)]);   // (what stands on a built block)
-      if (c && isObject(c) && !HdThings.is(c, x, y)) { const z = standAt(c, x, y); if (!cutOff(x, y, z)) cand.push([c, x, y, z, memo(c, x, y, z)]); }      // (not the boxes of the land: hd_things.js)
+      const c = combAt(x, y), up = Floors.any(x, y) ? HdThings.loose(x, y) : null; if (up) for (const [ch, z] of up) cand.push([ch, x, y, z, memo(ch, x, y, z)]);   // (what stands on a built block)
+      if (c && isObject(c) && !HdThings.is(c, x, y)) { const z = standAt(c, x, y); cand.push([c, x, y, z, memo(c, x, y, z)]); }      // (not the boxes of the land: hd_things.js)
     } }
     const fb = api.far, fk = [tx, ty, L, landVer, Floors.ver, api.builds, fb, w, h].join();   // (the far land's: looked for when you or the land move, not four times a second: 2.6 MB a still 3.5 s, #387)
     if (fk !== farKey) { farKey = fk; far = [];
       if (fb) { let hy = 1e9, hd = 0; for (let d = 0; d <= ty - fb[1]; d++) { const a = eng.at(tx + .5, ty - d + .5, SEA_L); if (a && a[1] < hy) { hy = a[1]; hd = d; } }
         for (let by = Math.floor(fb[1] / B); by <= Math.floor(fb[3] / B); by++) for (let bx = Math.floor(fb[0] / B); bx <= Math.floor(fb[2] / B); bx++) { const b = blocks.get(bkey(bx, by)); if (b) for (const [i, c] of b.objs) {
           const x = bx * B + i % B, y = by * B + (i / B | 0); if (x < fb[0] || x > fb[2] || y < fb[1] || y > fb[3] || (y >= ty - R && y <= ty + south && x >= tx - R && x <= tx + R) || HdThings.is(c, x, y)) continue;
-          const z = standAt(c, x, y), a = eng.at(x + .5, y + .5, z); if (a && a[0] >= -FAR && a[0] <= w + FAR && a[1] >= -FAR && a[1] <= h + FAR && !(ty - y > hd && a[1] - TALL >= hy) && !cutOff(x, y, z)) far.push([c, x, y, z, memo(c, x, y, z)]); } } } }
+          const z = standAt(c, x, y), a = eng.at(x + .5, y + .5, z); if (a && a[0] >= -FAR && a[0] <= w + FAR && a[1] >= -FAR && a[1] <= h + FAR && !(ty - y > hd && a[1] - TALL >= hy)) far.push([c, x, y, z, memo(c, x, y, z)]); } } } }
   }
   // what lies on the ground: a pile of up to three things
   function ground(F) {
     const {p, tx, ty, L, Lf, w, h, now, dt, list, roof, wet, H0, fill, until} = F;
     let {left, nw} = F;
-    const {api, eng, ent, seen, solidAt, south, sprs, standAt, thing, topAt, warm, R, gen, EDGE, byY, cutOff, winMap, winRect} = K;
+    const {api, eng, ent, seen, solidAt, south, sprs, standAt, thing, topAt, warm, R, gen, EDGE, byY, winMap, winRect} = K;
     for (const [ix, iy, pile] of groundItems) if (Math.abs(ix - tx) <= R && iy >= ty - R && iy <= ty + south && !lootAt(ix, iy)) {   // (its drops still hopping in: the pile once they have landed, hd_fx.js)   // what lies on the ground: its small icons as the game lays them (loot.js), a px a px (they were not drawn in this look)
       const names = Object.keys(pile).slice(0, 3), k = names.join(); let c = piles.get(k);
       if (!c) { c = document.createElement("canvas"); c.width = 24; c.height = 16; const g = c.getContext("2d"); names.forEach((n, i) => { const [dx, dy] = pileAt(i, names.length); g.drawImage(ghostIcon(n), 7 + dx, 3 + dy); }); piles.set(k, c); }
@@ -66,7 +66,7 @@ const HdStands = (K) => {
   function bodies(F) {
     const {p, tx, ty, L, Lf, w, h, now, dt, list, roof, wet, H0, fill, until} = F;
     let {left, nw} = F;
-    const {api, eng, ent, seen, solidAt, south, sprs, standAt, thing, topAt, warm, R, gen, EDGE, byY, cutOff, winMap, winRect} = K;
+    const {api, eng, ent, seen, solidAt, south, sprs, standAt, thing, topAt, warm, R, gen, EDGE, byY, winMap, winRect} = K;
     const wmB = winMap(), wr = wmB.size ? winRect() : null;   // UNDER A ROOF nobody up on the land over you is seen: over the window, or over the land round it (in the window's box on the screen); only who is in your space (like Minecraft: no mob through the ceiling)
     // (who is drawn: whoever's feet are on the picture, or EDGE art px off it (in view a step before it comes in), where it stands as the land is drawn: the bend sinks both alike, so past the horizon the land in front
     //  hides it as it hides its land. It was a box: 16 across, then the land's; 12 rows north whatever the screen: on a hill's side 26 rows off, on a phone held upright 17, a mob went out of being in view)
@@ -76,7 +76,6 @@ const HdStands = (K) => {
     for (const q of ents.values()) if (q.x !== undefined && Math.abs(q.x - p.x) <= R + 40 && q.y - p.y >= -R - 40 && q.y - p.y <= south + 8) {
       if (fill && warm < 2) continue; if (fill && !sprs.has(q) && nw && performance.now() > until) { left = true; continue; } if (fill && !sprs.has(q)) nw++;   // (the first screen's people: after what stands, 8 ms of new ones a frame)
       const qx = Math.round(q.x), qy = Math.round(q.y), pl = BodyPlace.of(q), z = q === p ? Lf : Floors.standOf(q, qx, qy);   // (the ground of the tile it is drawn on, as the game has it (floors.js standOf): on a built floor, in a cave, off a hill's foot. They were put on the land's top: a friend in your room stood on the grass over it)
-      if (q !== p && cutOff(qx, qy, z)) continue;   // (on the land's cut: not drawn, with the land it stands on, on the frames the land is cut (the cut is the picture's own, looked for each frame), #409)
       if (q !== p && seen) { const a = eng.at(q.x + .5, q.y + .5, z); if (!a || a[0] - mx < -EDGE || a[0] - mx > w + EDGE || a[1] - my < -EDGE || a[1] - my > h + 2 * EDGE) continue; }
       if (q !== p && z < topAt(qx, qy)) { const c = H0.column(qx, qy), b = winMap().get(qx + "," + qy); let over = false; for (let zz = z + 1; zz <= topAt(qx, qy) && !over; zz++) over = solidAt(c, zz); if (over && !(b && z >= b[0] - 1 && z <= b[1])) continue; }
       if (q !== p && wmB.size) { const b = wmB.get(qx + "," + qy), a = !b && eng.at(q.x + .5, q.y + .5, z); if (!(b ? z >= b[0] - 1 && z <= b[1] : Math.abs(z - L) <= 1) && (b || (a && wr && a[0] + 6 > wr[0] && a[0] - 6 < wr[2] && a[1] > wr[1] && a[1] - 14 < wr[3]))) continue; }   // (not in your space: on the window's tile at another level, or its body in the window's box: hidden, its name with it. It was drawn, the ground under its feet kept one px in two: a hen over your head read as in the cave with you)   // (under land the window is not on: not seen, nor their name)

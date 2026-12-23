@@ -4,7 +4,7 @@
 // how far from the eye the nearest of those boxes is (two numbers a px: the boxes as they are, and the same a little wider: the window's rim).
 // The land's painter (vox_style_glsl.js) then leaves out what is nearer than that: you look through a hole of your cave's own shape, straight to its floor
 // and walls; outside it the world is untouched. Walking moves nothing but the eye; a space that changed changes these few boxes, never the land.
-//   VoxStyleWin.create(gl) -> {set(tiles: [[x, y, lo, hi, sky: 1 under the open sky]...], per), n, ver, tiles, pass(m, ctr, bend, w, h): the mask's picture is made (unit 4 holds it after), back(rgb, wash): what is behind the land taken away, under the hour's wash}
+//   VoxStyleWin.create(gl) -> {set(tiles: [[x, y, lo, hi, sky: 1 under the open sky]...], per, me: your tile's box | null), n, ver, tiles, pass(m, ctr, bend, w, h): the mask's picture is made (unit 4 holds it after), back(rgb, wash): what is behind the land taken away, under the hour's wash}
 const VoxStyleWin = (() => {
   const H = VoxStyleGLSL.H, FAR = "255.9";
   const MV = `#version 300 es
@@ -24,17 +24,21 @@ const VoxStyleWin = (() => {
     const mp = prog(MV, MF), bp = prog(BV, BF), U = {}, u = (p, n) => U[n] || (U[n] = gl.getUniformLocation(p, n));
     const buf = gl.createBuffer(), vao = gl.createVertexArray(), fb = gl.createFramebuffer(), tx = gl.createTexture(), rb = gl.createRenderbuffer();
     gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0); gl.bindVertexArray(null);
-    let w = 0, h = 0, n = 0, tiles = [], ver = 0;
+    let w = 0, h = 0, n = 0, m1 = 0, tiles = [], ver = 0;
     // a tile's box, g tiles wider each way: its top and its four sides (the eye never comes in from under it)
     function box(d, o, x, y, lo, hi, g, sky, gs) {   // (g: wider by g to the north (the section's rows lie there), half of it west, east and south: the rim) (sky: a tile under the open sky: wider to the south only: north and beside it stand the walls of its hole, seen and not looked through: the rim lay on a gorge's far cliff)
       const x0 = x - (sky ? 0 : gs), x1 = x + 1 + (sky ? 0 : gs), y0 = y - (sky ? 0 : g), y1 = y + 1 + gs, a = lo * H, b = hi * H, q = (...c) => { for (const i of [0, 1, 2, 0, 2, 3]) { d[o++] = c[i][0]; d[o++] = c[i][1]; d[o++] = c[i][2]; } };
       q([x0, b, y0], [x1, b, y0], [x1, b, y1], [x0, b, y1]); q([x0, b, y1], [x1, b, y1], [x1, a, y1], [x0, a, y1]); q([x0, b, y0], [x1, b, y0], [x1, a, y0], [x0, a, y0]);
       q([x0, b, y0], [x0, b, y1], [x0, a, y1], [x0, a, y0]); q([x1, b, y0], [x1, b, y1], [x1, a, y1], [x1, a, y0]); return o;
     }
-    function set(list, per) {   // (per(tile) -> tiles its box is wider to the north: the section's rows lie there)
-      tiles = list; n = list.length * 30; ver++; const d = new Float32Array(18 + n * 6); let o = 0;
+    // (me: YOUR TILE's box, laid over the others last: through it you see your own floor, whatever box lies in front of it. The nearest box a px is the
+    //  window's depth, and a passage just south of you, a stair's lower treads, lay in front of the south half of your floor: its wall (the rock between
+    //  the two) was drawn there, you over it with no floor under you, #716. Under the land nothing is cut away now: the window alone shows you)
+    function set(list, per, me) {   // (per(tile) -> tiles its box is wider to the north: the rim)
+      tiles = list; n = list.length * 30; m1 = me ? 30 : 0; ver++; const d = new Float32Array(18 + (n * 2 + m1) * 3); let o = 0;
       for (const i of [0, 1, 2, 0, 2, 3]) { d[o++] = [-1, 1, 1, -1][i]; d[o++] = [1, 1, -1, -1][i]; d[o++] = 0; }   // (the whole picture, for `back`)
       for (const g of [0, 1]) for (const t of list) o = box(d, o, t[0], t[1], t[2], t[3], g ? per(t) : 0, t[4], g ? .25 : 0);
+      if (me) o = box(d, o, me[0], me[1], me[2], me[3], 0, me[4], 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW);
     }
     function pass(m, ctr, bend, W, Hh) {
@@ -45,6 +49,7 @@ const VoxStyleWin = (() => {
       gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.colorMask(true, true, true, true);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(mp); gl.uniformMatrix4fv(u(mp, "m"), false, m); gl.uniform3fv(u(mp, "ctr"), ctr); gl.uniform1f(u(mp, "bend"), bend); gl.bindVertexArray(vao);
       gl.colorMask(true, true, false, false); gl.drawArrays(gl.TRIANGLES, 6, n);                                      // the boxes as they are: the nearest of them a px
+      if (m1) { gl.clear(gl.DEPTH_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 6 + 2 * n, m1); }                          // your tile's box over them (set: me)
       gl.clear(gl.DEPTH_BUFFER_BIT); gl.colorMask(false, false, true, true); gl.drawArrays(gl.TRIANGLES, 6 + n, n);   // and a tile wider: the rim
       gl.colorMask(true, true, true, true); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0);
     }

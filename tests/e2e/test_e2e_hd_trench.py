@@ -1,7 +1,7 @@
 """A stair and a passage one tile wide in the HD look, and what stands in the x-ray window (vox_style_glsl.js,
 vox_style_land.js, vox_style.js, hd.js, hd_ease.js): a dug stair's treads under the land are warm steps, lighter at the top than at
 the bottom (its open ones are ground under the sky, lit as any is: test_e2e_hd_cut.py); over a passage one
-tile wide the section is the ground's height and the floor a whole tile of the hole; what stands in a deep room is as dim as its
+tile wide the floor is a whole tile of the hole, seen through the land (#716); what stands in a deep room is as dim as its
 floor, you are not; the plants over your room go and come over a few frames, not in one; a paint that is not there is
 never drawn as earth brown, and no px is drawn from one on ten walks down the stair and back (two_walks); on grey stone the hole has
 a darker lip."""
@@ -46,11 +46,11 @@ def test_a_stair_s_covered_treads_are_warm_steps_lighter_at_the_top_and_the_floo
     # sprite and shadow on its tile made it (149, 135, 115), not warm, one run in two.)
     assert lum(treads[7]) > lum(treads[8]), treads
     assert g.js("HdLook.raw()") == 0
-    # the passage at its foot, one tile wide, 14 deep, a roof three over its floor: the land over it is not drawn (hd_cutaway.js), its floor a good part of the hole
+    # the passage at its foot, one tile wide, 14 deep, a roof three over its floor: the land over it is seen through (test_e2e_hd_cutaway.py), its floor a good part of the hole
     at(g, x + 17, y, -14)
     a, b, w = (g.js(f"HdLook.screenOf({x + 17.5}, {y + dy}, {z})")[1] / g.js("zoom") for dy, z in ((0, -14), (1, -14), (0, -11)))
     floor, wall = b - a, a - w
-    assert g.js(f"HdLook.cut({x + 17}, {y})") == -12
+    assert [x + 17, y] in [t[:2] for t in g.js("HdLook.win.tiles")]
     assert floor / (floor + wall) >= .3, (floor, wall)                    # (from 58 degrees a tile's floor is 13.6 px, a level of wall 8.5: the floor a whole tile, a third of the hole; from 78.6 it was .6)
     assert warm(g.js(TILE, [x + 16, y, -14])) and g.js("HdLook.catSeen()") > .8
 
