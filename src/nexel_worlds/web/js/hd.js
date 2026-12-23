@@ -113,7 +113,7 @@ const HdLook = (() => {
     if (warmOn && warm === 0 && !primed) { primed = true; eng.start(); api.ms = performance.now() - t0; return; }   // (the painter's start, its programs, in a frame of its own: with its first picture it was one task of 0.1 s on a phone's CPU)
     const fill = warmOn && warm < 3, until = warm < 1 ? 0 : performance.now() + 8; let left = false, nw = 0;   // (nw: new ones made this frame: one at least)
     const camL = eye.level(p, L, Lf, dt), list = [];   // (the eye's level follows yours: hd_eye.js)
-    { const F = {p, tx, ty, L, Lf, w, h, now, dt, list, roof, wet, H0, fill, until, left, nw}; stands(F); left = F.left; nw = F.nw; }   // (what stands: hd_stands.js)
+    { const F = {p, tx, ty, L, Lf, w, h, now: api.freeze ?? now, dt, list, roof, wet, H0, fill, until, left, nw}; stands(F); left = F.left; nw = F.nw; }   // (what stands: hd_stands.js)
     const snap = (v) => Math.round(v * 16) / 16;
     const sky = typeof Curve !== "undefined" && Curve.on ? api.sky(now / 1000) : null, low = sky ? sky.low : [.62, .78, .86];   // (the sky stays over the far land down to 6 levels; from 10 down none of it, no sun: the dark of the earth)
     const wl = WaterBed.view(Voxels.engine, now / 1000), day = 1;   // (the haze: viewOf)

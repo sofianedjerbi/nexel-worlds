@@ -205,7 +205,7 @@ const VoxStyle = (() => {
       go(bufs.water, 0, cnt.water);
       gl.blendFuncSeparate(gl.ONE_MINUS_DST_ALPHA, gl.ONE, gl.ONE_MINUS_DST_ALPHA, gl.ONE); gl.uniform1f(u("hmix"), 0); gl.uniform1f(u("wu"), 1); go(bufs.water, 0, cnt.water); gl.uniform1f(u("wu"), 0);   // (and under what it left half there: whole where nothing is behind it, vox_style_glsl.js)
       gl.depthMask(true); gl.disable(gl.BLEND); run(3);
-      if (S.me) run(1); run(2);
+      if (S.me) { run(1); if (cnt.model) { gl.uniform1f(u("rd"), 1); go(bufs.land, cnt.main, cnt.model); gl.uniform1f(u("rd"), 0); } } run(2);   // (rd: what stands as boxes south of you and over your feet, again over you: one px in two, in the disc)
       if (hr) {   // the hour's light, here and not on a canvas of the page's (not four of them laid on each other every frame, the last cut out by this picture: slow on a phone, and a phone can draw such chains wrong): a wash of the hour's colour where something is drawn, then all of it times the light's picture (the lamps in it)
         const quad = (t, sf, df) => { gl.bindTexture(gl.TEXTURE_2D, t); gl.blendFuncSeparate(sf, df, gl.ZERO, gl.ONE); go(bufs.spr, S.quad, 6); }, one = (t, c, k) => { if (k !== t._k) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([c[0], c[1], c[2], 255])); near(); t._k = k; } };
         gl.useProgram(K.sp); gl.uniform1f(us("xr"), 0); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.activeTexture(gl.TEXTURE1); gl.uniform4fv(us("hwash"), NOWASH);   // (the wash is on every px already, in the shaders: the light's picture takes none)
