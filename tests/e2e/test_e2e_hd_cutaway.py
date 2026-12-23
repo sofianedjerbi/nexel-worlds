@@ -47,17 +47,26 @@ def test_under_the_land_no_grass_is_drawn_on_its_floors(browser, server):
     assert not g.errors
 
 
-def test_an_ore_over_your_room_is_not_seen_from_under_it(browser, server):
-    """The owner: "x-ray should not allow to see ores in wall". What stands on the land over your space is not drawn: an
-    ore on the meadow over your room is not seen from in the room; out on the meadow it is."""
+def test_an_ore_beside_your_room_is_not_seen_in_it_from_under_the_land(browser, server):
+    """The owner: "x-ray should not allow to see ores in wall". An ore stamped on the meadow at the room's corner: its tile is
+    solid up to the meadow (a tile's block stands on its lowest ground: an ore cannot lie over a hollow, so the stamp fills that
+    tile), so it is land beside your room. From in the room that tile is not in the window and the ore is never drawn as
+    something in your room: its only place is on the meadow, at 4; out on the meadow it is there."""
     g = hd(browser, server)
     x, y = room(g)
-    g.stamp(1, -1, ["*"], levels=["4"])                                            # an ore on the meadow over the room
+    g.stamp(1, -1, ["*"], levels=["4"])                                            # an ore on the meadow at the room's corner: its tile solid to 4
     g.rest()
     ore = lambda: [s for s in g.js("HdLook.stands()") if s[:2] == [x + 1, y - 1]]
-    assert ore()
+    assert ore() and all(s[2] == 4 for s in ore()), ore()
     inside(g, x, y)
-    assert g.js(WIN, [x + 1, y - 1]) and not ore()
+    state = lambda: f"place {g.js('myPos()')} level {g.js('HdLook.level')} ore {ore()} top {g.js(f'topAt({x + 1}, {y - 1})')} win {g.js('HdLook.win.tiles')}"
+    assert g.js(f"topAt({x + 1}, {y - 1})") == 4 and not g.js(WIN, [x + 1, y - 1]), state()   # land beside the room, solid to the meadow
+    assert all(s[2] == 4 for s in ore()), state()                                  # not in the room: on the meadow, or not drawn
+    g.rpc("dev_teleport", x=x, y=y + 4, z=4)                                       # out, onto the meadow
+    g.arrive()
+    g.wait("HdLook.win.a === 0 && !HdLook.busy", timeout=8000)
+    g.rest()
+    assert [s[2] for s in ore()] == [4], state()                                   # there, on the meadow
     assert not g.errors
 
 
