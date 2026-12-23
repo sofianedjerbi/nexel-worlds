@@ -137,7 +137,7 @@ const VoxStyle = (() => {
       gl.uniform3fv(u("em"), K.mean); gl.uniform3fv(u("ctr"), lamp); gl.uniform1f(u("bend"), v.bend || 0); gl.uniform2f(u("vpx"), RW, RH); gl.uniform3fv(u("fogc"), L.fogc); gl.uniform4fv(u("cl"), K.clip);
       { const f1 = (n, x) => gl.uniform1f(u(n), x); f1("lr", L.lr); f1("day", L.day); f1("amb", L.amb); f1("fn", L.fog[0]); f1("ff", L.fog[1]); f1("rim", L.rim); f1("wa", L.wa ?? .62); f1("dep", v.dep || 0); f1("rd", 0); f1("sun", L.sun ?? 1); f1("shp", 0); f1("cd", GLOW.cdv); f1("rz", rimz); f1("cp", cpx); f1("bh", v.behind || 0); f1("ud", v.under || 0); }
       gl.uniform4fv(u("wtn[0]"), L.wtint || Z40); gl.uniform4fv(u("wv"), wv); gl.uniform3fv(u("mc"), disc); gl.uniform3fv(u("bd[0]"), bd); gl.uniform4fv(u("pw"), pw); gl.uniform1f(u("bp"), 0); gl.uniform4fv(u("hwash"), hw); gl.uniform1f(u("hmix"), 0);
-      gl.useProgram(K.sp); gl.uniform1i(us("t"), 1); gl.uniform1i(us("mk"), 4); gl.uniform2f(us("nf"), .5, 200); gl.uniform3fv(us("mc"), disc); gl.uniform4fv(us("pw"), pw); gl.uniform4fv(us("hwash"), hw); gl.useProgram(K.pr);
+      gl.useProgram(K.sp); gl.uniform1i(us("t"), 1); gl.uniform1i(us("mk"), 4); gl.uniform2f(us("nf"), .5, 200); gl.uniform4fv(us("pw"), pw); gl.uniform4fv(us("hwash"), hw); gl.useProgram(K.pr);
     }
     // the numbers this frame's painter takes, into the writer the last frame drawn is not in (draw keeps it: lastU)
     function numbers({v, L, RW, RH, bd, m, eye, lamp, wv, disc, pw, rimz, cpx, hr}) {
@@ -192,17 +192,20 @@ const VoxStyle = (() => {
       gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(u("hmix"), 0);
       // the sprites: px for px, their foot snapped to a whole px (you are never lost: under the land the window is on you, behind it you show through it)
       gl.bindBuffer(gl.ARRAY_BUFFER, bufs.spr.buf); gl.bufferData(gl.ARRAY_BUFFER, S.d, gl.STREAM_DRAW, 0, S.n);   // (its first S.n numbers: the buffer is kept, and longer)
-      const run = (g) => { const R = S.runs[g], rn = S.rn[g]; if (!rn) return; gl.useProgram(K.sp); gl.uniform1f(us("xr"), g === 1 ? 0 : K.wxr); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, K.atx);
+      const run = (g, early) => { const R = S.runs[g], rn = S.rn[g]; if (!rn) return; gl.useProgram(K.sp); gl.uniform1f(us("xr"), g === 1 ? 0 : K.wxr); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, K.atx);
         for (let ri = 0; ri < rn; ri += 3) { const from = R[ri], n = R[ri + 1], how = R[ri + 2];
-          if (how === 1 && v.hid !== 0) { gl.depthMask(false); gl.depthFunc(gl.GREATER); gl.uniform1f(us("hid"), K.wxr > 0 ? 2 : v.behind > 0 ? 0 : v.hid === 3 ? 3 : 1);   /* (3: any of you behind land under the open sky, not hidden: your outline through it, the land in front whole, #359) */ go(bufs.spr, from, n); gl.uniform1f(us("hid"), 0); gl.depthFunc(gl.LEQUAL); }   // (YOU ARE BEHIND what is in front of you: where land hides you (a hill, a wall, a cliff: whatever the window is not on) one px in two of you, a little dimmer, the land's px between them; the rest of you whole. Not all of you over everything: behind a wall you would stand on it)
+          if (early && how !== 1) continue;
+          if (how === 1 && v.hid !== 0 && early) { gl.depthMask(false); gl.depthFunc(gl.GREATER); gl.uniform1f(us("hid"), K.wxr > 0 ? 2 : v.behind > 0 ? 0 : v.hid === 3 ? 3 : 1);   /* (3: any of you behind land under the open sky, not hidden: your outline through it, the land in front whole, #359) */ go(bufs.spr, from, n); gl.uniform1f(us("hid"), 0); gl.depthFunc(gl.LEQUAL); }   // (YOU ARE BEHIND what is in front of you: where land hides you (a hill, a wall, a cliff: whatever the window is not on) one px in two of you, a little dimmer, the land's px between them; the rest of you whole. Not all of you over everything: behind a wall you would stand on it)
+          if (early) { gl.depthMask(true); continue; }
           go(bufs.spr, from, n); gl.depthMask(true); }
         gl.activeTexture(gl.TEXTURE0); gl.useProgram(K.pr); };
+      if (S.me) run(1, true);   // (you behind land: drawn first, over the land alone, so a tree or a creature in front, drawn after, covers you: no checker through it)
       run(0);
       gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(u("hmix"), 1);
       go(bufs.water, 0, cnt.water);
       gl.blendFuncSeparate(gl.ONE_MINUS_DST_ALPHA, gl.ONE, gl.ONE_MINUS_DST_ALPHA, gl.ONE); gl.uniform1f(u("hmix"), 0); gl.uniform1f(u("wu"), 1); go(bufs.water, 0, cnt.water); gl.uniform1f(u("wu"), 0);   // (and under what it left half there: whole where nothing is behind it, vox_style_glsl.js)
       gl.depthMask(true); gl.disable(gl.BLEND); run(3);
-      if (S.me) { run(1); if (cnt.model) { gl.uniform1f(u("rd"), 1); go(bufs.land, cnt.main, cnt.model); gl.uniform1f(u("rd"), 0); } } run(2);   // (rd: what stands as boxes south of you and over your feet, again over you: one px in two, in the disc)
+      if (S.me) run(1); run(2);
       if (hr) {   // the hour's light, here and not on a canvas of the page's (not four of them laid on each other every frame, the last cut out by this picture: slow on a phone, and a phone can draw such chains wrong): a wash of the hour's colour where something is drawn, then all of it times the light's picture (the lamps in it)
         const quad = (t, sf, df) => { gl.bindTexture(gl.TEXTURE_2D, t); gl.blendFuncSeparate(sf, df, gl.ZERO, gl.ONE); go(bufs.spr, S.quad, 6); }, one = (t, c, k) => { if (k !== t._k) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([c[0], c[1], c[2], 255])); near(); t._k = k; } };
         gl.useProgram(K.sp); gl.uniform1f(us("xr"), 0); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.activeTexture(gl.TEXTURE1); gl.uniform4fv(us("hwash"), NOWASH);   // (the wash is on every px already, in the shaders: the light's picture takes none)
@@ -231,7 +234,7 @@ const VoxStyle = (() => {
       const wv = W && W.canvas && W.canvas.width && K.wet ? (wup ? [W.x, W.y, W.canvas.width, W.canvas.height] : K.wat.slice(0, 4)) : [0, 0, 0, 0];
       const {rimz, cpx} = windowOf(v);
       const ct = K.cutM && K.cutM.size ? 1 : 0;   // (the land really cut under it, vox_style_land.js: the window paints no section, no strata on its walls: they are the land's own blocks)
-      K.wrim = rimz; let S = SPR.list(v, m, mp, K.lastS); if (!S) { SPR.reset(); S = SPR.list(v, m, mp, K.lastS); if (!S) return K.el; }
+      K.wrim = rimz; let S = SPR.list(v, m, K.lastS); if (!S) { SPR.reset(); S = SPR.list(v, m, K.lastS); if (!S) return K.el; }
       { const fr = cfg.rock ? cfg.rock.from : cfg.levels[1], top = Math.round(v.at[2] - .5 + (v.dep || 0)), cl = (z) => Math.max(cfg.levels[0], Math.min(cfg.levels[1], z)), ws = (lv) => slot("f" + lv + ",0", (px, at, st) => host.paintFront(lv, 0, px, at + (C - cfg.up) * st, st));   // (the window's section: the wall paints of the ground it is cut in, earth and stone (the land's own slots for them): the painter lays their rows over the window's north edge)
         const e = host.paintFront ? ws(cl(Math.min(top, fr - 1))) : 0, r = host.paintFront ? ws(cl(Math.max(top, fr))) : 0; K.sectAt = [(e % SL) * C, (e / SL | 0) * C, (r % SL) * C, (r / SL | 0) * C]; }
       const bd = NOBODY;   // (nobody: a body on the land over the window is not drawn at all, hd.js, so the ground under its feet is not kept one px in two)

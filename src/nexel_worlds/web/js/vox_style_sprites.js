@@ -1,10 +1,10 @@
 // VOX's sprites (vox_style.js draw): what stands and walks, drawn px for px. Their pictures have places in one sheet
 // (shelves), each sent when it is new or changed; this frame's sprites are one list of vertices and its runs.
-//   VoxStyleSprites.create(K) -> {list(v, m, mp, last) -> the frame's list, or null: the sheet is full (reset(), then
+//   VoxStyleSprites.create(K) -> {list(v, m, last) -> the frame's list, or null: the sheet is full (reset(), then
 //     ask again), reset(): every place given again (a lost context, a full sheet)}
 //   K: {projTo, PJ: a place's clip coordinates into PJ (vox_style.js), up: a level's px of paint (cfg.up),
 //       wmap, wrim: the x-ray window's boxes and the level of the land round your hole (a sprite in it is as dim as its floor)}
-//   v: draw's view; m: its matrix; mp: your px (what stands south of you over it is drawn one px in two); last: the
+//   v: draw's view; m: its matrix; last: the
 //   list the last frame drawn (the one not to write into)
 // the sprites' sheet: each canvas has a place in it (shelves), its picture sent there when it is new or changed (canvas._v); full: all places given again
 // a sprite that stands in the window (a body, a chest, a mushroom in your room): as dim as the floor under it (the painter's own numbers for a floor, vox_style_glsl.js: by how deep it lies under the rim, and past 2.5 and 4.5 tiles from you); you: never
@@ -26,7 +26,7 @@ const VoxStyleSprites = (() => {
     function dimOf(s, v) { if (!K.wmap.size) return 1; const b = K.wmap.get(s.tx === undefined ? Math.floor(s.x) + "," + Math.floor(s.y) : s.tx + "," + s.ty); if (!b || s.z < b[0] - 1 || s.z > b[1]) return 1; const D = Math.max(0, Math.min(16, K.wrim - s.z)), pd = Math.hypot(s.x - v.at[0], s.y - v.at[1]); return Math.max(.7, (1 - .025 * Math.min(6, D)) * (1 - .25 * Math.max(0, Math.min(1, (D - 3) / 9)) * (pd < 2.5 ? 0 : pd < 4.5 ? .5 : 1))); }   // (never under .7: it is still read)
     const SB = [new Float32Array(4096), new Float32Array(4096)], ORD = [[], [], [], []], ON = [0, 0, 0, 0], RUN = [[], [], [], []], UPS = [], QX = new Float64Array(4), QY = new Float64Array(4), QZ = new Float64Array(4), BX = new Float64Array(4);
     const S6 = [0, 1, 2, 0, 2, 3], CU = [0, 1, 1, 0], CV = [0, 0, 1, 1], QA = [-1, 1, 1, -1], QB = [1, 1, -1, -1], SR = {d: SB[0], n: 0, runs: RUN, rn: [0, 0, 0, 0], ups: UPS, un: 0, quad: 0, me: null};
-    function list(v, m, mp, last) {
+    function list(v, m, last) {
       // (me: you, standing. Lying in a bed you stand nowhere: nothing is in front of you, #720)
       const RW = v.w, RH = v.h, all = v.sprites || []; let me = null; for (const s of all) if (s.top && !s.lain) { me = s; break; }
       const late = (s) => !!me && (s.ty !== undefined && !s.flat ? s.ty > Math.floor(me.y) : s.y > me.y);
@@ -43,9 +43,9 @@ const VoxStyleSprites = (() => {
         if (s.flat || s.lie) { const lie = !!s.lie;   // (flat: a standing face in the land, its sprite a px of paint an art px of the land, as the land's own fronts; lie: lying on the land at level z, as its own tops: a swimmer's wake on the water)
           for (let c = 0; c < 4; c++) { const i = CU[c] ? w - s.fx : -s.fx; if (lie) projTo(m, s.x + i / C, s.y + (CV[c] ? h - s.fy : -s.fy) / C, s.z); else projTo(m, s.x + i / C, s.y, s.z + (CV[c] ? s.fy - h : s.fy) / up); QX[c] = PJ[0]; QY[c] = PJ[1]; QZ[c] = PJ[2] - (lie ? .0002 : .0004); }
           BX[0] = (QX[0] * .5 + .5) * RW; BX[1] = (.5 - QY[0] * .5) * RH; BX[2] = (QX[2] * .5 + .5) * RW; BX[3] = (.5 - QY[2] * .5) * RH; }
-        const over = mp && s !== me && !s.lie && late(s) && BX[0] < mp[0] + 6 && BX[2] > mp[0] - 6 && BX[1] < mp[1] - 2 && BX[3] > mp[1] - 15, how = s.top ? 1 : 0;
+        const how = s.top ? 1 : 0;
         const r = RUN[g], k = rn[g]; if (k && r[k - 1] === how) r[k - 2] += 6; else { r[k] = n / SV6; r[k + 1] = 6; r[k + 2] = how; rn[g] = k + 3; }   // (runs: first vertex, count, how: three numbers a run)
-        for (let t = 0; t < 6; t++) { const i = S6[t]; d[n++] = QX[i]; d[n++] = QY[i]; d[n++] = QZ[i]; d[n++] = (a.x + CU[i] * a.w) / SW; d[n++] = (a.y + CV[i] * a.h) / SW; d[n++] = s.ghost ? 3 : over ? 2 : 0; d[n++] = dm; d[n++] = s.fade === undefined ? 1 : s.fade; }
+        for (let t = 0; t < 6; t++) { const i = S6[t]; d[n++] = QX[i]; d[n++] = QY[i]; d[n++] = QZ[i]; d[n++] = (a.x + CU[i] * a.w) / SW; d[n++] = (a.y + CV[i] * a.h) / SW; d[n++] = s.ghost ? 3 : 0; d[n++] = dm; d[n++] = s.fade === undefined ? 1 : s.fade; }
       }
       const quad = n / SV6; for (let t = 0; t < 6; t++) { const i = S6[t]; d[n++] = QA[i]; d[n++] = QB[i]; d[n++] = 0; d[n++] = CU[i]; d[n++] = CV[i]; d[n++] = 0; d[n++] = 1; d[n++] = 1; }   // (the last six: the whole picture, for the hour's light)
       for (let g = 0; g < 4; g++) ORD[g].fill(null, ON[g]); UPS.fill(null, un);   // (nothing of an earlier frame held on to)
