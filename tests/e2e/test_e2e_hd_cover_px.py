@@ -21,7 +21,7 @@ def shot(g, mode):
 @pytest.mark.parametrize("name, glyph", [("tree", "T"), ("rock", "M"), ("cow", None), ("chicken", None)])
 def test_you_behind_a_thing_that_stands_are_covered_as_if_not_drawn(browser, server, name, glyph):
     """Where a thing south of you covers you (the px it draws over the land, seen with you left out), the screen shows
-    the thing: the same px as with you not drawn, within the 12 % the leaves' and the creatures' own idle moves change
+    the thing: the same px as with you not drawn, within the 6 % the leaves' and the creatures' own idle moves change
     from one frame to the next. (It showed you through it one px in two: HdLevel.covered, hid 1, and the sprite's
     own hole round you: a fifth of the px.) A state read, not a time: the same picture at 16 ms as at 200 ms frames.
     A bush is not here: its leaves move from frame to frame."""
@@ -40,4 +40,4 @@ def test_you_behind_a_thing_that_stands_are_covered_as_if_not_drawn(browser, ser
     covers, shown = g.js(COUNT)
     g.js("(() => { HdLook.omit = null; return 1; })()")
     tidy(g, x, y)
-    assert covers > 1000 and shown * 8 < covers, f"{name}: {covers} px covered by it, {shown} of them show you through"
+    assert covers > 1000 and shown * 16 < covers, f"{name}: {covers} px covered by it, {shown} of them show you through"
