@@ -61,37 +61,47 @@ def test_an_ore_over_your_room_is_not_seen_from_under_it(browser, server):
     assert not g.errors
 
 
-# each frame, after it is drawn: what stands on the meadow round the room ([what, x, y]) -> [[what, in the window, drawn]...]
-ROUND = """([things]) => { const drawn = new Set(HdLook.stands().map(([x, y]) => x + ',' + y));
-  return things.map(([c, x, y]) => [c, HdLook.win.tiles.some((t) => t[0] === x && t[1] === y), drawn.has(x + ',' + y)]); }"""
+# each frame, after it is drawn: what stands on the meadow round the room ([what, x, y]) and two hens (by id: one over the
+# room, one beside it) -> [[what, its tile in the window, drawn]...]
+ROUND = """([things, hens]) => { const drawn = new Set(HdLook.stands().map(([x, y]) => x + ',' + y)), inW = (x, y) => HdLook.win.tiles.some((t) => t[0] === x && t[1] === y);
+  const out = things.map(([c, x, y]) => [c, inW(x, y), drawn.has(x + ',' + y)]);
+  for (const [c, id] of hens) { const q = ents.get('chicken' + id); out.push(q ? [c, inW(Math.round(q.x), Math.round(q.y)), HdLook.drawnAt(q) !== null] : [c, null, null]); }
+  return out; }"""
 
 
-def test_what_stands_on_the_land_round_your_room_stays_on_it_on_every_frame(browser, server):
+def test_what_stands_on_the_land_round_your_room_stays_on_it_and_a_hen_over_it_is_not_seen_from_under_it(browser, server):
     """#409, the owner: in a hole, "trees, rocks and hens on the cut-away land stay drawn floating over the x-ray"; #716:
     no land is cut away now. A tree and a stone on the meadow (level 4) just north of a room, round its window, not over
     it: you go down into it and out again, and on every frame they are drawn, on their land drawn whole under them (the
-    cut took that land, two levels down, and them with it). Each frame reads what its own picture drew: the same at 16 ms
-    a frame as at 300."""
+    cut took that land, two levels down, and them with it). A hen on the meadow over the room is not drawn on any frame
+    you are in the room with the window open on it (who is up on the land over you is not seen, hd_stands.js); a hen
+    on the meadow beside the room, off the window, is drawn on every frame. Each frame reads what its own picture drew:
+    the same at 16 ms a frame as at 300."""
     g = hd(browser, server)
     x, y = room(g)
     g.stamp(-2, -2, ["T...M"], levels=["4" * 5])                                  # (a tree and a stone on the meadow just north of the room)
+    over = g.rpc("dev_creatures", kind="chicken", dx=1, dy=-1, still=100000)["spawned"]    # (on the meadow over the room)
+    beside = g.rpc("dev_creatures", kind="chicken", dx=-7, dy=0, still=100000)["spawned"]  # (on the meadow west of it, off its window)
     g.rest()
-    things = [["T", x - 2, y - 2], ["M", x + 2, y - 2]]
+    for id_, hx, hy in ((over, x + 1, y - 1), (beside, x - 7, y)):
+        g.until(f"ents.has('chicken{id_}') && Math.round(ents.get('chicken{id_}').x) === {hx} && Math.round(ents.get('chicken{id_}').y) === {hy}", 300)
+    things, hens = [["T", x - 2, y - 2], ["M", x + 2, y - 2]], [["over", over], ["beside", beside]]
     g.rpc("dev_teleport", x=x, y=y + 4, z=4)                                      # (beside it on the meadow: all of it drawn)
     g.arrive()
     g.until("HdLook.win.a === 0 && !HdLook.busy", 600)
     g.rest()
-    first = g.js(ROUND, [things])
+    first = g.js(ROUND, [things, hens])
     assert all(r[2] for r in first), "on the meadow, not all of it drawn: " + json.dumps(first)
-    g.js("([a]) => { window._oc = []; const f0 = window._f0 = frame; frame = function (now) { f0(now); if (HdLook.live) window._oc.push([HdLook.level[1], HdLook.win.a, (" + ROUND + ")(a)]); }; return 1; }", [[things]])
+    g.js("([a]) => { window._oc = []; const f0 = window._f0 = frame; frame = function (now) { f0(now); if (HdLook.live) window._oc.push([HdLook.level[1], HdLook.win.a, (" + ROUND + ")(a)]); }; return 1; }", [[things, hens]])
     inside(g, x, y)                                                               # (down into the room: the window open on it)
     g.rpc("dev_teleport", x=x, y=y + 4, z=4)                                      # (out onto the meadow again)
     g.arrive()
     g.until("HdLook.win.a === 0 && !HdLook.busy", 600)
     g.rest()
     rec = g.js("(() => { frame = window._f0; return window._oc; })()")
+    g.rpc("dev_creatures", clear=40)                                            # (its hens stood still: no later test's page is told of them)
     under = [f for f in rec if f[0] == 1 and f[1] == 1]
     assert under, f"the window never open on the room: {len(rec)} frames, last {json.dumps(rec[-1:])}"
-    bad = [f for f in rec if any(r[1] or not r[2] for r in f[2])]
-    assert not bad, f"{len(bad)} of {len(rec)} frames with a thing round the room in the window or not drawn ([your level, window, [[what, in it, drawn]...]]): " + json.dumps(bad[:8])
+    bad = [f for f in rec if any((r[0] != "over" and (r[1] or not r[2])) or (r[0] == "over" and f[0] == 1 and f[1] == 1 and (not r[1] or r[2])) for r in f[2])]
+    assert not bad, f"{len(bad)} of {len(rec)} frames with what is round the room in the window or not drawn, or the hen over it drawn from under it ([your level, window, [[what, in it, drawn]...]]): " + json.dumps(bad[:8])
     assert not g.errors
