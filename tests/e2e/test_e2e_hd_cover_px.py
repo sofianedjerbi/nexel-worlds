@@ -11,7 +11,10 @@ OMIT = {"all": "null", "nocat": "(s) => !!s.top", "bare": "(s) => !!s.top || !!s
 # the screen as the game shows it (px of the game's canvas over the world's), kept by mode; compared in the page, never sent out
 SHOT = "(m) => { const d = HdView.read(0, 0, document.getElementById('c').width, document.getElementById('c').height).data, o = new Int32Array(d.length / 4); for (let i = 0; i < o.length; i++) o[i] = d[i * 4] << 16 | d[i * 4 + 1] << 8 | d[i * 4 + 2]; (window.__s = window.__s || {})[m] = o; return o.length; }"
 # the px the thing draws over the land (you not there), and of them those where you change the picture by more than the hour's light does (90 in all three channels)
-COUNT = "(() => { const far = (p, q) => Math.abs((p >> 16) - (q >> 16)) + Math.abs((p >> 8 & 255) - (q >> 8 & 255)) + Math.abs((p & 255) - (q & 255)) > 90, a = __s.all, n = __s.nocat, b = __s.bare; let covers = 0, shown = 0, at = []; for (let i = 0; i < a.length; i++) if (n[i] !== b[i]) { covers++; if (far(a[i], n[i])) { shown++; if (at.length < 6) at.push(i % document.getElementById('c').width + ',' + (i / document.getElementById('c').width | 0)); } } return [covers, shown, at.join(' ')]; })()"
+_COUNT = ("(() => { const far = (p, q) => Math.abs((p >> 16) - (q >> 16)) + Math.abs((p >> 8 & 255) - (q >> 8 & 255)) + Math.abs((p & 255) - (q & 255)) > 90, a = __s.all, n = __s.nocat, b = __s.bare, W = document.getElementById('c').width; "
+          "let covers = 0, shown = 0, at = [], box = [1e9, 1e9, -1, -1]; for (let i = 0; i < a.length; i++) if (WHERE) { covers++; if (far(a[i], n[i])) { shown++; const X = i % W, Y = i / W | 0; if (at.length < 6) at.push(X + ',' + Y); "
+          "box[0] = Math.min(box[0], X); box[1] = Math.min(box[1], Y); box[2] = Math.max(box[2], X); box[3] = Math.max(box[3], Y); } } return [covers, shown, at.join(' ') + ' in box ' + box.join(',')]; })()")
+COUNT = _COUNT.replace("WHERE", "n[i] !== b[i]")
 
 
 def shot(g, mode):
@@ -22,7 +25,7 @@ def shot(g, mode):
 
 
 # you: the px where you change the picture by more than the hour's light does (what you show of yourself, through whatever is south of you)
-YOU = COUNT.replace("if (n[i] !== b[i]) { covers++; if (far(a[i], n[i])) { shown++; if (at.length < 6) at.push(i % document.getElementById('c').width + ',' + (i / document.getElementById('c').width | 0)); } }", "{ covers++; if (far(a[i], n[i])) { shown++; if (at.length < 6) at.push(i % document.getElementById('c').width + ',' + (i / document.getElementById('c').width | 0)); } }")
+YOU = _COUNT.replace("WHERE", "true")
 
 
 # another player at rest on a tile, as the game knows it: the glide is done (drawn place = the server's tile), nothing walking, no hop or fall left, landed (feet on the ground), the standing pose.
@@ -38,10 +41,13 @@ def look(g, place, count=COUNT):
     g.js("(() => { HdLook.freeze = performance.now(); return 1; })()")
     place()
     g.rest()
+    drawn = ""
     for mode in OMIT:
         shot(g, mode)
+        if mode == "all":
+            drawn = g.js(DRAWN)      # (what stood there with nothing left out: a red names the sprites, their place and picture)
     got = g.js(count)
-    got.append(g.js(DRAWN))      # (what stood there at the end of the shots: a red names the sprites, their place and picture)
+    got.append(drawn)
     g.js("(() => { HdLook.omit = null; HdLook.freeze = undefined; return 1; })()")
     return got
 
