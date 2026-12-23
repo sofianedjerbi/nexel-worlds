@@ -100,6 +100,17 @@ class Pages:
         self.made.append(ctx)
         return ctx
 
+    def lock_lost(self):
+        """What a page of the test said when its world's ticks left lockstep (clock.py STEP `lost`), or None."""
+        for p in self.made:
+            try:
+                said = None if p.is_closed() else p.evaluate("window.__lockLost || null")
+            except Exception:  # noqa: BLE001 - a context, or a page gone
+                said = None
+            if said:
+                return said
+        return None
+
     def shut(self, failed=False):
         """Every page and context the test made and left open (photographed first if the test failed: SHOTS)."""
         global quiet

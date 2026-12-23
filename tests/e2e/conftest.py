@@ -232,14 +232,18 @@ def pace(request):
             _world_pace[url] = clock.now
         clock.tell_world(url, {"op": "dev_seed", "seed": clock.seed})   # (its world's chances from its own seed)
     yield
+    lost = None
     if "browser" in request.fixturenames:                 # (a page left open is a player left awake in the next test's world: pages.py)
         rep = getattr(request.node, "rep_call", None)
+        lost = request.getfixturevalue("browser").lock_lost() if clock.step and clock.LOCKSTEP else None   # (its world off lockstep: clock.py)
         request.getfixturevalue("browser").shut(failed=bool(rep and rep.failed))
     if clock.step and "server" in request.fixturenames:  # (a stepped page set the world's pace to its own, 0.15 on a slow runner: unknown now, so the
         _world_pace[request.getfixturevalue("server")] = None   # next test sets it whatever its pace, 1 too: dropped, it read as 1 and a test at 1 kept 0.15)
         if clock.LOCKSTEP:                                # (and the world let go of its driver now, not when the server hears its page shut: a
             clock.let_go(request.getfixturevalue("server"))   # realtime test next would start on a world still waiting for a page's ticks)
     clock.now, clock.step = 1.0, False
+    if lost:                                              # (after the world is let go and the clock set back: the next test starts clean)
+        pytest.fail(f"{request.node.nodeid}: its world's ticks left lockstep, the page ran on the wall's clock: {lost}", pytrace=False)
 
 
 @pytest.fixture
