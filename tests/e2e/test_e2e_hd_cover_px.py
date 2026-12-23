@@ -97,3 +97,27 @@ def test_you_behind_a_house_wall_are_shown_through_it_as_on_main(browser, server
     _, shown, at, _d = look(g, lambda: g.stamp(0, 1, ["W"]), YOU)
     tidy(g, x, y)
     assert shown > 20, f"wall: {shown} px of you show through it ({at})"
+
+
+@pytest.mark.parametrize("name", ["cow", "torch"])
+def test_you_in_a_cave_with_the_window_open_are_covered_by_what_stands_south_of_you(browser, server, name):
+    """In a room under a hill the land's window is open on you (HdLook.win.a 1). A cow, or a torch, stands south of
+    you in it: the px it draws are its own, nothing of you through them (the pass that draws you with the window open,
+    hd 2, drew you whole over them). A state read, not a time: the window open and settled is the state waited on."""
+    g = hd(browser, server)
+    calm(g)
+    g.js("setOpt('shadows', 0)")
+    x, y = g.pos()
+    g.stamp(3, -1, ["..."] * 3, levels=["000"] * 3, roofs=["444"] * 3)      # a room 3 x 3 under a hill four high, east of you
+    g.rpc("dev_teleport", x=x + 4, y=y - 1, z=0)                              # its north middle: a tile south of you is in the room too
+    g.until("HdLook.win.a === 1 && HdLook.win.n > 4 && !HdLook.busy")
+    me = g.pos()
+    if name == "torch":
+        g.give(torch=1)
+        place = lambda: g.act("place", dir="S", item="torch")
+    else:
+        place = lambda: g.spawn("cow", 0, 1, still=100000)
+    covers, shown, at, drawn = look(g, place)
+    state = g.js("JSON.stringify({a: HdLook.win.a, n: HdLook.win.n, pitch: HdLook.cam.pitch, level: HdLook.level, me: myPos()})")
+    tidy(g, x, y)
+    assert covers > 0 and shown == 0, f"cave {name}: {covers} px covered by it, {shown} of them show you through (first px {at}; drawn: {drawn}; window: {state}; you were at {me})"
