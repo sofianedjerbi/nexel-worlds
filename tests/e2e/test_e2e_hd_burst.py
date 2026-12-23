@@ -12,7 +12,7 @@ REC = """(() => { const c = document.createElement('canvas'), q = c.getContext('
   const f = () => { const el = document.getElementById('hd'); if (el && el.width) { if (c.width !== el.width) { c.width = el.width; c.height = el.height; prev = null; } q.drawImage(el, 0, 0);
       const d = q.getImageData(0, 0, c.width, c.height).data, n = c.width * c.height, lum = new Uint8Array(n); let s = 0, big = 0;
       for (let i = 0; i < n; i++) { const l = (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10; lum[i] = l; s += l; if (prev && Math.abs(l - prev[i]) > 28) big++; }
-      __r.push([s / n, big / n, HdLook.cam.pitch, myPos().x, performance.now()]); prev = lum; }
+      __r.push([s / n, big / n, HdLook.cam.pitch, myPos().x, performance.now(), [HdLook.win.a, HdLook.win.n, JSON.stringify(HdLook.cam), HdLook.hid, HdLook.why, HdLook.fresh, myPos().y, HdLook.level[0]].join(' ')]); prev = lum; }
     if (__on) requestAnimationFrame(f); }; requestAnimationFrame(f); return 1; })()"""
 CUT = "([x0, x1, y0, y1]) => { const o = {}; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const c = HdLook.winAt(x, y); if (c) o[x + ',' + y] = c.join(); } return o; }"   # (the window's tiles: floor, ceiling)
 
@@ -61,6 +61,10 @@ def test_walking_a_stair_and_dropping_into_the_room_at_its_foot_the_window_stays
     shares = sorted(b[1] for b, a in steady)
     scroll = shares[len(shares) * 9 // 10]
     worst = max(steady, key=lambda v: v[0][1])
-    assert worst[0][1] <= max(.12, 2.2 * scroll), (worst[0], scroll)       # (the drop was .24 against a scroll of .07)
+    i = r.index(worst[0])
+    # (a red names the worst frame and the two round it: [mean light, share jumped, pitch, x, ms, 'window open 0..1, window boxes, camera, hid, why drawn again, drawn, y, level'])
+    around = " | ".join(str([round(v, 3) if isinstance(v, float) else v for v in f]) for f in r[max(0, i - 1):i + 2])
+    assert worst[0][1] <= max(.12, 2.2 * scroll), f"{worst[0][:5]}, scroll {scroll}: {around}"       # (the drop was .24 against a scroll of .07)
+    assert 0, f"MAIN's worst frame (a draft: red on purpose): {worst[0][:5]}, scroll {scroll}: {around}"
     light = max(abs(b[0] - a[0]) * 1000 / 60 / max(1000 / 60, b[4] - a[4]) for b, a in steady)   # (a step of the mean light a 60th of a second: the light eases over a third of a second, and a slow frame holds more of it)
     assert light < 2.4, light                                              # (it was 5.0 in one frame; 2.21 since a wall under sea level is the earth of the levels over it, 3 % lighter: tiles.js deepTone)
