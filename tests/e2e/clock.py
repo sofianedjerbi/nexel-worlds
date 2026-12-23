@@ -95,7 +95,9 @@ STEP = """(() => { if (window.__step) return; window.__step = 1;
   // closed or another took it) or is ahead of it with no dev_time or dev_skip of the test's behind it (window.__jumped,
   // game.py rpc) ticks on the wall's clock: the page goes on with it, and the test fails at its end, by name
   // (conftest.py), with both sides' state. (It re-anchored and ran on: two ticks a frame, a walk six tiles in one)
-  const lost = (why, world) => { if (!window.__lockLost) window.__lockLost = `${why}: world ${JSON.stringify(world)}; page ${JSON.stringify({...drive, T, tick: typeof clock === "object" ? clock.tick : null})}`; };
+  // (the first sign kept, and the world's first refusal after it: who holds the ticks and how they were lost, the server's side)
+  const lost = (why, world) => { const said = `${why}: world ${JSON.stringify(world)}; page ${JSON.stringify({...drive, T, tick: typeof clock === "object" ? clock.tick : null})}`, was = window.__lockLost;
+    if (!was) window.__lockLost = said; else if (world.error && !was.includes('"error"')) window.__lockLost = `${was}; then ${said}`; };
   const ahead = (tick, world) => { if (window.__jumped) window.__jumped = false; else lost(`the world at tick ${tick}, ahead of the page's ask (${drive.asked}) with no dev_time or dev_skip`, world); };
   const ask = () => { const to = drive.asked; drive.sent = pn(); rpc("dev_step", {to}).then((r) => { if (drive && r && r.ok === false) lost(`the world refused tick ${to}: ${r.error}`, r);
     if (!drive || drive.asked !== to || !r || !(r.tick >= to)) return;

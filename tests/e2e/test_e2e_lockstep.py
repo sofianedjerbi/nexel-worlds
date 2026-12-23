@@ -12,7 +12,7 @@ def test_a_world_let_go_under_its_page_is_said_never_followed_in_silence(game, s
     g = game
     assert g.js("!!window.__lockstepState && !window.__lockLost"), g.js("window.__lockstepState ? __lockstepState() : null")
     clock.let_go(server)                                                                     # (the world back on the wall's clock, its page still asking)
-    g.until("!!window.__lockLost")
+    g.until("(window.__lockLost || \"\").includes(\"not_driver\")")                         # (a world ahead may be seen first: its refusal comes after it)
     said = g.js("window.__lockLost")
     assert "refused" in said and "not_driver" in said and "let go by force" in said, said    # who has the ticks, and how they were lost
     clock.drive(g)                                                                           # (this test's own let-go: the page drives again ...)
