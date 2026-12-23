@@ -192,14 +192,11 @@ const VoxStyle = (() => {
       gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(u("hmix"), 0);
       // the sprites: px for px, their foot snapped to a whole px (you are never lost: under the land the window is on you, behind it you show through it)
       gl.bindBuffer(gl.ARRAY_BUFFER, bufs.spr.buf); gl.bufferData(gl.ARRAY_BUFFER, S.d, gl.STREAM_DRAW, 0, S.n);   // (its first S.n numbers: the buffer is kept, and longer)
-      const run = (g, early) => { const R = S.runs[g], rn = S.rn[g]; if (!rn) return; gl.useProgram(K.sp); gl.uniform1f(us("xr"), g === 1 ? 0 : K.wxr); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, K.atx);
+      const run = (g) => { const R = S.runs[g], rn = S.rn[g]; if (!rn) return; gl.useProgram(K.sp); gl.uniform1f(us("xr"), g === 1 ? 0 : K.wxr); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, K.atx);
         for (let ri = 0; ri < rn; ri += 3) { const from = R[ri], n = R[ri + 1], how = R[ri + 2];
-          if (early && how !== 1) continue;
-          if (how === 1 && v.hid !== 0 && early) { gl.depthMask(false); gl.depthFunc(gl.GREATER); gl.uniform1f(us("hid"), K.wxr > 0 ? 2 : v.behind > 0 ? 0 : v.hid === 3 ? 3 : 1);   /* (3: any of you behind land under the open sky, not hidden: your outline through it, the land in front whole, #359) */ go(bufs.spr, from, n); gl.uniform1f(us("hid"), 0); gl.depthFunc(gl.LEQUAL); }   // (YOU ARE BEHIND what is in front of you: where land hides you (a hill, a wall, a cliff: whatever the window is not on) one px in two of you, a little dimmer, the land's px between them; the rest of you whole. Not all of you over everything: behind a wall you would stand on it)
-          if (early) { gl.depthMask(true); continue; }
+          if (how === 1 && v.hid !== 0) { gl.depthMask(false); gl.depthFunc(gl.GREATER); gl.uniform1f(us("hid"), K.wxr > 0 ? 2 : v.behind > 0 ? 0 : v.hid === 3 ? 3 : 1);   /* (3: any of you behind land under the open sky, not hidden: your outline through it, the land in front whole, #359) */ go(bufs.spr, from, n); gl.uniform1f(us("hid"), 0); gl.depthFunc(gl.LEQUAL); }   // (YOU ARE BEHIND what is in front of you: where land hides you (a hill, a wall, a cliff: whatever the window is not on) one px in two of you, a little dimmer, the land's px between them; the rest of you whole. Not all of you over everything: behind a wall you would stand on it)
           go(bufs.spr, from, n); gl.depthMask(true); }
         gl.activeTexture(gl.TEXTURE0); gl.useProgram(K.pr); };
-      if (S.me) run(1, true);   // (you behind land, window open or shut: drawn first, over the land alone, so a tree or a creature in front, drawn after, covers you: no checker through it)
       run(0);
       gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(u("hmix"), 1);
       go(bufs.water, 0, cnt.water);
