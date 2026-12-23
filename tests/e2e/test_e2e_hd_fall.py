@@ -110,4 +110,4 @@ def test_a_tree_in_front_of_you_is_whole_and_none_of_you_shows_through_it(browse
     g.stamp(0, 1, ["T"])
     g.rest()
     seen = g.js("HdLook.catSeen()")
-    assert seen < .3, seen                                              # (the tree whole, none of you through it: under .3; a hole in the tree showed you: .3 and up)
+    assert seen == 0, seen   # (the tree whole, none of you through it: CI measured exactly 0; any px of you seen is a hole in the tree)

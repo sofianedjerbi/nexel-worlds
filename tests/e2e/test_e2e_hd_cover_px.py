@@ -1,4 +1,6 @@
 """Behind a tree, a rock or a creature you are simply covered: no outline, no checker (#729)."""
+import json
+
 import pytest
 from conftest import open_game
 from test_e2e_hd_behind import calm, tidy
@@ -23,8 +25,10 @@ def shot(g, mode):
 YOU = COUNT.replace("if (n[i] !== b[i]) { covers++; if (far(a[i], n[i])) { shown++; if (at.length < 6) at.push(i % document.getElementById('c').width + ',' + (i / document.getElementById('c').width | 0)); } }", "{ covers++; if (far(a[i], n[i])) { shown++; if (at.length < 6) at.push(i % document.getElementById('c').width + ',' + (i / document.getElementById('c').width | 0)); } }")
 
 
-# what is drawn of everyone but you, as one string (where each stands and its picture's hash): the same on four frames running = nothing of them still moves (a player that was put there glides, hops and settles)
-SETTLED = "(() => { const L = (HdLook.seen && HdLook.seen.list) || [], sig = L.filter((s) => !s.top).map((s) => [s.x, s.y, s.z, s.canvas._h].join()).join(';'), w = window.__still || (window.__still = {sig: '', n: 0}); w.n = sig === w.sig ? w.n + 1 : 0; w.sig = sig; return w.n >= 4; })()"
+# another player at rest on a tile, as the game knows it: the glide is done (drawn place = the server's tile), nothing walking, no hop or fall left, landed (feet on the ground), the standing pose.
+# (Its idle clock is HdLook.freeze's: look() holds it before the player is put there.)
+AT_REST = """(([name, x, y]) => { const q = [...ents.values()].find((p) => p.e && p.e.name === name); if (!q) return false; const b = BodyPlace.of(q);
+  return q.x === q.tx && q.y === q.ty && q.tx === x && q.ty === y && !q.walking && b.mode === 'walk' && !b.air && !b.pose && !b.fall && b.up === 0 && b.z === b.ground; })"""
 DRAWN = "(() => ((HdLook.seen && HdLook.seen.list) || []).filter((s) => !s.top).map((s) => [s.x, s.y, s.z, s.canvas._h, !!s.d, s.tx].join()).join(' | '))()"
 
 
@@ -33,7 +37,7 @@ def look(g, place, count=COUNT):
     and a creature's idle read), and (px it covers, of them px where you show through)."""
     g.js("(() => { HdLook.freeze = performance.now(); return 1; })()")
     place()
-    g.rest(); g.js("(() => { window.__still = null; return 1; })()"); g.until(SETTLED)
+    g.rest()
     for mode in OMIT:
         shot(g, mode)
     got = g.js(count)
@@ -69,7 +73,7 @@ def test_you_behind_another_player_are_covered_as_if_not_drawn(browser, server):
     try:
         def place():
             other.rpc("dev_teleport", x=x, y=y + 1)
-            g.until(f"[...ents.values()].some((p) => p.e && p.e.name === {other.name!r} && p.y === {y + 1})")
+            g.until(f"({AT_REST})({json.dumps([other.name, x, y + 1])})")      # (the exact state, not a count of frames: whatever the frames' length)
         covers, shown, at, drawn = look(g, place)
     finally:
         other.page.close()
