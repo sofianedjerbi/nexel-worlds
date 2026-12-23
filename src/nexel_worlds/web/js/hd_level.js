@@ -126,6 +126,6 @@ const HdLevel = (() => {
   const hides = (tx, ty, L, k, px = 0, part = 1) => over(tx, ty, L, k) >= part - px / 16;   // (part: how much of you hidden is enough: all of you, or a quarter where the eye looks down no steeper, hd.js PART)
   const {veils, wall, wallAt} = HdLevelWall({topAt});
   const {drawsOf} = HdLevelDraws;
-  const {cut, body} = HdLevelPx;
-  return {track, aim, south, foot, DRAW_AT, own, over, front, hides, behind, veils, wall, wallAt, cut, body, drawsOf, get place() { return place; }, get cover() { return cov; }, coverOf: cover};
+  const {cut, body, covered} = HdLevelPx;
+  return {track, aim, south, foot, DRAW_AT, own, over, front, hides, behind, covered, veils, wall, wallAt, cut, body, drawsOf, get place() { return place; }, get cover() { return cov; }, coverOf: cover};
 })();
