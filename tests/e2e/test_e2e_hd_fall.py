@@ -105,9 +105,9 @@ def test_with_frames_of_any_length_the_eye_comes_to_you_and_never_past_and_the_w
     assert g.js("HdLook.level")[:3] == [z - 14, z - 14, z - 14] and g.js("HdLook.catSeen()") > .8
 
 
-def test_a_tree_in_front_of_you_is_one_px_in_two_round_you(browser, server):
+def test_a_tree_in_front_of_you_is_whole_and_none_of_you_shows_through_it(browser, server):
     g = hd(browser, server)
     g.stamp(0, 1, ["T"])
     g.rest()
     seen = g.js("HdLook.catSeen()")
-    assert .3 < seen < .9, seen                                         # (a whole hole in the tree showed all of you: 1; the tree whole: under .3)
+    assert seen < .3, seen                                              # (the tree whole, none of you through it: under .3; a hole in the tree showed you: .3 and up)

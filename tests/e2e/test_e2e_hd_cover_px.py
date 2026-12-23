@@ -23,15 +23,21 @@ def shot(g, mode):
 YOU = COUNT.replace("if (n[i] !== b[i]) { covers++; if (far(a[i], n[i])) { shown++; if (at.length < 6) at.push(i % document.getElementById('c').width + ',' + (i / document.getElementById('c').width | 0)); } }", "{ covers++; if (far(a[i], n[i])) { shown++; if (at.length < 6) at.push(i % document.getElementById('c').width + ',' + (i / document.getElementById('c').width | 0)); } }")
 
 
+# what is drawn of everyone but you, as one string (where each stands and its picture's hash): the same on four frames running = nothing of them still moves (a player that was put there glides, hops and settles)
+SETTLED = "(() => { const L = (HdLook.seen && HdLook.seen.list) || [], sig = L.filter((s) => !s.top).map((s) => [s.x, s.y, s.z, s.canvas._h].join()).join(';'), w = window.__still || (window.__still = {sig: '', n: 0}); w.n = sig === w.sig ? w.n + 1 : 0; w.sig = sig; return w.n >= 4; })()"
+DRAWN = "(() => ((HdLook.seen && HdLook.seen.list) || []).filter((s) => !s.top).map((s) => [s.x, s.y, s.z, s.canvas._h, !!s.d, s.tx].join()).join(' | '))()"
+
+
 def look(g, place, count=COUNT):
     """The three pictures (all, you left out, you and what stands left out) with the stands' own moves held (HdLook.freeze: the clock a thing's sway
     and a creature's idle read), and (px it covers, of them px where you show through)."""
     g.js("(() => { HdLook.freeze = performance.now(); return 1; })()")
     place()
-    g.rest(); g.frames(3)
+    g.rest(); g.js("(() => { window.__still = null; return 1; })()"); g.until(SETTLED)
     for mode in OMIT:
         shot(g, mode)
     got = g.js(count)
+    got.append(g.js(DRAWN))      # (what stood there at the end of the shots: a red names the sprites, their place and picture)
     g.js("(() => { HdLook.omit = null; HdLook.freeze = undefined; return 1; })()")
     return got
 
@@ -52,9 +58,9 @@ def test_you_behind_a_thing_that_stands_are_covered_as_if_not_drawn(browser, ser
     the sprite's own hole round you: a fifth of the px.) The thing's own moves are held (HdLook.freeze), so the two
     pictures differ only by you. A state read, not a time: the same picture at 16 ms as at 200 ms frames."""
     g, x, y = set_up(browser, server)
-    covers, shown, at = look(g, (lambda: g.stamp(0, 1, [glyph])) if glyph else (lambda: g.spawn(name, 0, 1, still=100000)))
+    covers, shown, at, drawn = look(g, (lambda: g.stamp(0, 1, [glyph])) if glyph else (lambda: g.spawn(name, 0, 1, still=100000)))
     tidy(g, x, y)
-    assert covers > 1000 and shown == 0, f"{name}: {covers} px covered by it, {shown} of them show you through (first px {at})"
+    assert covers > 1000 and shown == 0, f"{name}: {covers} px covered by it, {shown} of them show you through (first px {at}; drawn: {drawn})"
 
 
 def test_you_behind_another_player_are_covered_as_if_not_drawn(browser, server):
@@ -64,26 +70,26 @@ def test_you_behind_another_player_are_covered_as_if_not_drawn(browser, server):
         def place():
             other.rpc("dev_teleport", x=x, y=y + 1)
             g.until(f"[...ents.values()].some((p) => p.e && p.e.name === {other.name!r} && p.y === {y + 1})")
-        covers, shown, at = look(g, place)
+        covers, shown, at, drawn = look(g, place)
     finally:
         other.page.close()
     tidy(g, x, y)
-    assert covers > 1000 and shown == 0, f"another player: {covers} px covered by them, {shown} of them show you through (first px {at})"
+    assert covers > 1000 and shown == 0, f"another player: {covers} px covered by them, {shown} of them show you through (first px {at}; drawn: {drawn})"
 
 
 def test_you_behind_land_and_a_tree_on_it_show_nothing_through_the_tree(browser, server):
     """The land hides you (your outline shows through it, #376) and a tree stands in front, on the land: the tree's own px
     are the tree's, nothing of you in them."""
     g, x, y = set_up(browser, server)
-    covers, shown, at = look(g, lambda: g.stamp(0, 1, ["T"], levels=["1"]))
+    covers, shown, at, drawn = look(g, lambda: g.stamp(0, 1, ["T"], levels=["1"]))
     tidy(g, x, y)
-    assert covers > 1000 and shown == 0, f"tree on land: {covers} px covered by it, {shown} of them show you through (first px {at})"
+    assert covers > 1000 and shown == 0, f"tree on land: {covers} px covered by it, {shown} of them show you through (first px {at}; drawn: {drawn})"
 
 
 def test_you_behind_a_house_wall_are_shown_through_it_as_on_main(browser, server):
     """What stands as boxes (walls, fences, roofs) is not part of #729's first change: behind a wall you show through it
     as before (the disc of checker round you, hd_things.js). The house's own look is the owner's pick (#729, 2nd part)."""
     g, x, y = set_up(browser, server)
-    _, shown, at = look(g, lambda: g.stamp(0, 1, ["W"]), YOU)
+    _, shown, at, _d = look(g, lambda: g.stamp(0, 1, ["W"]), YOU)
     tidy(g, x, y)
     assert shown > 20, f"wall: {shown} px of you show through it ({at})"
