@@ -54,7 +54,7 @@ def test_in_a_dip_a_level_deep_the_eye_comes_back_to_its_pitch_after_a_moment_of
     """A dip a level deep hides .64 of you (its rim over your legs): no tilt (hd.js MOST). Once the eye looked from above,
     the hole's lower bar (PART, a quarter of you) held it there: one frame of cover in the dip (land coming in round you, a
     roof for a moment) and the eye stayed at 58 for as long as you stood in it (test_e2e_build_aim dip-11: 58 where 37).
-    A dip a level deep is no hole, nor is one at a wall's foot (land three levels up north of you, north=3): a hole is come into
+    A moment of cover makes no hole, in a dip or at a wall's foot (land three levels up north of you, north=3): a hole is come into
     where the land hides you (MOST) or a roof covers you, never by the eye's tilt alone. When the cover goes, the eye comes back
     to the surface's pitch. (Two levels deep all round, the land hides 1.64 of you: the eye looks from above whatever came before.)"""
     g = hd(browser, server)
