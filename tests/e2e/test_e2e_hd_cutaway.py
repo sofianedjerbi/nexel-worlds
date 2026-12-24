@@ -111,7 +111,7 @@ def test_what_stands_on_the_land_round_your_room_stays_on_it_and_a_hen_over_it_i
     g.rpc("dev_creatures", clear=40)                                            # (its hens stood still: no later test's page is told of them)
     under = [f for f in rec if f[0] == 1 and f[1] == 1]
     assert under, f"the window never open on the room: {len(rec)} frames, last {json.dumps(rec[-1:])}"
-    bad = [f for f in rec if any((r[0] != "over" and (r[1] or not r[2])) or (r[0] == "over" and f[0] == 1 and f[1] == 1 and (not r[1] or r[2])) for r in f[2])]
+    bad = [f for f in rec if any((r[0] != "over" and (r[1] or not r[2])) or (r[0] == "over" and f[1] > 0 and (not r[1] or r[2])) for r in f[2])]   # (every frame the window is open, in and out: the mask is whole from its first)
     assert not bad, f"{len(bad)} of {len(rec)} frames with what is round the room in the window or not drawn, or the hen over it drawn from under it ([your level, window, [[what, in it, drawn]...]]): " + json.dumps(bad[:8])
     assert not g.errors
 
@@ -119,8 +119,8 @@ def test_what_stands_on_the_land_round_your_room_stays_on_it_and_a_hen_over_it_i
 def test_a_tree_and_a_hen_on_the_land_over_your_room_are_not_in_its_window(browser, server):
     """The one x-ray (the owner, #716 and #729): what stands on the blocks the window sees through is hidden WHOLLY, never
     one px in two of it nor of the ground under it. A tree and a hen on the meadow over the room: drawn from the meadow;
-    from in the room, the window open on that meadow, neither is drawn on any frame (each frame reads what its own
-    picture drew: the same at 16 ms a frame as at 300); out again, both are."""
+    on every frame the window is open, going in and coming out, from its first frame to its last, neither is drawn
+    (each frame reads what its own picture drew: the same at 16 ms a frame as at 300); with it shut again, both are."""
     g = hd(browser, server)
     g.hour(.3, still=True)
     x, y = room(g)
@@ -134,19 +134,18 @@ def test_a_tree_and_a_hen_on_the_land_over_your_room_are_not_in_its_window(brows
     g.rest()
     first = g.js(ROUND, a)
     assert all(r[2] for r in first), "on the meadow, not all of it drawn: " + json.dumps(first)
-    inside(g, x, y)
     g.js("([a]) => { window._oc = []; const f0 = window._f0 = frame; frame = function (now) { f0(now); if (HdLook.live) window._oc.push([HdLook.level[1], HdLook.win.a, (" + ROUND + ")(a)]); }; return 1; }", [a])
-    g.rest()
-    rec = g.js("(() => { frame = window._f0; return window._oc; })()")
+    inside(g, x, y)                                                               # (down into the room: the window opens on the meadow)
     now = g.js(ROUND, a)
-    g.rpc("dev_teleport", x=x, y=y + 4, z=4)                                      # (out again: both drawn)
+    g.rpc("dev_teleport", x=x, y=y + 4, z=4)                                      # (out again: the window shuts, both drawn)
     g.arrive()
     g.until("HdLook.win.a === 0 && !HdLook.busy", 600)
     g.rest()
+    rec = g.js("(() => { frame = window._f0; return window._oc; })()")
     after = g.js(ROUND, a)
     g.rpc("dev_creatures", clear=40)
     assert all(r[1] for r in now), "in the room, the window not open on the meadow they stand on: " + json.dumps(now)
-    bad = [f for f in rec if f[1] == 1 and any(r[2] for r in f[2])]
-    assert rec and not bad, f"{len(bad)} of {len(rec)} frames in the room with the tree or the hen over it drawn ([your level, window, [[what, in it, drawn]...]]): " + json.dumps(bad[:4])
+    bad = [f for f in rec if f[1] > 0 and any(r[2] for r in f[2])]               # (every frame the window is open, from its first to its last: the mask is whole from its first, and so is what it hides)
+    assert any(f[1] > 0 for f in rec) and not bad, f"{len(bad)} of {len(rec)} frames with the window open and the tree or the hen over it drawn ([your level, window, [[what, in it, drawn]...]]): " + json.dumps(bad[:4])
     assert all(r[2] for r in after), "out again, not all of it drawn: " + json.dumps(after)
     assert not g.errors
