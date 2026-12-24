@@ -30,7 +30,7 @@ const VoxWinGLSL = (() => {   // (the window's shaders: the mask's (MV, MF) and 
 const VoxStyleWin = (() => {
   const H = VoxStyleGLSL.H, VB = 4 * Float32Array.BYTES_PER_ELEMENT;   // (VB: a vertex's bytes: x, y, z and its rank: a floor 0, a wall or top 1)
   const {MV, MF, BV, BF} = VoxWinGLSL;
-  function create(gl) {
+  function create(gl, unit = 4) {   // (unit: the texture unit the mask is left on: 4 for your space, 5 for the one it was before a change of kind: vox_style.js K.W2)
     const prog = (vs, fs) => { const p = gl.createProgram(); for (const [ty, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const sh = gl.createShader(ty); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); gl.attachShader(p, sh); } gl.bindAttribLocation(p, 0, "p"); gl.bindAttribLocation(p, 1, "s"); gl.linkProgram(p); return p; };
     const mp = prog(MV, MF), bp = prog(BV, BF), U = {}, u = (p, n) => U[n] || (U[n] = gl.getUniformLocation(p, n));
     const buf = gl.createBuffer(), vao = gl.createVertexArray(), fb = gl.createFramebuffer(), tx = gl.createTexture(), rb = gl.createRenderbuffer();
@@ -50,7 +50,7 @@ const VoxStyleWin = (() => {
       gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW);
     }
     function pass(m, ctr, bend, W, Hh) {
-      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, tx); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tx); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
       if (W !== w || Hh !== h) { w = W; h = Hh; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); for (const a of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, a, gl.NEAREST);
         gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb); }

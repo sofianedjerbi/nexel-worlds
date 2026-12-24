@@ -5,7 +5,7 @@
 const VoxStyleFS = (() => {
   const {AW, LVC, PORT, SINK} = VoxStyleGLSL;
   const FS = `#version 300 es
-  precision highp float; in vec2 vu; in vec4 va, vs; flat in float ve; in highp vec3 wp; in highp float vw; flat in highp float vo; uniform sampler2D t, wt, mk; uniform vec3 lamp, eye, fogc;
+  precision highp float; in vec2 vu; in vec4 va, vs; flat in float ve; in highp vec3 wp; in highp float vw; flat in highp float vo; uniform sampler2D t, wt, mk, mk2; uniform float kt; uniform vec3 lamp, eye, fogc;
   uniform vec4 cl, wv, wtn[10]; uniform float wa, wu, dep, lr, day, amb, fn, ff, rim, sun, shp, cd, xr; uniform float rz, cp, ud; uniform vec3 em; out vec4 o;
   ${LVC}
   ${PORT}
@@ -37,6 +37,8 @@ const VoxStyleFS = (() => {
       if (dz > 0. && vw > dz && ((abs(kind - 7.) < .5) || (kind > 2.5 && kind < 3.5 && ve > 8.5))) discard;   // (the far land and sea past the box: under the ground from here, the rock between has no faces: it showed through the rim as sky-blue px)
       // (a wall's face that lies in a box's own side, the back of your south wall: with what is in front; a top the eye's line only grazes at a box's edge, a floor, the water of a gorge: left)
       seen = di > 0. && vw < di + (kind < .5 ? .06 : -.02);   // (what stands in any box of your space, and the shade it or the land casts there (kind 10, a hair over the ground), is not left out for a floor shown behind it: only for the nearest box the eye sees, the rim's, dz)
+      if (kt < .999 && !(kind > 7.5 && kind < 8.5)) { vec4 o4 = texelFetch(mk2, P, 0); highp float od = o4.r * 255. + o4.g * 255. / 256.; bool seenO = od > 0. && vw < od + (kind < .5 ? .06 : -.02);   // (a change of your space's kind (vox_style.js K.W2): each px goes from its opacity in the old space's picture to its opacity in the new, the circle open all along)
+        ca = mix(seenO ? ca : 1., seen ? ca : 1., kt); seen = seen || seenO; }
       if (seen && ca < .999 && cp < .5) discard;   // (left out of the land's pass: where it is clear, gone; where the circle's edge fades it, laid last, by its opacity)
       if (di > 0. && vw >= di - .02) sj = -1.; }   // (sj -1: a px seen through the circle: of your space)
     if (cp > .5 && !(seen && ca < .999 && ca > .002)) discard;   // (the faded px alone, in the passes of their own: only the nearest of them counts, vox_style.js)
