@@ -36,6 +36,13 @@ const HdLamps = (K) => {
   // light's picture}
   // for the land's own painter to lay over what it draws (vox_style.js `hour`), or nothing at plain day
   const SOFT = Array(24).fill(.01);   // (a lantern under the sky: 24 rings of a hundredth each: none is seen, the light fades out)
+  // (the levels of land over you: your tile's own, or, when it is a hole in the roof of the space you stand in (a lit tile in a cave: the kind of your space is under cover), the least of the covered tiles within a tile and a half of you)
+  function spaceDep(me) {
+    const own = HdLevel.cover.dep, w = K.eng.win;
+    if (own > 0 || w.kind !== 2 || !me) return own;
+    const near = w.boxes.filter((b) => !b[4] && Math.hypot(b[0] + .5 - me.x, b[1] + .5 - me.y) < 1.5).map((b) => K.topAt(b[0], b[1]) - b[2]);
+    return near.length ? Math.min(...near) : own;
+  }
   function hour(w, h, list, k) {
     const H = Light.now(), {wash, dark} = H, ud = K.api.under || 0;   // (the hour's light: daylight.js Light; ud: the land over you, eased: hd.js)
     if (!ud && wash[3] <= .004 && dark <= .01) return null;
@@ -43,7 +50,7 @@ const HdLamps = (K) => {
     if (!ud && !H.lamps) return {wash, tint: H.lit};
     lit = lit || document.createElement("canvas"); if (lit.width !== w || lit.height !== h) { lit.width = w; lit.height = h; lit._k = ""; }
     const on = lights(list, k), me = list.find((s) => s.top), mouths = ud && me ? HdEarth.waysOut(K, Math.floor(me.x), Math.floor(me.y)) : [];
-    const want = HdEarth.dark(HdLevel.cover.dep), t = performance.now(), dt = Math.min(100, Math.max(0, t - at)) / 600; at = t;
+    const want = HdEarth.dark(spaceDep(me)), t = performance.now(), dt = Math.min(100, Math.max(0, t - at)) / 600; at = t;
     deep = deep === null ? want : deep + Math.max(-dt, Math.min(dt, want - deep));
     const lift = Math.max(deep, DIM);   // (lift: your space's least light)
     const lamps = []; for (const s of on) { const a = K.eng.at(s.x, s.y, s.z); if (a) lamps.push(Math.round(a[0] * 4), Math.round(a[1] * 4), s.lamp); }
