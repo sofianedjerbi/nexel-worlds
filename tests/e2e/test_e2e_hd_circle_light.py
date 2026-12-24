@@ -32,3 +32,50 @@ def test_the_cave_floor_is_lit_the_same_on_the_lit_tile_and_beside_it(browser, s
     on, w_on = floors(g, x, y)
     beside, w_beside = floors(g, x - 2, y)
     assert on == beside, f"on the lit tile {on} ({w_on}); two tiles beside {beside} ({w_beside})"
+
+
+# the hill's top (flat grass: the same colour wherever it is read) and a column of its south face (a texture: the same colours, not the same texel from another camera), far from the circle of a body in its cave
+def tops(x, y):
+    return [[x + 3.5, y - 1.5, 4], [x + 2.5, y - 2.5, 4], [x + 4.5, y - 1.5, 4]]
+
+
+def face(x, y):
+    return [[x + dx, y + 4, .1 + .1 * i] for dx in (-4.9, -3.7, 3.7, 4.9) for i in range(14)]
+
+
+OUT_OF_CAVE = "HdLook.win.kind !== 2 && HdLook.win.ce === 0 && HdLook.under === 0"
+SAY = "'under ' + HdLook.under + ' kind ' + HdLook.win.kind + ' ce ' + HdLook.win.ce"
+
+
+@pytest.mark.parametrize("beside", [-2, 0], ids=["covered", "lit-tile"])
+@pytest.mark.parametrize("hour", [.375, .9], ids=["day", "night"])
+def test_the_hill_outside_the_circle_is_lit_as_with_you_out_of_the_cave(browser, server, hour, beside):
+    """The cave's light and your lantern are laid on what the circle of sight opens on, never on the outer faces of the blocks that close the cave: a px of the
+    hill's top, far outside the circle, is the same colour with you in the cave as with you out of it, and its south face is no lighter (night: the hill is dark whatever lights the room under it). Both pictures are read once the kind, the circle and the light
+    are at rest, never after a time: it holds at 16 ms and at 200 ms frames. (Stood on the cave's lit tile too: your lantern is the space's light there as anywhere in it.)"""
+    g, x, y = set_up(browser, server)
+    g.hour(hour, still=True)
+    g.stamp(-5, -3, ["." * 11] * 7, **SHAFT)
+    g.rpc("dev_teleport", x=x + beside, y=y, z=0)
+    g.arrive()
+    g.rest()
+    g.js("(() => { HdLook.omit = (s) => !!s.top; return 1; })()")
+    g.until(AT_REST)
+    top_in, w_in = g.snap(tops(x, y), say=SAY)
+    face_in, _ = g.snap(face(x, y), say=SAY)
+    g.rpc("dev_teleport", x=x, y=y + 7, z=0)
+    g.arrive()
+    g.rest()
+    g.until(OUT_OF_CAVE)
+    top_out, w_out = g.snap(tops(x, y), say=SAY)
+    face_out, _ = g.snap(face(x, y), say=SAY)
+    g.rpc("dev_teleport", x=x + 1, y=y + 9, z=0)
+    g.arrive()
+    g.rest()
+    g.until(OUT_OF_CAVE)
+    face_out2, _ = g.snap(face(x, y), say=SAY)
+    mean = lambda cs: [sum(c[i] for c in cs) / len(cs) for i in range(3)]
+    assert top_in == top_out, f"the hill's top: in the cave {top_in} ({w_in}); out of it {top_out} ({w_out})"
+    # (the face is a texture: from another camera a px falls on a neighbour texel, a level or two of its mean; the light of a room on it was 40 levels at night)
+    more = [i for i, (a, b, c) in enumerate(zip(mean(face_in), mean(face_out), mean(face_out2))) if a > max(b, c) + 3]
+    assert not more, f"the hill's south face is lighter with you in the cave: mean {mean(face_in)}; out of it {mean(face_out)} and from another tile {mean(face_out2)} ({w_in})"

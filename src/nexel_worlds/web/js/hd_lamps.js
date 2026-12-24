@@ -30,7 +30,7 @@ const HdEarth = (() => {
 })();
 const HdLamps = (K) => {
   const {DIM, YOU, FIRE, DAY, steps} = HdEarth;
-  let lit = null, deep = null, at = 0;   // (deep: the dark of the earth in your window, eased: a drop of three levels is no flash)
+  let lit = null, space = null, deep = null, at = 0;   // (deep: the dark of the earth in your window, eased: a drop of three levels is no flash)
   // the hour's light on the land: the game's own (daylight.js Light: its tint, its wash, a lamp on each of you and each fire, in whole steps), put
   // where this camera puts them. (Not the shader's `day` alone: that leaves the night's land as bright as noon under a night sky.) -> {wash, lit: the
   // light's picture}
@@ -55,17 +55,28 @@ const HdLamps = (K) => {
     const lift = Math.max(deep, DIM);   // (lift: your space's least light)
     const lamps = []; for (const s of on) { const a = K.eng.at(s.x, s.y, s.z); if (a) lamps.push(Math.round(a[0] * 4), Math.round(a[1] * 4), s.lamp); }
     const tone = H.lit.map((c) => Math.round(c + (lift * 255 - c) * ud));
-    const lk = [tone, dark.toFixed(3), ud.toFixed(3), lamps, mouths, K.api.builds, K.winMap().size].join(), out = {wash, lit};
+    const sc = K.eng.sight, ring = sc ? [Math.round(sc.x), Math.round(sc.y), Math.round(sc.r0), Math.round(sc.r1), sc.ce.toFixed(3)] : [];
+    const lk = [tone, dark.toFixed(3), ud.toFixed(3), lamps, mouths, K.api.builds, K.winMap().size, ring].join(), out = {wash, lit};
     // (the same lamps at the same places: the picture there is this frame's: not painted, not sent again)
     if (lk === lit._k) return out; lit._k = lk; lit._v = (lit._v || 0) + 1;
+    // (TWO PICTURES, each with its own light: q the land as it is from outside, with nobody inside; qs your space, what the circle of sight opens on (vox_style.js
+    //  circleOf). The space's light (your lamp, the cave's fires, the earth's dark, the day at a way out) never reaches the outer faces of the blocks that close
+    //  it: qs is masked by the circle's own share of the land it has opened, one value a px as the shader's lens, and laid over q, so a px outside the
+    //  circle is as with you out of the space and the fading edge mixes the two finished colours)
     const q = lit.getContext("2d"); q.globalAlpha = 1; q.globalCompositeOperation = "source-over"; q.fillStyle = `rgb(${H.lit.join()})`; q.fillRect(0, 0, w, h);
+    space = space || document.createElement("canvas"); if (space.width !== w || space.height !== h) { space.width = w; space.height = h; }
+    const qs = space.getContext("2d"); qs.globalAlpha = 1; qs.globalCompositeOperation = "source-over"; qs.clearRect(0, 0, w, h);
     if (me && ud) {   // (the earth's dark: the window only)
-      q.save(); winPath(q, Math.floor(me.x), Math.floor(me.y), Infinity); q.clip(); q.fillStyle = `rgb(${tone.join()})`; q.fillRect(0, 0, w, h); q.restore(); }
-    q.globalCompositeOperation = "lighter";
+      qs.save(); winPath(qs, Math.floor(me.x), Math.floor(me.y), Infinity); qs.clip(); qs.fillStyle = `rgb(${tone.join()})`; qs.fillRect(0, 0, w, h); qs.restore(); }
+    q.globalCompositeOperation = "lighter"; qs.globalCompositeOperation = "lighter";
     for (const [x, y, z] of mouths) {   // (the day's light in at a way out: not cut, it is under the sky)
       const a = K.eng.at(x + .5, y + .5, z);
-      if (a && dark < 1) lamp(q, a[0], a[1], 16 * DAY[0], `rgb(${H.lit.join()})`, (1 - dark) * ud, [0, 0], steps(DAY, lift)); }
-    for (const s of on) paint(q, s, H, ud, lift);
+      if (a && dark < 1) lamp(qs, a[0], a[1], 16 * DAY[0], `rgb(${H.lit.join()})`, (1 - dark) * ud, [0, 0], steps(DAY, lift)); }
+    for (const s of on) paint(q, qs, s, H, ud, lift);
+    if (sc && sc.ce > 0) {
+      qs.globalCompositeOperation = "destination-in"; const g = qs.createRadialGradient(sc.x, sc.y, 0, sc.x, sc.y, sc.r1);
+      g.addColorStop(0, `rgba(0,0,0,${sc.ce})`); g.addColorStop(sc.r0 / sc.r1, `rgba(0,0,0,${sc.ce})`); g.addColorStop(1, "rgba(0,0,0,0)"); qs.fillStyle = g; qs.fillRect(0, 0, w, h);
+      q.globalCompositeOperation = "source-over"; q.drawImage(space, 0, 0); }
     q.globalAlpha = 1; return out;
   }
   function lights(list, k) {
@@ -77,14 +88,14 @@ const HdLamps = (K) => {
     return list.filter((s) => { if (!s.lamp || s.top) return !!s.lamp; const x = Math.floor(s.x), y = Math.floor(s.y), z = s.zs ?? s.z;
       return K.topAt(x, y) > z ? inSpace(x, y, z) : HdLevel.over(x, y, z, k) < 1; });
   }
-  function paint(q, s, H, ud, base) {
+  function paint(qo, qs, s, H, ud, base) {
     // one lamp's light on the picture q: under the land (ud) yours and each fire's rings over the earth's dark (base); the night's, as much as you are
-    // not under it (your lantern: under cover is the kind of your space, a lit tile in a cave keeps its lantern)
-    const a = K.eng.at(s.x, s.y, s.z), cl = s.top ? (K.eng.win.kind ? K.eng.win.kind === 2 : HdLevel.cover.roof) : K.topAt(Math.floor(s.x), Math.floor(s.y)) > (s.zs ?? s.z);
+    // not under it
+    const a = K.eng.at(s.x, s.y, s.z), cl = s.top ? HdLevel.cover.roof : K.topAt(Math.floor(s.x), Math.floor(s.y)) > (s.zs ?? s.z);
     // (zs: the ground's level. A step up or down drew you between two levels: the tile's top over that, your lantern was cut to a window there was none of:
     //  gone the time of the step)
     if (s.top) K.api.youLit = !cl || !!K.winMap().size;
-    if (!a) return; const R = s.top ? YOU : FIRE;
+    if (!a) return; const R = s.top ? YOU : FIRE, q = cl ? qs : qo;
     // (a light under the land, your lantern, a fire in your room, lights what the window shows, not the grass over it: a campfire 14 levels down lit a ring on
     //  the meadow)
     if (cl) { q.save(); winPath(q, Math.floor(s.x), Math.floor(s.y), R[0]); q.clip(); }
