@@ -135,6 +135,24 @@ def test_a_tree_and_a_cow_on_a_hill_you_are_behind_are_not_drawn_on_any_frame_of
     tidy(g, x, y)
 
 
+def test_a_cow_on_the_ridge_12_columns_aside_stays_drawn_on_every_frame(browser, server):
+    """The window sees through the blocks in front of you, not the whole ridge: a cow (and a tree) on the same hill 12 columns to the side stand on blocks
+    drawn solid: the cow is in every frame's list, the window open or not (the owner, #729: one step must not change the picture so much)."""
+    g, x, y = set_up(browser, server)
+    g.stamp(-14, 1, ["." * 29], levels=["2" * 29])
+    g.stamp(12, 1, ["T"], levels=["2"])
+    g.spawn("cow", 12, 1, still=100000)
+    tiles = [[x + 12, y + 1]]
+    drawn_open, missing = 0, []
+    for _ in range(40):
+        g.frames(1)
+        listed = g.js(ON_TOP, [tiles, None])
+        drawn_open += 1 if g.js("HdLook.win.a") > 0 else 0
+        if not listed:
+            missing.append(listed)
+    assert drawn_open > 5 and not missing, f"{drawn_open} frames with the window open; frames missing the cow aside: {len(missing)}, first {missing[:1]}"
+
+
 def test_a_tree_alone_in_front_of_you_opens_no_window_and_covers_you(browser, server):
     """Not blocks: a tree on level ground south of you covers you where it stands and opens no x-ray (the owner, #729)."""
     g, x, y = set_up(browser, server)
