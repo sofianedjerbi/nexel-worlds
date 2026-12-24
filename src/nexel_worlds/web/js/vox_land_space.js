@@ -36,7 +36,8 @@ const VoxLandReach = ({host, real, topOf, inBox, at, cx, cy, r, pt, D, NO, DIR, 
     // is not seen through the room's back door). It does not turn corners: behind a house the room is not in it unless a door is in your line, out of a tunnel the meadow behind the hill is not. A tile has the floor its line comes to.
     if (!pt) return;
     let L0 = sL; const c0 = real(sx, sy); if (c0 && !(host.water && host.water(sx, sy))) for (let n = 0; n < 8 && !solidC(c0, L0); n++) L0--;   // (in the air, a jump, a fall: your space is the floor's under you. From a level in mid air the flood found another space for the frames of a fall: the picture flashed)
-    sky0 = topOf(sx, sy) <= L0; const i0 = at(sx, sy); reachA[i0] = L0; clsA[i0] = 1; reached.push(i0);
+    const body = pt.body && pt.body.length ? pt.body : [[sx, sy]];   // (the tiles your body is on: a block over ANY part of you is a block over you)
+    sky0 = topOf(sx, sy) <= L0 && body.every(([x, y]) => topOf(x, y) <= L0); const i0 = at(sx, sy); reachA[i0] = L0; clsA[i0] = 1; reached.push(i0);
     const lim = Math.min(SIGHT, pt.reach ?? SIGHT), seen = [];
     for (let dy = -lim; dy <= lim; dy++) for (let dx = -lim; dx <= lim; dx++) {
       if ((!dx && !dy) || dx * dx + dy * dy > lim * lim) continue;
@@ -48,6 +49,7 @@ const VoxLandReach = ({host, real, topOf, inBox, at, cx, cy, r, pt, D, NO, DIR, 
     // (the kind you stand in: OUTDOORS when the sky is over you and most of the air you see is under the sky, else under cover: a lit tile in a cave is a hole in its roof, the cave stays round you. Your own tile is always in.)
     const nSky = seen.filter((t) => t[2]).length; sky0 = sky0 && nSky * 2 > seen.length;
     for (const [i, f, open, far] of seen) if (open === sky0) { reachA[i] = f; clsA[i] = 1; farA[i] = far; reached.push(i); }
+    for (const [x, y] of body) { const i = at(x, y); if (i >= 0 && !reached.includes(i)) { reachA[i] = L0; clsA[i] = 1; farA[i] = 0; reached.push(i); } }   // (every tile your body is on is in your space)
   }
   function boxes() {
     // THE BOXES OF YOUR SPACE, one rule for every place (#716, the circle of sight): each floor of your space within SIGHT tiles of you: under the land from the floor (the lower of two near each other) up to its ceiling, six levels at most; under the open sky
@@ -55,6 +57,7 @@ const VoxLandReach = ({host, real, topOf, inBox, at, cx, cy, r, pt, D, NO, DIR, 
     // what is not joined to you at your level is not your space, and the rock past the cave's walls stays
     for (const i of reached) { const x = cx - r + i % D, y = cy - r + (i / D | 0), f = reachA[i], tp = topOf(x, y), c = real(x, y);
       if (tp > f) { let z = f; while (z < f + 40 && z + 1 < tp && !solidC(c, z + 1)) z++; win.push([x, y, f, Math.max(z, f + 1)]); }
+      else if (!sky0) { const lids = DIR.map(([dx, dy]) => topOf(x + dx, y + dy) - 1).filter((t) => t > f); win.push([x, y, f, lids.length ? Math.min(...lids) : f + 2]); }   // (under cover your own lit tile's air stops at the ceiling of the cave round it: its sky is not a column over you)
       else win.push([x, y, f, f + 40, 1]); }
     win.kind = sky0 ? 1 : 2; return win;
   }
