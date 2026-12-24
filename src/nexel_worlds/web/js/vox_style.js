@@ -131,18 +131,18 @@ const VoxStyle = (() => {
   const uniformsOf = (K, cfg, {GLOW, UB, Z40, NOTINT}) => {
     const uP = (x) => { K.ub[K.uq++] = x; }, uA = (a) => { for (let i = 0; i < a.length; i++) K.ub[K.uq++] = a[i]; };
     // what the land's and the sprites' programs are given for this frame (u, us: their uniforms by name)
-    function setUniforms(u, us, {v, L, RW, RH, m, eye, lamp, disc, pw, wv, rimz, cpx, bd, hw}) {
+    function setUniforms(u, us, {v, L, RW, RH, m, eye, lamp, disc, pw, wv, rimz, cpx, hw}) {
       const gl = K.gl;   // (the context of this frame: start gave it, nothing here changes it)
       gl.uniformMatrix4fv(u("m"), false, m); gl.uniform1i(u("t"), 0); gl.uniform1i(u("wt"), 2); gl.uniform1i(u("gw"), 3); gl.uniform1i(u("mk"), 4); gl.uniform1f(u("xr"), K.wxr); gl.uniform3fv(u("sc"), (v.sect || SECT)[0]); gl.uniform1f(u("rf"), cfg.rock ? cfg.rock.from : 1e9); gl.uniform3fv(u("go"), GLOW.sorg); gl.uniform3fv(u("lamp"), [lamp[0], lamp[1] + .6, lamp[2]]); gl.uniform3fv(u("eye"), eye);   // ("gw", not "st": the sprites' names are kept under "s" + name)
       gl.uniform3fv(u("em"), K.mean); gl.uniform3fv(u("ctr"), lamp); gl.uniform1f(u("bend"), v.bend || 0); gl.uniform2f(u("vpx"), RW, RH); gl.uniform3fv(u("fogc"), L.fogc); gl.uniform4fv(u("cl"), K.clip);
       { const f1 = (n, x) => gl.uniform1f(u(n), x); f1("lr", L.lr); f1("day", L.day); f1("amb", L.amb); f1("fn", L.fog[0]); f1("ff", L.fog[1]); f1("rim", L.rim); f1("wa", L.wa ?? .62); f1("dep", v.dep || 0); f1("rd", 0); f1("sun", L.sun ?? 1); f1("shp", 0); f1("cd", GLOW.cdv); f1("rz", rimz); f1("cp", cpx); f1("bh", v.behind || 0); f1("ud", v.under || 0); }
-      gl.uniform4fv(u("wtn[0]"), L.wtint || Z40); gl.uniform4fv(u("wv"), wv); gl.uniform3fv(u("mc"), disc); gl.uniform3fv(u("bd[0]"), bd); gl.uniform4fv(u("pw"), pw); gl.uniform1f(u("bp"), 0); gl.uniform4fv(u("hwash"), hw); gl.uniform1f(u("hmix"), 0);
+      gl.uniform4fv(u("wtn[0]"), L.wtint || Z40); gl.uniform4fv(u("wv"), wv); gl.uniform3fv(u("mc"), disc); gl.uniform4fv(u("pw"), pw); gl.uniform1f(u("bp"), 0); gl.uniform4fv(u("hwash"), hw); gl.uniform1f(u("hmix"), 0);
       gl.useProgram(K.sp); gl.uniform1i(us("t"), 1); gl.uniform1i(us("mk"), 4); gl.uniform2f(us("nf"), .5, 200); gl.uniform3fv(us("mc"), disc); gl.uniform4fv(us("pw"), pw); gl.uniform4fv(us("hwash"), hw); gl.useProgram(K.pr);
     }
     // the numbers this frame's painter takes, into the writer the last frame drawn is not in (draw keeps it: lastU)
-    function numbers({v, L, RW, RH, bd, m, eye, lamp, wv, disc, pw, rimz, cpx, hr}) {
+    function numbers({v, L, RW, RH, m, eye, lamp, wv, disc, pw, rimz, cpx, hr}) {
       const un = UB[K.lastU === UB[0] ? 1 : 0]; K.ub = un.f; K.uq = 0;   // (every number the painter takes, into the buffer the last frame drawn is not in)
-      uP(RW); uP(RH); uA(bd); uA(m); uA(eye); uA(lamp); uP(v.bend || 0); uA(L.fogc); uP(L.lr); uP(L.day); uP(L.amb); uP(L.fog[0]); uP(L.fog[1]); uP(L.rim); uP(L.wa ?? .62); uP(v.dep || 0); uP(L.sun ?? 1);
+      uP(RW); uP(RH); uA(m); uA(eye); uA(lamp); uP(v.bend || 0); uA(L.fogc); uP(L.lr); uP(L.day); uP(L.amb); uP(L.fog[0]); uP(L.fog[1]); uP(L.rim); uP(L.wa ?? .62); uP(v.dep || 0); uP(L.sun ?? 1);
       uA(L.wtint || Z40); uA(wv); uA(disc); uA(pw); uA(K.clip); uA(L.clear); uP(L.ca ?? 1); uP(GLOW.sver); uA(GLOW.sorg); uP(K.wxr); uP(K.W_.ver); uP(rimz); uP(cpx); uP(v.behind || 0); uP(v.under || 0);
       if (hr) { uP(1); uA(hr.wash); uA(hr.tint || NOTINT); uP(hr.lit ? (hr.lit._v === undefined ? NaN : hr.lit._v) : -1); } else uP(0); un.n = K.uq;
       return un;
@@ -178,10 +178,10 @@ const VoxStyle = (() => {
   // THE FRAME PAINTED
   const paintOf = (K, {bufs, cnt, U, near, setUniforms, NOWASH}) => {
     // draw's painting of the frame, once what it is made of is sent: the land, the shadows, the sprites, the water, the hour's light
-    function paintFrame({v, L, RW, RH, m, eye, lamp, hr, disc, pw, wv, rimz, cpx, S, bd, hw}) {
+    function paintFrame({v, L, RW, RH, m, eye, lamp, hr, disc, pw, wv, rimz, cpx, S, hw}) {
       const gl = K.gl;   // (the context of this frame: start gave it, nothing here changes it)
       gl.useProgram(K.pr); const u = (n) => U[n] || (U[n] = gl.getUniformLocation(K.pr, n)), us = (n) => U["s" + n] || (U["s" + n] = gl.getUniformLocation(K.sp, n));
-      setUniforms(u, us, {v, L, RW, RH, m, eye, lamp, disc, pw, wv, rimz, cpx, bd, hw});
+      setUniforms(u, us, {v, L, RW, RH, m, eye, lamp, disc, pw, wv, rimz, cpx, hw});
       const go = (b, from, n) => { if (n > 0) { gl.bindVertexArray(b.vao); gl.drawArrays(gl.TRIANGLES, from, n); K.calls++; } };
       go(bufs.land, 0, cnt.main + cnt.model + cnt.far + cnt.ghost);   // (the land, what stands in it as boxes, the far land, the ghosts: one list)
       if (K.wxr > 0 && pw[0] === 2) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(u("hmix"), 1); gl.uniform1f(u("bp"), 1); go(bufs.land, 0, cnt.main + cnt.model); gl.uniform1f(u("bp"), 0); gl.uniform1f(u("hmix"), 0); gl.depthMask(true); gl.disable(gl.BLEND); }   // (B: the kept land's last px along a cut's side, over your space, in steps of opacity)
@@ -215,7 +215,7 @@ const VoxStyle = (() => {
   };
   // A FRAME: what it is made of, then sent and painted, or the last one kept when nothing changed
   const drawOf = (K, host, cfg, P) => {
-    const {land, slot, start, fill, cat, SPR, GLOW, matrix, project, windowOf, sendPaints, numbers, paintFrame, bufs, cnt, dirty, GW, DW, NOBODY, NOWASH} = P;
+    const {land, slot, start, fill, cat, SPR, GLOW, matrix, project, windowOf, sendPaints, numbers, paintFrame, bufs, cnt, dirty, GW, DW, NOWASH} = P;
     function draw(v) {
       K.fno++;
       if (!start()) return K.was ? false : null; GLOW.light(v.t || 0, v.way || null);   // (false: lost, none given yet: the host keeps its last picture, hd.js lost; null: no WebGL 2 at all)
@@ -231,8 +231,7 @@ const VoxStyle = (() => {
       const wv = W && W.canvas && W.canvas.width && K.wet ? (wup ? [W.x, W.y, W.canvas.width, W.canvas.height] : K.wat.slice(0, 4)) : [0, 0, 0, 0];
       const {rimz, cpx} = windowOf(v);
       K.wrim = rimz; let S = SPR.list(v, m, mp, K.lastS); if (!S) { SPR.reset(); S = SPR.list(v, m, mp, K.lastS); if (!S) return K.el; }
-      const bd = NOBODY;   // (nobody: a body on the land over the window is not drawn at all, hd.js, so the ground under its feet is not kept one px in two)
-      const un = numbers({v, L, RW, RH, bd, m, eye, lamp, wv, disc, pw, rimz, cpx, hr});
+      const un = numbers({v, L, RW, RH, m, eye, lamp, wv, disc, pw, rimz, cpx, hr});
       const gSame = sameW(gh, K.lastG), dSame = sameW(sd, K.lastD);
       K.why = K.again ? "land" : sized ? "size" : K.stale || dirty.length ? "paints" : S.un ? "pictures" : wup ? "water" : !gSame ? "ghosts" : !dSame ? "shadows" : !sameN(S.d, S.n, K.lastS, K.lastSn) ? "sprites" : !sameW(un, K.lastU) ? "view " + firstOff(un, K.lastU) : "";   // (why this frame is drawn again; "": it is the last one)
       if (!K.why) { K.fresh = false; K.cost = performance.now() - t0; return K.el; }   // (nothing changed: the picture drawn last frame is this frame's)
@@ -242,7 +241,7 @@ const VoxStyle = (() => {
       const ca = L.ca ?? 1, hw = hr && hr.wash[3] > .004 ? [hr.wash[0] / 255, hr.wash[1] / 255, hr.wash[2] / 255, hr.wash[3]] : NOWASH;   // (the hour's wash: in the shaders, on each px as it is drawn, vox_style_fs.js; what is cleared takes it as a px laid whole does)
       K.gl.viewport(0, 0, RW, RH); K.gl.clearColor(...L.clear.map((c, i) => c * (1 - hw[3]) + hw[i] * hw[3] * ca), ca); K.gl.clearStencil(0); K.gl.clear(K.gl.COLOR_BUFFER_BIT | K.gl.DEPTH_BUFFER_BIT | K.gl.STENCIL_BUFFER_BIT); K.gl.enable(K.gl.DEPTH_TEST); K.gl.depthFunc(K.gl.LEQUAL); K.gl.disable(K.gl.CULL_FACE); K.gl.disable(K.gl.BLEND); K.gl.depthMask(true); if (K.wxr > 0) K.W_.back((v.sect || SECT)[3] || [.1, .08, .1], hw);
       sendPaints(v, S, W, wup);
-      paintFrame({v, L, RW, RH, m, eye, lamp, hr, disc, pw, wv, rimz, cpx, S, bd, hw});
+      paintFrame({v, L, RW, RH, m, eye, lamp, hr, disc, pw, wv, rimz, cpx, S, hw});
       K.gl.bindVertexArray(null); K.cost = performance.now() - t0;
       return K.el;
     }
@@ -250,7 +249,7 @@ const VoxStyle = (() => {
   };
   function create(host, cfg) {
     // (a frame's numbers into kept writers {f, n}, two of each, the one the last frame drawn is not: the ghosts', the moving shadows', the painter's uniforms (ub, uq: the one being written))
-    const wr = (k) => [{f: new Float32Array(k), n: 0}, {f: new Float32Array(k), n: 0}], GW = wr(4096), DW = wr(4096), UB = wr(512), NOBODY = new Float32Array(12).fill(-9999), Z40 = new Float32Array(40), NOWASH = [0, 0, 0, 0], NOTINT = [-1, -1, -1];
+    const wr = (k) => [{f: new Float32Array(k), n: 0}, {f: new Float32Array(k), n: 0}], GW = wr(4096), DW = wr(4096), UB = wr(512), Z40 = new Float32Array(40), NOWASH = [0, 0, 0, 0], NOTINT = [-1, -1, -1];
     // (all that a frame, a land's making or a lost context changes, kept here for the parts that change it: K)
     const K = {el: null, lastM: null, lastB: [0, 0], gl: null, pr: null, sp: null, tex: null, wtx: null, ltx: null, atx: null, stx: null, space: null, W_: null, wxr: 0, wAt: 0, wKey: "", winL: [], winN: 0, winJ: "", stale: true, cost: 0, spill: false, wipe: false, mk: false, lost: false, wat: null, fresh: true, calls: 0, why: "",
       wmap: new Map(), wrim: 0, over: false, mean: [.6, .66, .38], clip: [-1e9, 1e9, -1e9, 1e9], wet: 0, far: new Float32Array(0), made: 0, again: true, lastU: null, lastS: null, lastG: null, lastD: null, hk: "", lk: "",
@@ -262,7 +261,7 @@ const VoxStyle = (() => {
     const {start, near, fill, cat, SPR, GLOW} = contextOf(K, cfg, {bufs, U, cnt, projTo, PJ}), {build, steps} = makingOf(K, {land, start, fill, cat, GLOW, bufs, cnt, units, dirty});
     const {setUniforms, numbers} = uniformsOf(K, cfg, {GLOW, UB, Z40, NOTINT}), {windowOf, sendPaints} = sendOf(K, host, cfg, {near, row, dirty});
     const paintFrame = paintOf(K, {bufs, cnt, U, near, setUniforms, NOWASH});
-    const draw = drawOf(K, host, cfg, {land, slot, start, fill, cat, SPR, GLOW, matrix, project, windowOf, sendPaints, numbers, paintFrame, bufs, cnt, dirty, GW, DW, NOBODY, NOWASH});
+    const draw = drawOf(K, host, cfg, {land, slot, start, fill, cat, SPR, GLOW, matrix, project, windowOf, sendPaints, numbers, paintFrame, bufs, cnt, dirty, GW, DW, NOWASH});
     return {build, steps, start, touch: land.touch, touchBox: land.touchBox, wet: land.wet, get water() { return cnt.water; }, draw, forget() { K.wipe = true; land.clear(); }, get lost() { const l = K.lost; K.lost = false; return l; }, get cost() { return K.cost; },
       get win() { return {n: K.W_ ? K.W_.n : 0, a: K.wxr, tiles: K.W_ ? K.W_.tiles : []}; },   // (the x-ray window: its boxes [x, y, lo, hi], how open it is 0..1)
       spaceAt(x, y) { const sp = K.space, i = sp ? x - sp.x : -1, j = sp ? y - sp.y : -1; return sp && i >= 0 && j >= 0 && i < sp.D && j < sp.D && sp.cls[j * sp.D + i] && sp.lvl[j * sp.D + i] !== -32768 ? [sp.lvl[j * sp.D + i], sp.cls[j * sp.D + i]] : null; },   // (tests: a tile of your space: [its floor's level, 1 walked to | 2 dropped to | 3 dropped from])
