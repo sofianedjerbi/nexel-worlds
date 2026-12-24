@@ -17,7 +17,7 @@ from waits import ANSWERED, MADE, QUIET, STAMPED, Waits, laid, stamped
 
 
 SERVER_LOG = None        # the test server's log (conftest.py)
-HOURED = set()           # the tests whose first page has set the hour (Game.join): a test's later pages leave it
+HOURED = set()           # the (test, world) whose first page has set the hour (Game.join): a test's later pages leave it; a page on another world (conftest.py machine's, in the first test's setup) is not the test's (#738)
 _names = itertools.count(1)
 # what the tests on this worker's worlds laid out (dev_stamp, dev_col): [x0, y0, x1, y1, the world's address] boxes (a test file with a world of its own, the owner's seed 12, is not laid out where another world's tests built), for the next HD test to lay
 # its place out again over them (test_e2e_hd_sun.py hd)
@@ -79,8 +79,8 @@ class Game(Waits):
         # again and sent the world on to tomorrow's .3, 12000 ticks, mid-test: a Nyxwing summoned 4 s before had come 1199.6 s
         # ago for the late page. Whatever hour the test is at, its later pages leave the world's day as it is)
         test = os.environ.get("PYTEST_CURRENT_TEST", "").split(" ")[0]
-        if test not in HOURED:
-            HOURED.add(test)
+        if (test, self.url) not in HOURED:
+            HOURED.add((test, self.url))
             self.rpc("dev_time", phase=.3); clock.drive(self)   # noqa: E702 - (drives its ticks; a page that joins again, the old one's socket shut, has the world back on dev_pace)
         # (awake: the land there and drawn; and the picture all there, not still coming in over the first screen's: that
         # takes 0.7 s, and a test that looked at the canvas's animations meanwhile counted it with its own)
