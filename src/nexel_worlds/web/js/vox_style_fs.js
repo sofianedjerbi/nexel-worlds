@@ -6,7 +6,7 @@ const VoxStyleFS = (() => {
   const {AW, LVC, PORT, SINK} = VoxStyleGLSL;
   const FS = `#version 300 es
   precision highp float; in vec2 vu; in vec4 va, vs; flat in float ve; in highp vec3 wp; in highp float vw; flat in highp float vo; uniform sampler2D t, wt, mk; uniform vec3 lamp, eye, fogc;
-  uniform vec4 cl, wv, wtn[10]; uniform float wa, wu, dep, lr, day, amb, fn, ff, rim, sun, shp, cd, xr; uniform float rz, bp, ud; uniform vec3 em; out vec4 o;
+  uniform vec4 cl, wv, wtn[10]; uniform float wa, wu, dep, lr, day, amb, fn, ff, rim, sun, shp, cd, xr; uniform float rz, cp, ud; uniform vec3 em; out vec4 o;
   ${LVC}
   ${PORT}
   // (a place of the land on the screen, in px, bent as the painter bends it (VS); is a px in a quad's four corners on the screen: water beside water, waterFaces)
@@ -31,18 +31,15 @@ const VoxStyleFS = (() => {
     vec2 gx = dFdx(vu), gy = dFdy(vu); highp vec3 wx = dFdx(wp), wy = dFdy(wp);   // (before anything is left out: a px's neighbours must still be there to say how fast its paint runs)
     float kind = va.z, ck = mod(floor(gl_FragCoord.x / 2.) + floor(gl_FragCoord.y / 2.), 2.); vec2 lu = mod(vu, 16.);
     if (!(abs(kind - 7.) < .5) && !(kind > 2.5 && kind < 3.5 && ve > 8.5) && !(kind > 8.5 && kind < 9.5) && (wp.x < cl.x + .001 || wp.x > cl.y - .001 || wp.z < cl.z + .001 || wp.z > cl.w + .001)) discard;   // (cl: the columns and rows of the land asked for: the lists are whole chunks of 8 x 8 tiles (vox_style_land.js), what is outside is left out here; not the far patches, not a ghost)
-    float sj = 0.; highp float di = 0.;   // (the window: sj -1 a px seen through it, of your space; 0 the land's as ever. No section, no lip: the land over your space is never cut, it is seen through, #716)
-    float cu = xr > 0. ? port(gl_FragCoord.xy) : 0., sd = xr > 0. && pw.x > .5 ? side(gl_FragCoord.xy) : 9., fa = 0.;   // (cu: 1 on the window's mask, whole from the frame it opens (xr) to the one it shuts: a solid edge, never a dither in or out; sd: px to the cut's side; fa: B's opacity here, in its pass (bp))
-    if (bp > .5 && (sd > 3.5 || sd < .5)) discard;
-    if (xr > 0. && !(kind > 8.5 && kind < 9.5)) { ivec2 P = ivec2(gl_FragCoord.xy), M = textureSize(mk, 0) - 1; vec4 k4 = texelFetch(mk, P, 0); highp float dz = k4.b * 255. + k4.a * 255. / 256.;
-      di = k4.r * 255. + k4.g * 255. / 256.; bool thing = kind > 7.5 && kind < 8.5;
+    float sj = 0.; highp float di = 0.; float ca = 1.; bool seen = false;   // (the circle of sight: sj -1 a px seen through it, of your space; 0 the land's as ever. ca: the land's opacity here, seen: land in front of your space at a px of the circle; cp: the pass, 0 the land, 1 the depth of the faded px, 2 their colour. No section, no lip: the land over your space is never cut, it is seen through, #716)
+    if (xr > 0. && !(kind > 8.5 && kind < 9.5)) { ivec2 P = ivec2(gl_FragCoord.xy); vec4 k4 = texelFetch(mk, P, 0); highp float dz = k4.b * 255. + k4.a * 255. / 256.;
+      di = k4.r * 255. + k4.g * 255. / 256.; bool thing = kind > 7.5 && kind < 8.5; ca = lens(gl_FragCoord.xy);
       if (dz > 0. && vw > dz && ((abs(kind - 7.) < .5) || (kind > 2.5 && kind < 3.5 && ve > 8.5))) discard;   // (the far land and sea past the box: under the ground from here, the rock between has no faces: it showed through the rim as sky-blue px)
       // (a wall's face that lies in a box's own side, the back of your south wall: with what is in front; a top the eye's line only grazes at a box's edge, a floor, the water of a gorge: left)
-      if (di > 0. && vw < (kind > 7.5 && dz > 0. ? min(di, dz) : di) + (kind < .5 ? .06 : -.02)) {   // (what stands in any box of your space, and the shade it or the land casts there (kind 10, a hair over the ground), is not left out for a floor shown behind it: only for the nearest box the eye sees, the rim's, dz)   // (a floor of your space over your head is cut as the land is: one clean edge, never one px in two of it, #716)
-        if (bp > .5) { if (!thing && !sect(P, int(sd))) fa = sd < 1.5 ? .7 : sd < 2.5 ? .45 : .2; }   // (B: the kept land's last 3 px over your space, 70, 45, 20 %; not where the land kept beside is the section (over the window's top edge: the ground's own wall there): a strip of the grass over your floor, inside the earth's wall)
-        else if (cu > .5) discard; }
-      if (di > 0. && vw >= di - .02) sj = -1.; }   // (sj -1: a px seen through the window: of your space)
-    if (bp > .5 && fa <= 0.) discard;   // (B's pass: the kept land in the 3 px along a side, nothing else)
+      seen = di > 0. && vw < di + (kind < .5 ? .06 : -.02);   // (what stands in any box of your space, and the shade it or the land casts there (kind 10, a hair over the ground), is not left out for a floor shown behind it: only for the nearest box the eye sees, the rim's, dz)
+      if (seen && ca < .999 && cp < .5) discard;   // (left out of the land's pass: where it is clear, gone; where the circle's edge fades it, laid last, by its opacity)
+      if (di > 0. && vw >= di - .02) sj = -1.; }   // (sj -1: a px seen through the circle: of your space)
+    if (cp > .5 && !(seen && ca < .999 && ca > .002)) discard;   // (the faded px alone, in the passes of their own: only the nearest of them counts, vox_style.js)
     vec2 tu = vu; if (kind < .5) { vec2 b0 = floor(vu / 16.) * 16., l0 = vu - b0; tu = max(length(gx), length(gy)) > 4. ? b0 + vec2(8.5, 15.5) : b0 + vec2(pick(l0.x, length(vec2(gx.x, gy.x))), LV0 + whole(l0.y - LV0, abs(gy.y))) + .5; }
     else if (kind < 1.5) { vec2 b0 = floor(vu / 16.) * 16., l0 = vu - b0; float ry = length(vec2(gx.y, gy.y)); tu = b0 + vec2(pick(l0.x, length(vec2(gx.x, gy.x))), ry < 1.5 ? floor(l0.y) : min(11., pick(l0.y * .75, ry * .75))) + .5; }   // (a top: whole art px each way, as a wall's columns (#4 rule 3: where the eye sees fewer px than the paint has, whole rows are left out); squeezed (over a row of paint a px) its rows from the 12 of its body, never its lip's last 4 (12-15, the rim's art, right only at full size: repeated they were a steady dark band along a far top's rim), edge on its middle px (#85)
     vec4 c = texture(t, tu / ${AW}.); if (kind > 7.5 && (c.a < .5 || (kind > 8.5 && kind < 9.5 && ck < 1.))) discard; if (kind > 9.5) { float sa = c.a * 255., rm = sa < 200. && sa > 150. ? 1. : 0., fx = sa > 240. || sa < 176. ? 1. : sun; if (rm != shp || fx < .03 || (ud > .5 && fx < 1. && abs(mod(va.w + 1024., 256.) - vs.g * 255.) < .5 && vs.r > 0.)) discard; o = vec4(.2, .15, .3, .3 * fx * (1. - .45 * rm)); return; } bool raw = false; if (c.a < .5) { c = vec4(em, 1.); raw = kind < 1.5; }   // (raw: a paint that is not there (it cannot be now: vox_style.js slot): the land's mean colour, flat, never one earth brown; its px are marked (alpha) and counted: HdLook.raw, a test holds it at 0)   // (8: a model's face, host.models: a bridge's planks; its see-through px are holes; 9: a ghost of one, view.ghosts: one px in two; 10: a shadow on the ground, box.shade: a flat shade laid over the land; its paint's alpha says which: 255 a shade that is always there, 224 the sun's (as dark as sun), 192 the sun's soft rim, 160 a rim that is always there; shp: which are drawn now, 0 the full ones, 1 the rims)   // (the sun's (224, 192) is laid on what is seen through the window as on the land round it: the shadow is the world's, the cut is only for the eye (it was never laid there: under the open sky the opened strip was a lit patch in the plateau's shade);
@@ -109,8 +106,7 @@ const VoxStyleFS = (() => {
       else if (mb > .5 || mg > .5) { vec2 lp = floor(lu) + .5; float D = mb - lp.y / 16., sh = .5 * smoothstep(-.55, 1.7, D);
         if (mg > .5) sh *= max(bit(ve, 2097152.), smoothstep(0., 5., lp.x)) * max(bit(ve, 4194304.), smoothstep(16., 11., lp.x));   // (its sides soft only at a wide mouth's ends)
         col *= 1. - sh * (1. - ud); } }
-    if (pw.x > .5 && pw.x < 1.5 && xr > .5 && sj == 0. && kind < 1.5 && kept(gl_FragCoord.xy, vw)) col = c.rgb * .62 * clamp(max(day, amb + (1. - amb) * lan), .8, 1.);   // A: the kept land's last px at a cut's side, its own rock in shade (face rule 5)
-    o = vec4(mix(col, fogc, .55 * smoothstep(fn, ff, distance(wp, eye))), bp > .5 ? fa : raw ? .97 : 1.);   // (the haze tints the far land, never more than half: it took it whole to the haze's one colour, the far land's px gone: pale flat slabs)
+    o = vec4(mix(col, fogc, .55 * smoothstep(fn, ff, distance(wp, eye))), cp > 1.5 ? ca : raw ? .97 : 1.);   // (the haze tints the far land, never more than half: it took it whole to the haze's one colour, the far land's px gone: pale flat slabs)
   }
   // the hour's wash (hwash: its colour, how much of it), on each px as it is drawn and not as one more picture the screen's size over the
   // frame (#399): a px laid whole takes the wash by its own alpha, one blended over what is there (hmix) takes it whole, and what is there

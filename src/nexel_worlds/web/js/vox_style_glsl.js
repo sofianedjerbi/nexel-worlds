@@ -21,17 +21,11 @@ const VoxStyleGLSL = (() => {
   // sink(c, z): how far row z sinks, c: the row the bend begins at (the eye's point less 1); sinkd: its slope a tile north. JS: sinkAt(c, z); sink(dn): the eye on a corner row (hd.js viewOf)
   const SINK = "float knot(float c, float z) { return c + .5 - 4. * floor((z + .5) / 4.); } float sink(float c, float z) { float a = knot(c, z), n = a - 4., dn = max(0., c - z); return n < 4. ? dn * dn : n * n + (a + n) * (dn - n); } float sinkd(float c, float z) { float a = knot(c, z), n = a - 4.; return n < 4. ? 2. * max(0., c - z) : a + n; }",
     sinkAt = (c, z) => { const a = c + .5 - 4 * Math.floor((z + .5) / 4), n = a - 4, dn = Math.max(0, c - z); return n < 4 ? dn * dn : n * n + (a + n) * (dn - n); }, sink = (dn) => sinkAt(-.5, -.5 - dn);
-  // THE WINDOW'S CUT EDGES (PORT, in the land's and the sprites' painters): the x-ray window is your whole space (vox_style_land.js: the flood of your cave, room, gorge, as far as it goes), the mask of its
-  // boxes (mk, vox_style_win.js). port(f): 1 on the mask, 0 off it: the cut is whole. side(f): px from f, on the mask, to the nearest px off it west or east (1..4; 9: farther; 0: off the mask): the cut's
-  // sides, where kept land stands beside your space (its north and south edges are the land's own, seen through: nothing drawn on them). How a side looks (pw.x: HdLook.edge): 1 "A" crisp, a px of the land's
-  // brown and a stepped shade inside; 2 "B" the kept land's last 3 px over your space in solid steps of opacity (a second pass, vox_style.js); 3 "C" a stepped shade on your floor along it.
-  // All in whole art px, solid steps. (It was a 4x4 ordered dither over 4 px: a checker strip down every side, the owner: "awful borders")
-  const PORT = "uniform vec4 pw; " +
-    "float port(vec2 f) { return texelFetch(mk, ivec2(f), 0).rg == vec2(0.) ? 0. : 1.; } " +
-    "bool kept(vec2 f, float w) { ivec2 P = ivec2(f), M = textureSize(mk, 0) - 1; if (texelFetch(mk, P, 0).rg != vec2(0.)) return false; for (int k = -1; k <= 1; k += 2) { vec4 q = texelFetch(mk, clamp(P + ivec2(k, 0), ivec2(0), M), 0); if (q.rg != vec2(0.) && w < q.r * 255. + q.g * 255. / 256. - .02) return true; } return false; } " +
-    "float foot(float u) { return pw.x > 2.5 ? (u < 1. ? .62 : u < 2. ? .76 : u < 3. ? .88 : 1.) : pw.x > 1.5 ? (u < 2. ? .55 : u < 4. ? .78 : 1.) : (u < 1. ? .6 : u < 2. ? .8 : 1.); } " +
-    "bool sect(ivec2 P, int r) { ivec2 M = textureSize(mk, 0) - 1; for (int k = -1; k <= 1; k += 2) { ivec2 q = clamp(P + ivec2(k * r, 0), ivec2(0), M); if (texelFetch(mk, q, 0).rg != vec2(0.)) continue; for (int n = 1; n <= 48; n++) if (texelFetch(mk, max(q - ivec2(0, n), ivec2(0)), 0).rg != vec2(0.)) return true; } return false; } " +
-    "float side(vec2 f) { ivec2 P = ivec2(f), M = textureSize(mk, 0) - 1; if (texelFetch(mk, P, 0).rg == vec2(0.)) return 0.; for (int r = 1; r <= 4; r++) if (texelFetch(mk, clamp(P + ivec2(r, 0), ivec2(0), M), 0).rg == vec2(0.) || texelFetch(mk, clamp(P - ivec2(r, 0), ivec2(0), M), 0).rg == vec2(0.)) return float(r); return 9.; }";
+  // THE CIRCLE OF SIGHT (PORT, in the land's and the sprites' painters; #716): the x-ray window is your whole space (vox_style_land.js: the flood of your cave, room, gorge, as far as it goes), the mask boxes (mk, vox_style_win.js) say how deep it is a px.
+  // Land nearer than that, inside the circle round your body, has the circle's opacity (lens): 0 in the middle, 1 at the edge, one value a px, nothing stepped; the faded px are laid last (vox_style.js paintFrame, cp). Nothing is cut, no side, no section.
+  const PORT = "uniform vec4 ci; uniform float ce; " +   // (ci: the circle of sight on the screen, art px, y up: its centre, clear to r0, gone from the land at r1: vox_style.js circleOf; ce: how open it is, eased 0..1)
+    "float lens(vec2 f) { return 1. - ce * (1. - clamp((distance(f, ci.xy) - ci.z) / (ci.w - ci.z), 0., 1.)); } " +   // (the land's opacity here: 0 in the clear middle, 1 outside the edge; one value a px, nothing stepped)
+    "float foot(float u) { return u < 2. ? .55 : u < 4. ? .78 : 1.; }";
   const VS = `#version 300 es
   in vec3 p; in vec2 uv; in vec4 a; in float e; uniform mat4 m; uniform vec3 ctr, go; uniform float bend; uniform sampler2D gw; out vec2 vu; out vec4 va, vs; flat out float ve; out vec3 wp; out highp float vw; flat out highp float vo;
   ${SINK}
@@ -40,10 +34,9 @@ const VoxStyleGLSL = (() => {
   const SV = `#version 300 es
   in vec3 p; in vec2 uv, k; in float s; out vec2 vu, vk; out float sil; void main() { gl_Position = vec4(p, 1.); vu = uv; sil = s; vk = k; }`;
   const SF = `#version 300 es
-  precision highp float; in vec2 vu, vk; in float sil; uniform sampler2D t, mk; uniform float xr, hid; uniform vec2 nf; out vec4 o; ${PORT} void main0() { vec4 c = texture(t, vu); if (c.a < .5) discard;
-    if (hid > .5) { if (texelFetch(mk, ivec2(gl_FragCoord.xy), 0).rg != vec2(0.) || port(gl_FragCoord.xy) > .5) { o = c; return; } discard; }   // (hid: you are behind blocks and the window is open: inside it you are whole, over it not drawn (the one look for a body hidden is the x-ray, #729))
+  precision highp float; in vec2 vu, vk; in float sil; uniform sampler2D t, mk; uniform float xr, hid; out vec4 o; ${PORT} void main0() { vec4 c = texture(t, vu); if (c.a < .5) discard;
+    if (hid > .5) { if (distance(gl_FragCoord.xy, ci.xy) < ci.w) { o = c; return; } discard; }   // (hid: you are behind blocks and the circle of sight is open: inside it you are whole, past it not drawn (the one look for a body hidden is the x-ray, #729))
     if (vk.y < .5) discard;   // (vk.y: is it there: what the window takes away or gives back goes and comes whole, in one frame, never in steps of a dither; vk.x: as dim as the floor it stands on)
-    if (xr > 0. && port(gl_FragCoord.xy) > .5) { vec4 k4 = texelFetch(mk, ivec2(gl_FragCoord.xy), 0); highp float di = k4.r * 255. + k4.g * 255. / 256., dz = k4.b * 255. + k4.a * 255. / 256., z = gl_FragCoord.z * 2. - 1., w = 2. * nf.x * nf.y / (nf.x + nf.y - z * (nf.y - nf.x)); if (di > 0. && w < (dz > 0. ? min(di, dz) : di) + .06) discard; }   // (WIN: what stands between the eye and your space: cut, as the land is, #701; against the nearest box the eye sees (the rim's, dz) when the floor shown there is farther: a torch in your space stands before that floor, #716)
     o = sil > .5 && sil < 1.5 ? vec4(.95, .8, .55, .4) : sil > 2.5 ? vec4(mix(c.rgb, vec3(1., .97, .8), .45), 1.) : vec4(c.rgb * vk.x, c.a); } uniform vec4 hwash; void main() { main0(); o.rgb = mix(o.rgb, hwash.rgb * o.a, hwash.a); }`;   // (hwash: the hour's wash, on the px as it is drawn, vox_style_fs.js)   // (sil 3: a ghost: what would be put, pale)   // (a thing in front of you covers you whole, #729: no px of it is left out)
   return {AW, H, LV, LVC, SINK, sink, sinkAt, PORT, VS, SV, SF};      // (the land's fragment shader, FS: vox_style_fs.js)
 })();
