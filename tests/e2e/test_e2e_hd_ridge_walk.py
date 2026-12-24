@@ -12,19 +12,22 @@ DARK = """(() => { const k = devicePixelRatio, w = Math.round(120 * k), x = Math
 
 RIDGE = (-3, 1, ["." * 10], ["4444444444"])
 WALL = (-2, 1, ["WWWWW"], None)
+ROOF = (-2, -1, ["........."] * 3, ["444444444", "000000000", "444444444"], ["000000000", "444444444", "000000000"])      # a way through a hill four high, nine long, open at both ends (what lies over its floor is the roof)
 
 
 def lay(g, spec):
-    ox, oy, rows, levels = spec
-    if levels:
+    ox, oy, rows, levels, *roofs = spec
+    if roofs:
+        g.stamp(ox, oy, rows, levels=levels, roofs=roofs[0])
+    elif levels:
         g.stamp(ox, oy, rows, levels=levels)
     else:
         g.stamp(ox, oy, rows)
 
 
-@pytest.mark.parametrize("name, spec, span", [("ridge", RIDGE, (-3, 6)), ("wall", WALL, (-2, 2))])
+@pytest.mark.parametrize("name, spec, span", [("ridge", RIDGE, (-3, 6)), ("wall", WALL, (-2, 2)), ("roof", ROOF, (-2, 5))])
 @pytest.mark.parametrize("east", [True, False])
-def test_walking_behind_a_ridge_or_a_wall_you_are_seen_whole_on_every_drawn_frame(browser, server, name, spec, span, east):
+def test_walking_behind_a_ridge_a_wall_or_a_roof_you_are_seen_whole_on_every_drawn_frame(browser, server, name, spec, span, east):
     """From fully behind to coming out, both ways (stepped clock: the same whatever a frame takes): the share of your px the screen shows (HdLook.catSeen) is over
     .9 on every drawn frame while your body is over the thing's span or at its end, the window open while behind: the opening follows your body, not your tile."""
     g, x, y = set_up(browser, server)
