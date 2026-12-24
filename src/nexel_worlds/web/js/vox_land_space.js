@@ -55,10 +55,13 @@ const VoxLandReach = ({host, real, topOf, inBox, at, cx, cy, r, pt, D, NO, DIR, 
     // THE BOXES OF YOUR SPACE, one rule for every place (#716, the circle of sight): each floor of your space within SIGHT tiles of you: under the land from the floor (the lower of two near each other) up to its ceiling, six levels at most; under the open sky
     // a body and its head room, two levels. The painter's mask finds the land that stands between the eye and them; the circle round your body takes that land away (vox_style.js circleOf). Not the passage past a wall, the treads you cannot reach:
     // what is not joined to you at your level is not your space, and the rock past the cave's walls stays
+    const lit = [];   // (the tiles open to the sky, in a cave: their box is made after the covered ones')
     for (const i of reached) { const x = cx - r + i % D, y = cy - r + (i / D | 0), f = reachA[i], tp = topOf(x, y), c = real(x, y);
       if (tp > f) { let z = f; while (z < f + 40 && z + 1 < tp && !solidC(c, z + 1)) z++; win.push([x, y, f, Math.max(z, f + 1)]); }
-      else if (!sky0) { const lids = DIR.map(([dx, dy]) => topOf(x + dx, y + dy) - 1).filter((t) => t > f); win.push([x, y, f, lids.length ? Math.min(...lids) : f + 2]); }   // (under cover your own lit tile's air stops at the ceiling of the cave round it: its sky is not a column over you)
+      else if (!sky0) lit.push([x, y, f]);
       else win.push([x, y, f, f + 40, 1]); }
+    // (under cover your own lit tile's air stops at the ceiling of the cave round it, what its covered neighbours' boxes reach: its sky is not a column over you)
+    for (const [x, y, f] of lit) { const his = DIR.map(([dx, dy]) => win.find((q) => q[0] === x + dx && q[1] === y + dy && !q[4])).filter(Boolean).map((q) => q[3]); win.push([x, y, f, Math.max(f + 1, his.length ? Math.min(...his) : f + 2)]); }
     win.kind = sky0 ? 1 : 2; return win;
   }
   return {flood, boxes, get sky0() { return sky0; }};
