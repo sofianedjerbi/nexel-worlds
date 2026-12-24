@@ -17,7 +17,7 @@ from waits import ANSWERED, MADE, QUIET, STAMPED, Waits, laid, stamped
 
 
 SERVER_LOG = None        # the test server's log (conftest.py)
-HOURED = set()           # the tests whose first page has set the hour (Game.join): a test's later pages leave it
+HOURED = set()           # the (test, world) whose first page has set the hour (Game.join): a test's later pages leave it; a page on another world (conftest.py machine's, in the first test's setup) is not the test's (#738)
 _names = itertools.count(1)
 # what the tests on this worker's worlds laid out (dev_stamp, dev_col): [x0, y0, x1, y1, the world's address] boxes (a test file with a world of its own, the owner's seed 12, is not laid out where another world's tests built), for the next HD test to lay
 # its place out again over them (test_e2e_hd_sun.py hd)
@@ -78,9 +78,9 @@ class Game(Waits):
         # (morning, set by the test's first page only: dev_time only goes forward, so a second page of the same test set it
         # again and sent the world on to tomorrow's .3, 12000 ticks, mid-test: a Nyxwing summoned 4 s before had come 1199.6 s
         # ago for the late page. Whatever hour the test is at, its later pages leave the world's day as it is)
-        test = os.environ.get("PYTEST_CURRENT_TEST", "").split(" ")[0]
-        if test not in HOURED:
-            HOURED.add(test)
+        test = os.environ.get("PYTEST_CURRENT_TEST", "").split(" ")[0]; clock.joined.add(self.url)   # noqa: E702 - (a world the test played on: its first page there drives it, clock.drive)
+        if (test, self.url) not in HOURED:
+            HOURED.add((test, self.url))
             self.rpc("dev_time", phase=.3); clock.drive(self)   # noqa: E702 - (drives its ticks; a page that joins again, the old one's socket shut, has the world back on dev_pace)
         # (awake: the land there and drawn; and the picture all there, not still coming in over the first screen's: that
         # takes 0.7 s, and a test that looked at the canvas's animations meanwhile counted it with its own)
@@ -111,7 +111,7 @@ class Game(Waits):
         elif op == "dev_col" and kw.get("tiles"):
             t = kw["tiles"]
             BUILT.append([min(a for a, _ in t), min(b for _, b in t), max(a for a, _ in t), max(b for _, b in t), self.url])
-        self.answer = answer = self.js(f"(a) => rpc({json.dumps(op)}, a)", kw)   # (the last rpc's answer: a red's words, waits.py stamped)
+        self.answer = answer = self.js(clock.JUMP if op in ("dev_time", "dev_skip") else f"(a) => rpc({json.dumps(op)}, a)", [op, kw] if op in ("dev_time", "dev_skip") else kw)   # (the last rpc's answer: a red's words, waits.py stamped)
         if op.startswith("dev_") and isinstance(answer, dict) and answer.get("ok") is False:   # (refused, or never sent: the page's agent socket
             raise AssertionError(f"{op} was not done: {answer}; server: {server_said(SERVER_LOG)}")   # not open. A red that says so, never a wait on what it did not do, #615)
         return laid(self, op, kw, answer)   # (a dev_col: back when the page has its columns, waits.py)

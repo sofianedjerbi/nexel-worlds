@@ -246,7 +246,7 @@ class GameServer(Views, Ticking):
         finally:
             self.spectators.pop(out, None); self.players.pop(out, None); self.behind.discard(out); self.agent_watch.discard(out)   # (its stream, if it watched)  # noqa: E702
             if self.driver is ws:                                 # (a driver gone: the world back on the wall's clock, never left frozen)
-                self.lockstep(ws, {"on": False})
+                self.lockstep(ws, {"on": False, "why": "its socket closed"})
             if agent is not None and self.conns.get(agent.id) is ws:
                 del self.conns[agent.id]
                 self.notify.pop(agent.id, None)

@@ -64,6 +64,7 @@ class Ticking:
         self.ticked = asyncio.Event()  # set at each tick made: a dev_step waits for its own
         self.owe = asyncio.Event()     # set when a tick is owed or the driver lets go: the loop waits for it
         self.steps: set = set()        # the dev_step answers on their way (kept: a task nobody holds may be collected mid-wait)
+        self.lock_lost = None          # how the last driver lost the ticks, {why, tick} (told to a page that asks without driving: clock.py)
 
     def dev_clock(self, ws, op: str, msg: dict, answer):
         """dev_lockstep, answered at once; dev_step, answered when its tick is made (the socket goes on meanwhile)."""
@@ -104,8 +105,12 @@ class Ticking:
     def lockstep(self, ws, msg: dict) -> dict:
         """dev_lockstep {on}: this socket drives the world's ticks (dev_step), or lets them go back to the wall's clock."""
         if msg.get("on"):
+            if self.driver is not None and self.driver is not ws:
+                self.lock_lost = {"why": "replaced by another socket", "tick": self.sim.tick}
             self.driver, self.step_to = ws, self.sim.tick
         elif self.driver is ws or msg.get("force"):
+            if self.driver is not None:
+                self.lock_lost = {"why": msg.get("why") or ("let go by its page" if self.driver is ws else "let go by force"), "tick": self.sim.tick}
             self.driver = None
         self.owe.set()
         self.ticked.set()
@@ -114,8 +119,9 @@ class Ticking:
     async def step(self, ws, msg: dict) -> dict:
         """dev_step {to}: the world at tick `to` (absolute: asked again, or late, nothing is made twice), answered once
         that tick is made and sent to the screens. At most 100 ticks on (10 s) from where it is."""
-        if self.driver is not ws:
-            return {"ok": False, "error": "not_driver", "tick": self.sim.tick}
+        if self.driver is not ws:   # (who has the ticks, and how the last driver lost them: the page fails its test with it, clock.py)
+            return {"ok": False, "error": "not_driver", "tick": self.sim.tick, "driver": None if self.driver is None else "another socket",
+                    "lost": self.lock_lost, "pace": getattr(self.sim, "clock_rate", 1)}
         to = min(int(msg.get("to", self.sim.tick + 1)), self.sim.tick + 100)
         self.step_to = max(self.step_to, to)
         self.owe.set()
