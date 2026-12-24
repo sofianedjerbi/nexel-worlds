@@ -19,6 +19,7 @@ from game import Game, new_name
 import pages
 from pages import Pages
 from quick import QUICK
+from said import server_said
 
 ROOT = Path(__file__).parents[2]
 # The sounds are built files, not in git (tools/build_audio.py; the demo's test builds them): a new worktree has none.
@@ -73,21 +74,45 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+SERVERS = {}            # a test world's address -> its process, its log (serve): `gone` reads them
+
+
+def answers(port: int) -> bool:
+    try:
+        socket.create_connection(("127.0.0.1", port), timeout=.2).close()
+        return True
+    except OSError:
+        return False
+
+
+def gone(url: str) -> str | None:
+    """Why the test world at `url` is not there (its process ended, or it does not answer), with the end of its
+    server.log; None when it is there (#740: a runner's 18 tests ended on ERR_CONNECTION_REFUSED, not a word of why)."""
+    proc, log = SERVERS[url]
+    code = proc.poll()
+    if code is None and answers(int(url.rsplit(":", 1)[1])):
+        return None
+    what = f"ended, exit code {code}" if code is not None else f"is running (pid {proc.pid}) and does not answer"
+    return f"the game server at {url} {what}; its server.log: " + " | ".join(server_said(log))
+
+
 @contextlib.contextmanager
 def serve(saves):
-    """A fresh world (fixed seed) with dev tools on, its files in `saves`; stopped at the end."""
-    port = free_port()
+    """A fresh world (fixed seed) with dev tools on, its files in `saves`; stopped at the end. It is up once it answers;
+    one that ends first, or does not answer in 120 s (a guard for a hang only: it starts in a few), fails by name."""
+    port, log = free_port(), saves / "server.log"
     proc = subprocess.Popen([sys.executable, "-m", "nexel_worlds.server", "--saves", str(saves), "--world", "e2e",
                              "--port", str(port), "--seed", "7", "--dev"], cwd=ROOT,
-                            stdout=subprocess.DEVNULL, stderr=open(saves / "server.log", "w"))
-    for _ in range(100):
-        try:
-            socket.create_connection(("127.0.0.1", port), timeout=.2).close()
-            break
-        except OSError:
-            time.sleep(.1)
+                            stdout=open(log, "w"), stderr=subprocess.STDOUT)   # (what it prints and its errors, one log)
+    url, t0 = f"http://127.0.0.1:{port}", time.monotonic()
+    SERVERS[url] = (proc, log)
     try:
-        yield f"http://127.0.0.1:{port}"
+        while proc.poll() is None and not answers(port) and time.monotonic() - t0 < 120:
+            time.sleep(.1)
+        why = gone(url)
+        if why:
+            raise RuntimeError(f"not up after {time.monotonic() - t0:.1f} s: {why}")
+        yield url
     finally:
         proc.terminate()
         proc.wait(10)
@@ -228,6 +253,9 @@ def pace(request):
     clock.joined.clear(); clock.driven.clear()          # noqa: E702 - (after machine's own page: the test's worlds from here, clock.py)
     if "server" in request.fixturenames:
         url = request.getfixturevalue("server")
+        why = gone(url)                                   # (this file's world ended in an earlier test: said, not a refused page)
+        if why:
+            pytest.fail(why, pytrace=False)
         if _world_pace.get(url, 1.0) != clock.now:
             clock.set_world(url, clock.now)
             _world_pace[url] = clock.now
