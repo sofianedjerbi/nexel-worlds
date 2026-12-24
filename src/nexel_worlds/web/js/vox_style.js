@@ -9,7 +9,7 @@
 //          fog: [near, far], fogc: [r, g, b], clear, rim, sun: how dark the sun's shadows are, 0..1}, water: {canvas, x, y, ver},
 //          own: [[x, y, lo, hi, sky]...] boxes of the window that are yours whatever the search found (your tile, where you came from), rim: the level of the land round your hole (the depth told in the window, vox_style_glsl.js), sky: land under the open sky hides you (its tiles of your space are in the window), behind: 0..1: land taller than you stands in front of you (the disc round you is opened in it, as in a roof or a tree), hid: 0: what land hides of you is not drawn at all (in a hole seen from above you are drawn at its rim: hd.js lift); behind land with the disc open you are drawn WHOLE in it (not one px in two of you in a disc one px in two of the land: the same px, a checker cat), hole: 0..1: you are in a hole of the land looked at from above (its open walls get the strata too),
 //          t, sprites: [{canvas, x, y, z, fx, fy, on: stands on the land, lie: lies flat on the land at level z (its canvas a px an art px of it), drawn after the water, zh: the level its depth is taken at, if not z}] (its foot at px (fx, fy) of its canvas, drawn px for px; canvas._v: goes up when its picture changed),
-//          way: {on: Map "x,y" -> level, dim, key} | null (a way shown: `light`; its floors are in the window too), win: 0 | 1: the x-ray window shut or open (it goes there over 100 ms), sect: [ink, , , the dark behind the land]: the tone its rim is darkened to,
+//          way: {on: Map "x,y" -> level, dim, key} | null (a way shown: `light`; its floors are in the window too), win: 0 | 1: the x-ray window shut or open (whole, from one frame to the next), sect: [, , , the dark behind the land]: the tone behind the window,
 //          hour: {wash: [r, g, b, a], lit: canvas | tint: [r, g, b]} the hour's light, laid here over what is drawn and not over the air, or a
 //          function giving it, called once this frame's matrix is set: its lamps are placed (at) where this frame draws them}
 // What a frame costs the GPU: the land is ONE list (the chunks' faces, what stands, the far land, the frame's ghosts at its end), the shadows one, the water one;
@@ -133,9 +133,9 @@ const VoxStyle = (() => {
     // what the land's and the sprites' programs are given for this frame (u, us: their uniforms by name)
     function setUniforms(u, us, {v, L, RW, RH, m, eye, lamp, disc, pw, wv, rimz, cpx, hw}) {
       const gl = K.gl;   // (the context of this frame: start gave it, nothing here changes it)
-      gl.uniformMatrix4fv(u("m"), false, m); gl.uniform1i(u("t"), 0); gl.uniform1i(u("wt"), 2); gl.uniform1i(u("gw"), 3); gl.uniform1i(u("mk"), 4); gl.uniform1f(u("xr"), K.wxr); gl.uniform3fv(u("sc"), (v.sect || SECT)[0]); gl.uniform1f(u("rf"), cfg.rock ? cfg.rock.from : 1e9); gl.uniform3fv(u("go"), GLOW.sorg); gl.uniform3fv(u("lamp"), [lamp[0], lamp[1] + .6, lamp[2]]); gl.uniform3fv(u("eye"), eye);   // ("gw", not "st": the sprites' names are kept under "s" + name)
+      gl.uniformMatrix4fv(u("m"), false, m); gl.uniform1i(u("t"), 0); gl.uniform1i(u("wt"), 2); gl.uniform1i(u("gw"), 3); gl.uniform1i(u("mk"), 4); gl.uniform1f(u("xr"), K.wxr); gl.uniform3fv(u("go"), GLOW.sorg); gl.uniform3fv(u("lamp"), [lamp[0], lamp[1] + .6, lamp[2]]); gl.uniform3fv(u("eye"), eye);   // ("gw", not "st": the sprites' names are kept under "s" + name)
       gl.uniform3fv(u("em"), K.mean); gl.uniform3fv(u("ctr"), lamp); gl.uniform1f(u("bend"), v.bend || 0); gl.uniform2f(u("vpx"), RW, RH); gl.uniform3fv(u("fogc"), L.fogc); gl.uniform4fv(u("cl"), K.clip);
-      { const f1 = (n, x) => gl.uniform1f(u(n), x); f1("lr", L.lr); f1("day", L.day); f1("amb", L.amb); f1("fn", L.fog[0]); f1("ff", L.fog[1]); f1("rim", L.rim); f1("wa", L.wa ?? .62); f1("dep", v.dep || 0); f1("rd", 0); f1("sun", L.sun ?? 1); f1("shp", 0); f1("cd", GLOW.cdv); f1("rz", rimz); f1("cp", cpx); f1("bh", v.behind || 0); f1("ud", v.under || 0); }
+      { const f1 = (n, x) => gl.uniform1f(u(n), x); f1("lr", L.lr); f1("day", L.day); f1("amb", L.amb); f1("fn", L.fog[0]); f1("ff", L.fog[1]); f1("rim", L.rim); f1("wa", L.wa ?? .62); f1("dep", v.dep || 0); f1("rd", 0); f1("sun", L.sun ?? 1); f1("shp", 0); f1("cd", GLOW.cdv); f1("rz", rimz); f1("bh", v.behind || 0); f1("ud", v.under || 0); }
       gl.uniform4fv(u("wtn[0]"), L.wtint || Z40); gl.uniform4fv(u("wv"), wv); gl.uniform3fv(u("mc"), disc); gl.uniform4fv(u("pw"), pw); gl.uniform1f(u("bp"), 0); gl.uniform4fv(u("hwash"), hw); gl.uniform1f(u("hmix"), 0);
       gl.useProgram(K.sp); gl.uniform1i(us("t"), 1); gl.uniform1i(us("mk"), 4); gl.uniform2f(us("nf"), .5, 200); gl.uniform3fv(us("mc"), disc); gl.uniform4fv(us("pw"), pw); gl.uniform4fv(us("hwash"), hw); gl.useProgram(K.pr);
     }
@@ -155,11 +155,10 @@ const VoxStyle = (() => {
     function windowOf(v) {
       const own = (v.own || []).filter((b) => (v.sky || !b[4]) && !K.winL.some((t) => t[0] === b[0] && t[1] === b[1] && t[2] <= b[2] && t[3] > b[2])), winA = (own.length ? K.winL.concat(own) : K.winL).filter((t) => v.sky || !t[4]);   // (a tile of your space under the open sky only while land hides you there (v.sky, hd_level.js hides): the shaft you stepped out of had its south wall cut away, its floor drawn where it projects, south of its rim: "a drawer")   // (view.own: boxes that are yours whatever the last land's search found: your tile, where you came from: the window is on you the frame land covers you, not when the search is done)
       const rimz = v.rim === undefined ? v.at[2] - .5 : v.rim, cpx = cfg.up * Math.cos(v.cam.pitch * Math.PI / 180), sn = 16 * Math.sin(v.cam.pitch * Math.PI / 180), per = (t) => Math.max(1, Math.min(48, (rimz - t[3]) * cpx)) / sn, gn = rimz + "," + cpx;
-      // (view.rim: the level of the land round your hole. DEPTH: the section over a tile's north edge is as tall as the ground over its ceiling really is, seen from this eye: cpx px a level (8.5 from 58 degrees, hd.js STEEP), 48 px at most (the shader's search, vox_style_glsl.js: 5 levels and more from 58), up to the surface's own line, as the north wall of a dug pit would stand: a room 14 down has a wall 48 px tall over it, one 4 down 8.
-      //  not a band of 8 to 20 rows whatever the depth, and half the floor at most: 6 deep and 14 deep would read 1 to 3 deep)
-      const wk = K.winN + "|" + (v.way ? v.way.key : "") + "|" + own.join() + "|" + gn, now = v.t || 0; if (wk !== K.wKey && (winA.length || K.wxr <= 0)) { K.wKey = wk; K.wmap = new Map(winA.map((t) => [t[0] + "," + t[1], [t[2], t[3]]])); const roofed = (x, y, lv) => { const c = host.column(x, y); return !!c && c.length > 0 && c[c.length - 1] > lv; }; K.W_.set(v.way && winA.length ? winA.concat([...v.way.on].map(([k, lv]) => { const [x, y] = k.split(",").map(Number); return [x, y, lv, lv + 2]; }).filter((b) => roofed(b[0], b[1], b[2]))) : winA, per); }   // (shut: the last window stays while it fades) (the way's floors under the land only: under the open sky its marks are seen as they are. Along a river in a gorge they would be a path of boxes one tile wide through the bank: slivers of it left standing in the hole)
-      { const d = Math.min(.1, Math.max(0, now - K.wAt)) / .1; K.wAt = now; K.wxr = K.W_.n ? Math.max(0, Math.min(1, K.wxr + (v.win && winA.length ? d : -d))) : 0; if (v.win && own.length && v.dep > 0) K.wxr = Math.max(K.wxr, .5); }   // (a roof over you and the search not done: half its px that very frame, the rest in three: not all of it in one frame, a pop)
-      return {rimz, cpx};
+      // (view.rim: the level of the land round your hole. per(t): how far north a box's rim reaches on the screen, the ground over its ceiling seen from this eye (cpx px a level, 48 px at most): the rim's depth (ba, vox_style_win.js), what stands in your space is drawn against)
+      const wk = K.winN + "|" + (v.way ? v.way.key : "") + "|" + own.join() + "|" + gn; const apply = () => { if (wk !== K.wKey && (winA.length || K.wxr <= 0)) { K.wKey = wk; K.wmap = new Map(winA.map((t) => [t[0] + "," + t[1], [t[2], t[3]]])); const roofed = (x, y, lv) => { const c = host.column(x, y); return !!c && c.length > 0 && c[c.length - 1] > lv; }; K.W_.set(v.way && winA.length ? winA.concat([...v.way.on].map(([k, lv]) => { const [x, y] = k.split(",").map(Number); return [x, y, lv, lv + 2]; }).filter((b) => roofed(b[0], b[1], b[2]))) : winA, per); }   // (shut: the last window's boxes stay, the mask off) (the way's floors under the land only: under the open sky its marks are seen as they are. Along a river in a gorge they would be a path of boxes one tile wide through the bank: slivers of it left standing in the hole)
+        K.wxr = K.W_.n && v.win && winA.length ? 1 : 0; };   // (the window open or shut whole, never part of it: applied when the frame is drawn (draw), so the next frame's things (hd_stands.js) and its picture read the same window)
+      return {rimz, cpx, apply};
     }
     // draw's new paints, pictures and water sent to the GPU before it paints (the land's sheet, the sprites', the water's)
     function sendPaints(v, S, W, wup) {
@@ -229,7 +228,8 @@ const VoxStyle = (() => {
       const pw = [{A: 1, B: 2, C: 3}[v.edge] || 2, 0, 1, 0];
       const wup = !!(W && W.canvas && W.canvas.width && K.wet && (!K.wat || (W.ver !== undefined ? W.ver !== K.wat[5] : Math.abs((v.t || 0) - K.wat[4]) > .1 || !v.t)));   // (the water's picture: when the host made a new one (ver), ten times a second; with no water in the land, never)
       const wv = W && W.canvas && W.canvas.width && K.wet ? (wup ? [W.x, W.y, W.canvas.width, W.canvas.height] : K.wat.slice(0, 4)) : [0, 0, 0, 0];
-      const {rimz, cpx} = windowOf(v);
+      const {rimz, cpx, apply} = windowOf(v); K.wxrD = K.wxr;
+      try {
       K.wrim = rimz; let S = SPR.list(v, m, mp, K.lastS); if (!S) { SPR.reset(); S = SPR.list(v, m, mp, K.lastS); if (!S) return K.el; }
       const un = numbers({v, L, RW, RH, m, eye, lamp, wv, disc, pw, rimz, cpx, hr});
       const gSame = sameW(gh, K.lastG), dSame = sameW(sd, K.lastD);
@@ -244,6 +244,7 @@ const VoxStyle = (() => {
       paintFrame({v, L, RW, RH, m, eye, lamp, hr, disc, pw, wv, rimz, cpx, S, hw});
       K.gl.bindVertexArray(null); K.cost = performance.now() - t0;
       return K.el;
+      } finally { apply(); }   // (the window this frame found is the next frame's, for its things and its picture alike)
     }
     return draw;
   };
@@ -251,7 +252,7 @@ const VoxStyle = (() => {
     // (a frame's numbers into kept writers {f, n}, two of each, the one the last frame drawn is not: the ghosts', the moving shadows', the painter's uniforms (ub, uq: the one being written))
     const wr = (k) => [{f: new Float32Array(k), n: 0}, {f: new Float32Array(k), n: 0}], GW = wr(4096), DW = wr(4096), UB = wr(512), Z40 = new Float32Array(40), NOWASH = [0, 0, 0, 0], NOTINT = [-1, -1, -1];
     // (all that a frame, a land's making or a lost context changes, kept here for the parts that change it: K)
-    const K = {el: null, lastM: null, lastB: [0, 0], gl: null, pr: null, sp: null, tex: null, wtx: null, ltx: null, atx: null, stx: null, space: null, W_: null, wxr: 0, wAt: 0, wKey: "", winL: [], winN: 0, winJ: "", stale: true, cost: 0, spill: false, wipe: false, mk: false, lost: false, wat: null, fresh: true, calls: 0, why: "",
+    const K = {el: null, lastM: null, lastB: [0, 0], gl: null, pr: null, sp: null, tex: null, wtx: null, ltx: null, atx: null, stx: null, space: null, W_: null, wxr: 0, wxrD: 0, wKey: "", winL: [], winN: 0, winJ: "", stale: true, cost: 0, spill: false, wipe: false, mk: false, lost: false, wat: null, fresh: true, calls: 0, why: "",
       wmap: new Map(), wrim: 0, over: false, mean: [.6, .66, .38], clip: [-1e9, 1e9, -1e9, 1e9], wet: 0, far: new Float32Array(0), made: 0, again: true, lastU: null, lastS: null, lastG: null, lastD: null, hk: "", lk: "",
       ub: UB[0].f, uq: 0, lastSn: 0, mver: 0,
       wipes: 0, spills: 0, overs: 0, A: {slots: new Map(), px: new Uint32Array(AW * AW), n: 0, free: []}, B: null, spare: new Uint32Array(AW * AW), fromNone: false, used: new Set(), shown: new Set(), asked: new Map(), fno: 0,
@@ -263,7 +264,7 @@ const VoxStyle = (() => {
     const paintFrame = paintOf(K, {bufs, cnt, U, near, setUniforms, NOWASH});
     const draw = drawOf(K, host, cfg, {land, slot, start, fill, cat, SPR, GLOW, matrix, project, windowOf, sendPaints, numbers, paintFrame, bufs, cnt, dirty, GW, DW, NOWASH});
     return {build, steps, start, touch: land.touch, touchBox: land.touchBox, wet: land.wet, get water() { return cnt.water; }, draw, forget() { K.wipe = true; land.clear(); }, get lost() { const l = K.lost; K.lost = false; return l; }, get cost() { return K.cost; },
-      get win() { return {n: K.W_ ? K.W_.n : 0, a: K.wxr, tiles: K.W_ ? K.W_.tiles : []}; },   // (the x-ray window: its boxes [x, y, lo, hi], how open it is 0..1)
+      get win() { return {n: K.W_ ? K.W_.n : 0, a: K.wxrD, on: K.wxr, tiles: K.W_ ? K.W_.tiles : []}; },   // (the x-ray window: its boxes [x, y, lo, hi]; a: open (1) or shut (0) in the picture last drawn; on: in the next one (draw: what its things are read by, hd_stands.js))
       spaceAt(x, y) { const sp = K.space, i = sp ? x - sp.x : -1, j = sp ? y - sp.y : -1; return sp && i >= 0 && j >= 0 && i < sp.D && j < sp.D && sp.cls[j * sp.D + i] && sp.lvl[j * sp.D + i] !== -32768 ? [sp.lvl[j * sp.D + i], sp.cls[j * sp.D + i]] : null; },   // (tests: a tile of your space: [its floor's level, 1 walked to | 2 dropped to | 3 dropped from])
       get stamp() { return land.stamp; }, get work() { return {wipes: K.wipes, spills: K.spills, overs: K.overs, fars: land.fars, forgot: land.forgot, fresh: land.fresh, remade: land.why}; }, get paints() { return {n: K.A.n, free: K.A.free.length, cap: CAP, shown: (s) => K.shown.has(s), held: (s) => K.shown.has(s) || K.used.has(s) || (!!K.B && [...K.B.slots.values()].includes(s)), making: !!K.B, slot}; }, get part() { return land.part; },   // (work: lands made again from none, far patches made: tests)
       get made() { return K.made; }, get fresh() { return K.fresh; }, get calls() { return K.calls; }, get why() { return K.why; }, units,

@@ -6,7 +6,7 @@ const VoxStyleFS = (() => {
   const {AW, LVC, PORT, SINK} = VoxStyleGLSL;
   const FS = `#version 300 es
   precision highp float; in vec2 vu; in vec4 va, vs; flat in float ve; in highp vec3 wp; in highp float vw; flat in highp float vo; uniform sampler2D t, wt, mk; uniform vec3 lamp, eye, fogc, mc;
-  uniform vec4 cl, wv, wtn[10]; uniform float wa, wu, dep, lr, day, amb, fn, ff, rim, rd, sun, shp, cd, xr; uniform vec3 sc; uniform float rf, rz, cp, bh, bp, ud; uniform vec3 em; out vec4 o;
+  uniform vec4 cl, wv, wtn[10]; uniform float wa, wu, dep, lr, day, amb, fn, ff, rim, rd, sun, shp, cd, xr; uniform float rz, bh, bp, ud; uniform vec3 em; out vec4 o;
   ${LVC}
   ${PORT}
   // (a place of the land on the screen, in px, bent as the painter bends it (VS); is a px in a quad's four corners on the screen: water beside water, waterFaces)
@@ -19,8 +19,6 @@ const VoxStyleFS = (() => {
   // second pass (wu, vox_style.js). (The depth was faded to one far tint 8 to 18 tiles off by a 2 x 2 dither: rings, and no depth past them: "why the water is not always detailed")
   float graze() { float dn = max(0., ctr.z - 1. - wp.z), D = max(0., eye.z - ctr.z + 1.), E = max(0., eye.y - wp.y); return bend > 0. ? smoothstep(.6, .92, dn / (sqrt(D * D + E / bend) - D)) : 0.; }
   bool inq(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d) { float s1 = cr(b - a, p - a), s2 = cr(c - b, p - b), s3 = cr(d - c, p - c), s4 = cr(a - d, p - d); return (s1 >= 0. && s2 >= 0. && s3 >= 0. && s4 >= 0.) || (s1 <= 0. && s2 <= 0. && s3 <= 0. && s4 <= 0.); }
-  // STRATA: a wall of your hole by its level under the land round it (rz): each level one flat tone, a step darker than the one over it (to .3), every second one a little darker still: levels can be counted, deep is dark
-  float strat(float lv) { return max(.3, .92 - .08 * max(0., rz - lv)) * (mod(floor(lv + .5) + 1024., 2.) < .5 ? 1. : .9); }
   float bit(float v, float k) { return float((int(round(v)) / int(k)) & 1); }   // (v: a face's flags (ve), a whole number, FLAT: the same on all its px, never blended between its corners (#58: blended, a CPU renderer handed them on a little off, and lower flags read as set). Read in whole numbers: a stone face's flags are over 2^23 (8388608: its ground is stone), where a float holds no halves: v + .5 rounded 8393729 (a lip north) up to the even 8393730 and floor(v / k) lost the lowest flag, every stone step down's lit lip, #75. round(v), never v + .5: the nearest whole number, exact to 2^24)
   vec3 cold(vec3 c) { return mix(vec3(dot(c, vec3(.3, .59, .11))), c, .9) * vec3(.74, .74, .77); }   // (not reachable from here: in the cave's cool shade, its own colour kept. It kept 30 % of it, pale grey-blue: every floor seen through a mouth the same slab, "cave entry do not properly showcase the color of blocks inside of it")
   // WHOLE ART PX ON A SIDE: a level's LV rows of paint seen in fewer rows of the picture (r: rows of paint a row of the picture, > 1) show as many rows as the picture has, each one whole:
