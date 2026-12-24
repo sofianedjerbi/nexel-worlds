@@ -1,0 +1,11 @@
+"""Walks 7 and 8 of the ten down the stair and back (test_e2e_hd_trench.py `two_walks`), from a page of their own, in a
+file of their own: a runner of their own."""
+
+import pytest
+
+from test_e2e_hd_trench import two_walks
+
+
+@pytest.mark.timeout(600)   # (two walks there and back, about 770 frames: at 200 ms each 155 s, at a runner's 330 ms 255 s; a walk up that never gets there adds its cap's 1200 frames: past CI's 300 s, so a slow runner ends on the cap's message, and this guard is only for a hang)
+def test_no_px_is_drawn_from_a_paint_that_is_not_there_on_walks_7_and_8_down_the_stair_and_back(browser, server):
+    two_walks(browser, server)
