@@ -1,9 +1,9 @@
 // VOX: YOUR SPACE and THE CUT for one land asked of vox_style_land.js (steps): where you can walk, drop to and came down from (the flood),
-// the x-ray window's boxes over it and the hollows beside it, and how far the land over it is cut. Split out of VoxStyleLand's create (#154):
+// the x-ray window's boxes over it and the hollows beside it. Split out of VoxStyleLand's create (#154):
 // the same code, given what it reads of that land (K: host, real: a column as it is, topOf, inBox and at: the land's box and a tile's place
 // in it, cx, cy, r: its middle and reach, L: your level, pt: the window's settings (null: none), D, NO, BIG, DIR: the box's side and its marks, solidC: is a column's cell solid).
 //   VoxLandSpace(K) -> {hollow, hop, floorOf, inTo, mouth, upsOf: the game's own walk over that land; flood(): your space into the
-//     reach arrays; boxes() -> win: the window's boxes; cut(cutH): the cut's height a column; reachA, clsA, reached, win, sky0}
+//     reach arrays; boxes() -> win: the window's boxes; reachA, clsA, reached, win, sky0}
 // The game's own walk over that land (VoxLandSpace's host, real, topOf, solidC): a hollow, a hop, a step's floor,
 // a way in, a mouth, the floors over
 const VoxLandWalk = ({host, real, topOf, solidC}) => {
@@ -67,26 +67,5 @@ const VoxLandSpace = ({host, real, topOf, inBox, at, cx, cy, r, L, pt, D, NO, BI
   const {hollow, hop, floorOf, inTo, mouth, upsOf} = VoxLandWalk({host, real, topOf, solidC});
   const R = VoxLandReach({host, real, topOf, inBox, at, cx, cy, r, pt, D, NO, DIR, solidC,
                           sx, sy, sL, reachA, farA, nearA, clsA, lowA, reached, win, floorOf, hollow, upsOf}), {flood, boxes} = R;
-  function cut(cutH) {
-    // THE CUT (the owner's pick, the mockup page: "under the land, the real blocks round you"; "the whole cave should show up to the player, not a small
-    // radius"): covered by the land, it is not drawn over YOUR SPACE (the window's boxes: every floor you can walk or drop to, the whole cave, as far
-    // as the land made round you: the view's) and the tile of land round each, at that floor's head: every wall of your cave a block of its own earth or stone, two levels high
-    // NOTHING HIDDEN IS SHOWN (the owner: "x-ray should not allow to see ores in wall"): the cut shows the land's cells as land, earth or stone, never
-    // what is in them; what stands on the land cut is not drawn (hd.js cutOff): an ore over your tunnel is not seen from under it. Ore in a wall, when the
-    // land has it, is seen where a face of it opens onto your space, not on the cut
-    // ...and south of your space the eye's line to its floor's near edge (58 degrees down, a level half a tile: k tiles out, 3.2 (k - 1) levels over it):
-    // nothing between the eye and you, nor your floors (a wall two levels high a tile south of you hid you)
-    const cutAt = (x, y, h) => { if (topOf(x, y) <= h) return; const k = x * 1048576 + y, was = cutH.get(k); if (was === undefined || h < was) cutH.set(k, h); };
-    // (only UNDER the land: land over your own head. Behind a mountain on the surface its caves stay shut, the owner: "being behind a mountain shouldn't show the caves")
-    if (pt && !pt.walk && topOf(sx, sy) > sL + 2) for (const [x, y, lo] of win) {
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) cutAt(x + dx, y + dy, lo + 2);
-      for (let k = 1; k <= 4; k++) cutAt(x, y + k, lo + Math.floor(3.2 * (k - 1)));
-    }
-    if (cutH.size) for (const [x, y, lo] of win) { const kk = x * 1048576 + y, h = cutH.get(kk); if (h < lo) cutH.set(kk, lo); }
-    // (nothing hidden is shown: outside your space the cut never opens air. A column with air under the cut (a cave no way joins, a room not yours) keeps a
-    // cell of its roof over it: it stays under the land)
-    if (cutH.size) { const own = new Set(win.map((t) => t[0] * 1048576 + t[1])); for (const [kk, h] of cutH) { if (own.has(kk)) continue;
-      const c = real(Math.round(kk / 1048576), kk - Math.round(kk / 1048576) * 1048576); let keep = h; for (let j = 1; j < c.length; j += 2) if (c[j] < c[c.length - 1] && c[j - 1] < keep) keep = Math.max(keep, c[j] + 1); if (keep > h) cutH.set(kk, keep); } }   // (a floor of your space is never cut: a step up south of a lower one stays)
-  }
-  return {hollow, hop, floorOf, inTo, mouth, upsOf, flood, boxes, cut, reachA, clsA, reached, win, get sky0() { return R.sky0; }};
+  return {hollow, hop, floorOf, inTo, mouth, upsOf, flood, boxes, reachA, clsA, reached, win, get sky0() { return R.sky0; }};
 };

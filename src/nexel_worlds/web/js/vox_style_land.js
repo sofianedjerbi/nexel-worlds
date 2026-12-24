@@ -118,9 +118,8 @@ const VoxStyleLand = (() => {
   const groundOf = (host, cfg, {lim, slot}) => {
     function* ground({cx, cy, L, o, r, deep, pt, cols}) {
       const cached = (m, fn) => (x, y) => { const k = x * 1048576 + y; let c = m.get(k); if (c === undefined) { c = fn(x, y); m.set(k, c); } return c; };
-      // real: the land as it is (where you can walk, what covers you, the window, the light); col: as it is drawn, its faces: under the land, the cut (cutH) leaves out
-      // its cells over your space, and south of it those high enough to hide it from the eye (the owner: "underground view should show the real blocks around the player")
-      const cutH = new Map(), real = cached(cols, host.column), col = cached(new Map(), (x, y) => { const c = real(x, y), h = cutH.get(x * 1048576 + y); return c && h !== undefined ? VoxMesh.clip(c, h) : c; });
+      // real: the land as it is (where you can walk, what covers you, the window, the light), and as it is drawn (col): nothing of it is cut, the window shows your space through it (#716)
+      const real = cached(cols, host.column), col = real;
       const inBox = (x, y) => Math.abs(x - cx) <= r && Math.abs(y - cy) <= r;
       const D = 2 * r + 1, NO = -32768, BIG = 32767, DIR = [[1, 0], [-1, 0], [0, 1], [0, -1]], at = (x, y) => (inBox(x, y) ? (y - cy + r) * D + x - cx + r : -1);
       const topOf = (x, y) => { const c = real(x, y); return c && c.length ? c[c.length - 1] : NO; };
@@ -135,14 +134,13 @@ const VoxStyleLand = (() => {
       // (under the open sky yourself (behind a mountain, in a pit): a cave is not your space past the two tiles you are about to step into; the owner: "being behind a mountain shouldn't show the caves")
       if (pt) yield "flood";
       if (pt) S.boxes();
-      S.cut(cutH);
       const solidIn = (x, y, z) => { const c = col(x, y); if (!inBox(x, y)) return solidC(c, z); if (z <= L - deep) return true; return solidC(c, z); };
       // (a mouth that opens onto a floor walled on two facing sides or on three (a pit's, a trench's): the top over it has no shade: a stair dug west from a 1x2 pit left a dark smudge on the terrace over it, "shadow shouldn't appear here")
       const walled = (x, y, z) => { const wl = DIR.map(([dx, dy]) => +solidIn(x + dx, y + dy, z + 1)); return (wl[0] && wl[1]) || (wl[2] && wl[3]) || wl[0] + wl[1] + wl[2] + wl[3] >= 3; };
       const front = (x, y, z, top, two, ore) => { const lv = lim(VoxMesh.rock(cfg, top, z, !host.rock || host.rock(x, y, z))), v = VoxMesh.pick(x, y, z, cfg.variants), b = host.built && host.built(x, y) ? 1 : 0; return slot((two ? "F" : "f") + lv + "," + v + (b ? "b" : "") + (ore ? "o" + ore : ""), (px, at, st) => { host.paintFront(lv, v, px, at + (C - cfg.up) * st, st, b); if (two) host.paintFront(lv, v, px, at, st, b); if (ore) OrePaint.nuggets(px, at + (C - cfg.up) * st, st, C, cfg.up, ore, v * 7 + 3); }); };   // (two: its rows twice: a tile's whole top)
       const rx = Math.min(r, o.rx || r), X0 = cx - rx, X1 = cx + rx, Y0 = cy - r, Y1 = cy + Math.min(r, o.rs || r);
       const good = (ch, bx, by) => !!ch && ch.mk === (host.chunkKey ? host.chunkKey(bx * CH, by * CH, CH) : "") && (ch.low ? ch.L === L : ch.lo - 1 > L - deep);
-      return {real, col, cutH, inBox, D, topOf, hop, inTo, mouth, reachA, clsA, win, mouths, runs, solidIn, walled, front, X0, X1, Y0, Y1, good};
+      return {real, col, inBox, D, topOf, hop, inTo, mouth, reachA, clsA, win, mouths, runs, solidIn, walled, front, X0, X1, Y0, Y1, good};
     }
     return ground;
   };
@@ -242,7 +240,7 @@ const VoxStyleLand = (() => {
     const ground = groundOf(host, cfg, {lim, slot});
     function* steps(cx, cy, L, o) {
       const cols = new Map(), r = o.r, deep = o.deep, pt = o.win || null, fresh = new Map(); let made = 0; far.box(cx, cy, r);
-      const G = yield* ground({cx, cy, L, o, r, deep, pt, cols}), {D, reachA, clsA, win, cutH, X0, X1, Y0, Y1, good} = G;
+      const G = yield* ground({cx, cy, L, o, r, deep, pt, cols}), {D, reachA, clsA, win, X0, X1, Y0, Y1, good} = G;
       const faces = facesOf(host, cfg, {...G, topSlot, topPaint, quad}), chunk = chunkOf(host, {...G, L, deep, model, waterFaces, faces});
       const patches = patchesOf(K, host, far, {o, r, cx, cy, patch: patchOf(host, o, {...G, topSlot, topPaint, SL})});
       const want = []; for (let by = Math.floor(Y0 / CH); by <= Math.floor(Y1 / CH); by++) for (let bx = Math.floor(X0 / CH); bx <= Math.floor(X1 / CH); bx++) want.push([bx, by]);
@@ -259,7 +257,7 @@ const VoxStyleLand = (() => {
         for (const ch of list) wet += ch.wet;
         for (const [k, ch] of fresh) if (!late.has(k)) store.set(k, ch);   // (a tile changed in it while being made: not kept, made again next time)
         if (store.size > 400) { const keep = new Set(want.map(([bx, by]) => bx + "," + by)); for (const k of store.keys()) if (!keep.has(k)) store.delete(k); }
-        return {parts, clip: [X0, X1 + 1, Y0, Y1 + 1], wet, made, space: pt ? {x: cx - r, y: cy - r, D, lvl: reachA, cls: clsA} : null, win, cut: cutH};
+        return {parts, clip: [X0, X1 + 1, Y0, Y1 + 1], wet, made, space: pt ? {x: cx - r, y: cy - r, D, lvl: reachA, cls: clsA} : null, win};
       } finally { K.making = false; }
     }
     return steps;
