@@ -42,7 +42,7 @@ def tidy(g, x, y):
     g.rest()
 
 
-def test_on_a_small_hill_and_behind_it_no_window_opens_and_behind_it_you_show_through(browser, server):
+def test_on_a_small_hill_no_window_opens_and_behind_it_the_x_ray_shows_you_whole(browser, server):
     g = hd(browser, server)
     calm(g)
     x, y = g.pos()
@@ -53,7 +53,7 @@ def test_on_a_small_hill_and_behind_it_no_window_opens_and_behind_it_you_show_th
     assert green(g.js(AT_, [x + 5.5, y + 2.5, 4])), "the hill's top is its own grass"
     behind = go(g, x + 4, y)                                               # one tile north of it: behind it, not under it
     assert behind["pitch"] > 36.1, behind                                  # (land over your head south of you: the eye looks down over it, hd_level.js clear; hidden even so: the window, hd_level.js hides)
-    assert behind["seen"] > .9, behind                                     # whole (it was one px in two of you in the disc's own px: a checker cat, audit A8 B5)
+    assert behind["n"] > 0 and behind["a"] == 1 and behind["seen"] > .9, behind    # the x-ray window on you and you whole in it (it was one px in two of you in a disc: a checker cat, audit A8 B5)
     front = go(g, x + 4, y + 5)
     assert front["n"] == 0 and front["seen"] > .9, front
     tidy(g, x, y)

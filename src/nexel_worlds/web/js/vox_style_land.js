@@ -123,7 +123,8 @@ const VoxStyleLand = (() => {
       const inBox = (x, y) => Math.abs(x - cx) <= r && Math.abs(y - cy) <= r;
       const D = 2 * r + 1, NO = -32768, BIG = 32767, DIR = [[1, 0], [-1, 0], [0, 1], [0, -1]], at = (x, y) => (inBox(x, y) ? (y - cy + r) * D + x - cx + r : -1);
       const topOf = (x, y) => { const c = real(x, y); return c && c.length ? c[c.length - 1] : NO; };
-      const S = VoxLandSpace({host, real, topOf, inBox, at, cx, cy, r, L, pt, D, NO, BIG, DIR, solidC}), {hop, inTo, mouth, reachA, clsA, win} = S;   // (your space and the cut: vox_land_space.js)
+      const spaceOf = cached(new Map(), host.space || host.column), topS = (x, y) => { const c = spaceOf(x, y); return c && c.length ? c[c.length - 1] : NO; };   // (your space and what hides you: the land with what is built on it, cells.js spaceAt; the faces drawn stay the land's)
+      const S = VoxLandSpace({host, real: spaceOf, topOf: topS, inBox, at, cx, cy, r, L, pt, D, NO, BIG, DIR, solidC}), {hop, inTo, mouth, reachA, clsA, win} = S;   // (your space, land and built cells, and the boxes of its window: vox_land_space.js)
       const mouths = (x, y, z) => { let m = 0; for (let d = 0; d < 4; d++) { const X = x + MD[d][0], Y = y + MD[d][1], t = topOf(X, Y); if (t > z + 1 && mouth(x, y, z, X, Y)) m |= 1 << d; else if (d === 0 && t < z - 1 && !walled(X, Y, t) && mouth(X, Y, t, x, y)) m |= 16 << d; } return m; };   // (this top under the sky: in front of a mouth on side d, or over one that opens north (its arch): an east or west one's mark is on the ground before it alone, "except for north facing entries, don't show the shadow above")
       // a wide mouth: for each side d it is on, whether the tile before (256 << 2d: west, or north on an east or west side) and the one after (512 << 2d) along that edge have the same
       // mouth, at the same height: its mark is one over all of them, not one a tile ("dont do one per tile, fuse them beautifully")
