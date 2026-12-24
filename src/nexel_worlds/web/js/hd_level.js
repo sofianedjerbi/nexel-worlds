@@ -72,8 +72,8 @@ const HdLevelSouth = ({topAt, col}) => {
   };
   const blockTop = (x, y) => { const c = blockCol(x, y); return c && c.length ? c[c.length - 1] : 0; };
   function overB(x, y, L, k, n = 20) { let m = 0; for (let d = 1; d <= n; d++) { const c = blockCol(x, y + d), e = L + (d - .5) * k; if (!c || !c.length) continue; for (let i = 0; i < c.length; i += 2) if (c[i] > e && (i ? c[i - 1] : -1e9) < e + k) m = Math.max(m, i && c[i - 1] > e ? 99 : c[i] - e); } return m > 0 && blockTop(x, y) > L ? 99 : m; }
-  // (what stands on blocks the window sees through: the tile (tx, ty) south of (x, y), within the columns the window opens (xr: its tiles' x range, one more each side), whose blocks reach over the eye's line (k) to you at level L, and z at or above their top)
-  const onBlocks = (x, y, L, k, tx, ty, z, xr) => { const d = ty - Math.floor(y); return d >= 1 && d <= 20 && tx >= xr[0] - 1 && tx <= xr[1] + 1 && z > L && blockTop(tx, ty) > L + (d - .5) * k && z >= blockTop(tx, ty) - 1; };
+  // (what stands on blocks the window sees through: the tile (tx, ty) south of (x, y), within the columns the window opens (xr: its tiles' x range), whose blocks reach over the eye's line (k) to you at level L, and z at or above their top)
+  const onBlocks = (x, y, L, k, tx, ty, z, xr) => { const d = ty - Math.floor(y); return d >= 1 && d <= 20 && tx >= xr[0] && tx <= xr[1] && z > L && blockTop(tx, ty) > L + (d - .5) * k && z >= blockTop(tx, ty) - 1; };
   return {south, behind, blockCol, blockTop, overB, onBlocks};
 };
 

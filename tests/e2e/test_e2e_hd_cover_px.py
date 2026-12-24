@@ -153,6 +153,39 @@ def test_a_cow_on_the_ridge_12_columns_aside_stays_drawn_on_every_frame(browser,
     assert drawn_open > 5 and not missing, f"{drawn_open} frames with the window open; frames missing the cow aside: {len(missing)}, first {missing[:1]}"
 
 
+def test_a_cow_on_the_first_solid_column_beside_the_window_stays_drawn_on_every_frame(browser, server):
+    """No margin: what stands on blocks the window sees through is hidden, and only there. The cow on the very next column (blocks drawn solid) is in every frame's list."""
+    g, x, y = set_up(browser, server)
+    g.stamp(-14, 1, ["." * 29], levels=["2" * 29])
+    g.until("HdLook.win.a === 1 && HdLook.win.n > 0 && !HdLook.busy")
+    xs = g.js("HdLook.win.tiles.map((t) => t[0])")
+    edge = max(xs) + 1
+    g.spawn("cow", edge - x, 1, still=100000)
+    tiles = [[edge, y + 1]]
+    drawn_open, missing = 0, []
+    for _ in range(40):
+        g.frames(1)
+        listed = g.js(ON_TOP, [tiles, None])
+        drawn_open += 1 if g.js("HdLook.win.a") > 0 else 0
+        if not listed:
+            missing.append(listed)
+    assert drawn_open > 5 and not missing, f"window columns {min(xs)}..{max(xs)}; {drawn_open} frames with the window open; frames missing the cow at {edge}: {len(missing)}"
+
+
+def test_a_cow_hidden_on_the_wall_you_are_behind_is_not_framed_when_you_aim_at_it(browser, server):
+    """No frame round what is not seen: the cow on the wall's blocks, hidden by the window, is what you face; nothing is framed (a frame round the wall's piece told where it stood)."""
+    g, x, y = set_up(browser, server)
+    g.stamp(-2, 1, ["WWWWW"], levels=["11111"])
+    g.spawn("cow", 0, 1, still=100000)
+    g.until("HdLook.win.a === 1 && HdLook.win.n > 0 && !HdLook.busy")
+    g.page.keyboard.press("ArrowDown")
+    g.until("(() => { const a = aimedTile(); return !!a && !!a.it && !!a.it.ent && !HdLook.busy; })()")
+    g.frames(5)
+    state = g.js("JSON.stringify({framed: HdLook.framed, win: HdLook.win.a, aim: aimedTile().it.ent && aimedTile().it.ent.kind})")
+    tidy(g, x, y)
+    assert '"framed":false' in state, f"a frame is drawn round a hidden thing: {state}"
+
+
 def test_a_tree_alone_in_front_of_you_opens_no_window_and_covers_you(browser, server):
     """Not blocks: a tree on level ground south of you covers you where it stands and opens no x-ray (the owner, #729)."""
     g, x, y = set_up(browser, server)

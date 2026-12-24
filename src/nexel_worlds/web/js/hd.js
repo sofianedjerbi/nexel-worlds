@@ -130,8 +130,8 @@ const HdLook = (() => {
     const b0 = 36 + 16 * Math.max(0, Math.min(1, h / w - 1)), V = viewOf(h, w, b0); R = V.R; api.bend = V.b; if (api.view && api.view.v !== V.v) eye.snap() /* another setting: the sky's line there at once */; api.view = V; south = Math.min(R, HdLevel.south(tx, ty, L, V.rx, Math.ceil(h / 32 / Math.sin(b0 * Math.PI / 180)), eyeRise(cam.pitch), R) + 3 + Math.ceil(dep * .9));   // (deep under the land its top south of you is nearer the eye: more rows of it show; and land south of you higher than you, a hill climbed south (#354): HdLevel.south)
     // HIDDEN: a roof over you, or land south of you over the eye's line to you, most of you (MOST: a hole a level deep hides .64 of you, its rim over your legs: no tilt; once hidden, a quarter of you: PART), from the surface's pitch, the open ground's eye (hd_level.js hides; asked from the pitch the eye has, the eye tilted up and you showed, it came down and you hid): the x-ray window, one view for a tunnel, a room, a shaft, a gorge, a cliff's foot.
     // (Under the open sky you were LIFTED instead (hd_level.js lift, gone): drawn as high as the rim south of you: at the foot of a cliff 12 high, in a river, on the cliff's top edge: "acts like he's above")
-    const sink = BodyPlace.of(p).mode === "swim" ? SWIM.sink : 0, hidM = HdLevel.hides(tx, ty, L, eyeRise(b0), sink, MOST), hole = inHole = topAt(tx, ty - 1) > L && (hidM || roof || (inHole && HdLevel.hides(tx, ty, L, eyeRise(b0), sink, PART))), hidN = hidM || hole;
-    const bare = !p.free && api.force === null && !roof && (hidN ? (hidAt = api.n, true) : bareAt && api.n - hidAt < HOLD);
+    const sink = BodyPlace.of(p).mode === "swim" ? SWIM.sink : 0, hidM = HdLevel.hides(tx, ty, L, eyeRise(b0), sink, MOST), hole = inHole = topAt(tx, ty - 1) > L && (hidM || roof || (inHole && HdLevel.hides(tx, ty, L, eyeRise(b0), sink, PART))), hidN = hidM || hole, hidT = HdLevel.over(tx, ty, L, eyeRise(b0)) >= MOST - sink / 16 || hole;   // (hidT: the LAND alone hides you: only that tilts the eye; a built wall opens the window at the pitch you have)
+    const bare = !p.free && api.force === null && !roof && (hidT ? (hidAt = api.n, true) : bareAt && api.n - hidAt < HOLD);
     // (CUT: hidden from the surface's pitch tilts the eye (bare); the land is cut only in a hole, or where it hides you from the tilted eye too (STEEP). Terraces stepping down north, a block
     // a level up right south of you (#274): over them from 36 degrees, seen whole from 58, the window cut the stone round you: "ugly")
     const cuts = !p.free && api.force === null && !roof && (hidN && (hole || cutBareAt || HdLevel.hides(tx, ty, L, eyeRise(STEEP), sink, MOST)) ? (cutHidAt = api.n, true) : cutBareAt && api.n - cutHidAt < HOLD);   // (open, it stays while the land hides you from the surface's pitch: along a ridge's foot a low column shut it for a frame, a flicker: hd_vanish)
@@ -141,15 +141,20 @@ const HdLook = (() => {
     // (PART is a hole's: land north of you too, over your level. On an open hillside climbing south (#70) a terrace two tiles on hid you whole (the cut, rightly), then PART held the cut open on every terrace after it, where a step a level up covered your legs and half of you showed: grey see-through terraces under the open sky)
     // (hidAt: hidden stays hidden for the window's hold, 18 drawn frames after the land last hid you: along a hill's foot a low column shut the window for a frame or two: a flicker)
     // (PART: where the eye looks down no steeper (in a hole, or land south of you taller than the eye can look over), land over a quarter of you is enough: cut, not half of you one px in two. At 64 degrees a room 4 deep hid half of you, no window, the floor at your feet under its south wall)
-    bareAt = bare; cutBareAt = cuts; const cov0 = p.free ? false : api.force !== null ? api.force > 0 : roof || bare, cov = cov0 || (api.force === null && api.n - covAt < HOLD); api.tiltKept = (bare && !hidN) || (cov && !cov0);   // (tiltKept: hidden no more, the eye kept tilted by the hold alone: tests, waits.py rest)
+    bareAt = bare; cutBareAt = cuts; const cov0 = p.free ? false : api.force !== null ? api.force > 0 : roof || bare, cov = cov0 || (api.force === null && api.n - covAt < HOLD); api.tiltKept = (bare && !hidT) || (cov && !cov0);   // (tiltKept: hidden no more, the eye kept tilted by the hold alone: tests, waits.py rest)
     const cutB = p.free ? false : api.force !== null ? api.force > 0 : roof || cuts, aim = cutB || api.force !== null ? null : HdLevel.aim(P, eyeRise(cam.pitch), MOST), cut0 = cutB || !!aim, cut = cut0 || (api.force === null && api.n - cutAt < HOLD);   // (the window's: cov tilts the eye)
     const kS = eye.pitch(cov, b0, dt);   // (the eye's pitch, from the cover alone: hd_eye.js)
     const W = aim || P, WC = aim || C;
     const own = HdLevel.own(W, WC.roof, cut0);   // (the window's boxes that are yours before your space is found: your tile and the covered ones you came from)
     api.aim = aim;   // (aim: build mode's cursor under the land, #466: the window is on its cell, the eye and its tilt stay yours: hd_level.js aim)
     if (cov0) covAt = api.n; if (cut0) cutAt = api.n;   // (the window shuts 18 drawn frames after the land last hid you, and the eye's tilt)
-    grow = cut ? Math.min(CAP, grow + dt / GROW * CAP) : Math.max(0, grow - dt / GROW * CAP); api.u = grow / CAP; const st = cut ? CAP : 0;   // (u: how open the window is as this file counts it; the painter eases its own, vox_style.js)
-    return {H0, wet, t0, P, L, Lf, tx, ty, C, dep, roof, w, h, V, bare, cutB, aim, cut, kS, WC, own, st};
+    const st = opening(cut, dt);
+    return {H0, wet, t0, P, L, Lf, tx, ty, C, dep, roof, w, h, V, bare: bare || (cutB && !roof), cutB, aim, cut, kS, WC, own, st};
+  }
+  // (bare, returned: land or a wall hides you under the open sky: the window's tiles there, the land made with it)
+  function opening(cut, dt) {
+    grow = cut ? Math.min(CAP, grow + dt / GROW * CAP) : Math.max(0, grow - dt / GROW * CAP); api.u = grow / CAP;   // (u: how open the window is as this file counts it; the painter eases its own, vox_style.js)
+    return cut ? CAP : 0;
   }
   // THE LAND MADE round you (vox_style.js steps), a few ms a frame, and the picture held after a jump until it is
   function making(p, now, {tx, ty, L, V, st, bare, aim, cut}) {
