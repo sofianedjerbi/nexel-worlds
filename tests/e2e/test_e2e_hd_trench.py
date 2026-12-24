@@ -3,10 +3,8 @@ vox_style_land.js, vox_style.js, hd.js, hd_ease.js): a dug stair's treads under 
 the bottom (its open ones are ground under the sky, lit as any is: test_e2e_hd_cut.py); over a passage one
 tile wide the section is the ground's height and the floor a whole tile of the hole; what stands in a deep room is as dim as its
 floor, you are not; the plants over your room go and come over a few frames, not in one; a paint that is not there is
-never drawn as earth brown, and no px is drawn from one on ten walks down the stair and back; on grey stone the hole has
+never drawn as earth brown, and no px is drawn from one on ten walks down the stair and back (two_walks); on grey stone the hole has
 a darker lip."""
-
-import pytest
 
 from test_e2e_hd_stair import deep_room, spot, stair
 from test_e2e_hd_sun import hd
@@ -97,14 +95,25 @@ TRAIL = """(() => { if (window.__trail) return 1; const T = window.__trail = [],
 # the eye on you: your screen point across the middle of the screen (CSS px)
 ON_YOU = "(() => { const p = myPos(), m = p && HdLook.screenOf(p.x + .5, p.y + .5, myZ(p.x, p.y)); return !!m && Math.abs(m[0] - innerWidth / 2) < innerWidth * .15; })()"
 
-@pytest.mark.timeout(1200)   # (ten walks there and back, about 4200 frames: at 200 ms each 850 s, and a walk up that never gets there adds its cap's 1200 frames, 240 s, and its wait: past CI's 300 s, so a slow runner ends on the cap's message, and this guard is only for a hang)
-def test_no_px_is_drawn_from_a_paint_that_is_not_there_on_ten_walks_down_the_stair_and_back(browser, server):
-    g = hd(browser, server)
+# Ten walks down the stair and back, two at a time from a page of their own: test_e2e_hd_trench_walks_1.py to _5.py, a file each,
+# so they go to runners of their own (tools/e2e_shards.py deals files). The ten on one page took 997 s of their 1200 on main, and
+# hit them on #731 (#737); one page did not matter: what a walk adds to the sheet is the same from the second on (about 1500 paints
+# the first, 20 the next, on CI). On a sheet of 4096 paints (SHEET_AW 1024, the sheet they were written for; the game's has 16384,
+# and the stair's ~7700 never fill it): the first walk fills it, and on the second a paint asked for outside a land's making finds
+# it full (overs). That is the brown meadow of iteration 211 (db34745c): a full shown sheet wiped all its paints at once, and with
+# that undone the second walk down read 57000 raw px in one frame (stress run 51478732435); with it, 1 at the most. Walks 1 to 8
+# are on that sheet; walks 9 and 10 on the game's own, as the ten were on main.
+def two_walks(browser, server, sheet=1024):
+    """Two walks down the stair and back from a fresh page, every frame read: no px from a paint that is not there; then
+    the shown land's paints lost: the counter sees it, and the land is its mean colour, not one earth brown. sheet: the
+    paints' sheet's width (hd), 1024 the 4096 paints that hold the old bug; None the game's own (2048: 16384 paints)."""
+    g = hd(browser, server, sheet=sheet)
+    assert g.js("VoxStyleGLSL.AW") == (sheet or 2048)
     g.rpc("dev_time", phase=.3)
     x, y = stair(g)
     g.js("""(() => { window.__raw = 0; window.__n = 0; window.__on = true; const f = () => { __raw = Math.max(__raw, HdLook.raw()); __n++; if (__on) requestAnimationFrame(f); }; requestAnimationFrame(f); return 1; })()""")
     g.js(TRAIL)
-    for _ in range(10):
+    for _ in range(2):
         for key, done in (("ArrowRight", f"myPos().x >= {x + 18}"), ("ArrowLeft", f"myPos().x <= {x}")):
             g.page.keyboard.down(key)
             if key == "ArrowLeft":                                               # up the steps: Space at each (walking into one stops you), till you are up:
