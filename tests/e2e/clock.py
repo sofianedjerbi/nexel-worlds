@@ -92,21 +92,24 @@ STEP = """(() => { if (window.__step) return; window.__step = 1;
   // at or past it (locked at the tick a dev_time jumped to, or sent on by dev_skip) sent nothing, and a page waiting on
   // clock.tick for it waited for ever. It asks for the one after where the world is, counted from there
   // NEVER FOLLOWED IN SILENCE (#738): a world that refuses the page's ask (not_driver: its driver let go, its socket
-  // closed or another took it) or is ahead of it with no dev_time or dev_skip of the test's behind it (window.__jumped,
+  // closed or another took it) or is ahead of it with no dev_time or dev_skip of the test's behind it (window.__jumpTo,
   // game.py rpc) ticks on the wall's clock: the page goes on with it, and the test fails at its end, by name
   // (conftest.py), with both sides' state. (It re-anchored and ran on: two ticks a frame, a walk six tiles in one)
   // (the first sign kept, and the world's first refusal after it: who holds the ticks and how they were lost, the server's side)
   const lost = (why, world) => { const said = `${why}: world ${JSON.stringify(world)}; page ${JSON.stringify({...drive, T, tick: typeof clock === "object" ? clock.tick : null})}`, was = window.__lockLost;
     if (!was) window.__lockLost = said; else if (world.error && !was.includes('"error"')) window.__lockLost = `${was}; then ${said}`; };
-  const ahead = (tick, world) => { if (window.__jumped) window.__jumped = false; else lost(`the world at tick ${tick}, ahead of the page's ask (${drive.asked}) with no dev_time or dev_skip`, world); };
+  // (a dev op on its way, __jumping, or the tick its answer gave, __jumpTo: a world up to that tick was sent on by the test, and
+  // once the page is there the credit is gone; a world past it is a loss whatever ran before)
+  const ahead = (tick, world) => { const J = window.__jumpTo; if (window.__jumping > 0) return; if (J != null && tick <= J) { if (tick === J) window.__jumpTo = null; return; } lost(`the world at tick ${tick}, ahead of the page's ask (${drive.asked}) with no dev_time or dev_skip`, world); };
   const ask = () => { const to = drive.asked; drive.sent = pn(); rpc("dev_step", {to}).then((r) => { if (drive && r && r.ok === false) lost(`the world refused tick ${to}: ${r.error}`, r);
     if (!drive || drive.asked !== to || !r || !(r.tick >= to)) return;
-    if (r.tick > to) { ahead(r.tick, r); Object.assign(drive, {tick0: r.tick, T0: T, asked: r.tick + 1, ok: false, tries: 0}); ask(); } else drive.ok = true; }); };
-  window.__lockstep = (tick0, hz) => { drive = {tick0, hz, T0: T, asked: tick0 + 1, ok: false, sent: 0, tries: 0}; ask(); window.__lockstepState = () => ({...drive, T, n, frames: frames.size, timers: timers.size}); return 1; };
+    if (r.tick > to) { ahead(r.tick, r); Object.assign(drive, {tick0: r.tick, T0: T, asked: r.tick + 1, ok: false, tries: 0, re: drive.re + 1}); ask(); } else drive.ok = true; }); };
+  // (drive.re: the times the page re-anchored to a world ahead)
+  window.__lockstep = (tick0, hz) => { window.__jumpTo = null; drive = {tick0, hz, T0: T, asked: tick0 + 1, ok: false, sent: 0, tries: 0, re: 0}; ask(); window.__lockstepState = () => ({...drive, T, n, frames: frames.size, timers: timers.size}); return 1; };
   // A world ahead of what was asked was sent on by a dev op (dev_time, dev_skip: a day is 12000 ticks): counted from
   // there, or the page would wait out the jump in frames, the world making nothing meanwhile
   const owed = (t) => { if (!drive) return false;
-    if (typeof clock === "object" && clock.tick > drive.asked) { ahead(clock.tick, {tick: clock.tick}); Object.assign(drive, {tick0: clock.tick, T0: t, asked: clock.tick, ok: true}); }
+    if (typeof clock === "object" && clock.tick > drive.asked) { ahead(clock.tick, {tick: clock.tick}); Object.assign(drive, {tick0: clock.tick, T0: t, asked: clock.tick, ok: true, re: drive.re + 1}); }
     const want = drive.tick0 + Math.floor((t - drive.T0) * drive.hz / 1000);
     if (want > drive.asked) { drive.asked = want; drive.ok = false; drive.tries = 0; ask(); }
     if (drive.ok && typeof clock === "object" && clock.tick >= drive.asked) return false;
@@ -187,6 +190,10 @@ def paced(page, pace=None):
         page.wait_for_timeout = lambda ms: nap(real(ms))
         page.nap = nap
     return page
+
+
+JUMP = """async ([op, a]) => { window.__jumping = (window.__jumping || 0) + 1; try { const r = await rpc(op, a);
+  if (r && r.tick != null) window.__jumpTo = Math.max(window.__jumpTo == null ? -1 : window.__jumpTo, r.tick); return r; } finally { window.__jumping--; } }"""   # (dev_time, dev_skip: the world sent on by the test, to the tick their answer gives; the page in lockstep follows it up to there: clock.py ahead)
 
 
 def drive(game):

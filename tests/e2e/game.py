@@ -111,7 +111,7 @@ class Game(Waits):
         elif op == "dev_col" and kw.get("tiles"):
             t = kw["tiles"]
             BUILT.append([min(a for a, _ in t), min(b for _, b in t), max(a for a, _ in t), max(b for _, b in t), self.url])
-        self.answer = answer = self.js(f"(a) => {{ {'window.__jumped = true; ' if op in ('dev_time', 'dev_skip') else ''}return rpc({json.dumps(op)}, a); }}", kw)   # (dev_time, dev_skip: the world sent on by the test, the page in lockstep follows it: clock.py)   # (the last rpc's answer: a red's words, waits.py stamped)
+        self.answer = answer = self.js(clock.JUMP if op in ("dev_time", "dev_skip") else f"(a) => rpc({json.dumps(op)}, a)", [op, kw] if op in ("dev_time", "dev_skip") else kw)   # (the last rpc's answer: a red's words, waits.py stamped)
         if op.startswith("dev_") and isinstance(answer, dict) and answer.get("ok") is False:   # (refused, or never sent: the page's agent socket
             raise AssertionError(f"{op} was not done: {answer}; server: {server_said(SERVER_LOG)}")   # not open. A red that says so, never a wait on what it did not do, #615)
         return laid(self, op, kw, answer)   # (a dev_col: back when the page has its columns, waits.py)
