@@ -6,7 +6,7 @@ const VoxStyleFS = (() => {
   const {AW, LVC, PORT, SINK} = VoxStyleGLSL;
   const FS = `#version 300 es
   precision highp float; in vec2 vu; in vec4 va, vs; flat in float ve; in highp vec3 wp; in highp float vw; flat in highp float vo; uniform sampler2D t, wt, mk; uniform vec3 lamp, eye, fogc, mc;
-  uniform vec4 cl, wv, wtn[10]; uniform float wa, wu, dep, lr, day, amb, fn, ff, rim, rd, sun, shp, cd, xr; uniform vec3 sc, bd[4]; uniform float rf, rz, cp, bh, bp, ud; uniform vec3 em; out vec4 o;
+  uniform vec4 cl, wv, wtn[10]; uniform float wa, wu, dep, lr, day, amb, fn, ff, rim, rd, sun, shp, cd, xr; uniform vec3 sc; uniform float rf, rz, cp, bh, bp, ud; uniform vec3 em; out vec4 o;
   ${LVC}
   ${PORT}
   // (a place of the land on the screen, in px, bent as the painter bends it (VS); is a px in a quad's four corners on the screen: water beside water, waterFaces)
@@ -33,17 +33,16 @@ const VoxStyleFS = (() => {
     vec2 gx = dFdx(vu), gy = dFdy(vu); highp vec3 wx = dFdx(wp), wy = dFdy(wp);   // (before anything is left out: a px's neighbours must still be there to say how fast its paint runs)
     float kind = va.z, ck = mod(floor(gl_FragCoord.x / 2.) + floor(gl_FragCoord.y / 2.), 2.); vec2 lu = mod(vu, 16.);
     if (!(abs(kind - 7.) < .5) && !(kind > 2.5 && kind < 3.5 && ve > 8.5) && !(kind > 8.5 && kind < 9.5) && (wp.x < cl.x + .001 || wp.x > cl.y - .001 || wp.z < cl.z + .001 || wp.z > cl.w + .001)) discard;   // (cl: the columns and rows of the land asked for: the lists are whole chunks of 8 x 8 tiles (vox_style_land.js), what is outside is left out here; not the far patches, not a ghost)
-    float sj = 0., vl = 0.; highp float di = 0.;   // (the window: sj -1 a px seen through it, of your space; 0 the land's as ever. No section, no lip: the land over your space is never cut, it is seen through, #716)
-    float cu = xr > 0. ? xr * port(gl_FragCoord.xy) : 0., b4 = ck * .5 + mod(floor(gl_FragCoord.x / 2.), 2.) * .25 + .125, sd = xr > 0. && pw.x > .5 ? side(gl_FragCoord.xy) : 9., fa = 0.;   // (cu: how open the window is at this px: 0 off its mask; b4: its 2x2 step while it opens or shuts (xr); sd: px to the cut's side; fa: B's opacity here, in its pass (bp))
+    float sj = 0.; highp float di = 0.;   // (the window: sj -1 a px seen through it, of your space; 0 the land's as ever. No section, no lip: the land over your space is never cut, it is seen through, #716)
+    float cu = xr > 0. ? port(gl_FragCoord.xy) : 0., sd = xr > 0. && pw.x > .5 ? side(gl_FragCoord.xy) : 9., fa = 0.;   // (cu: 1 on the window's mask, whole from the frame it opens (xr) to the one it shuts: a solid edge, never a dither in or out; sd: px to the cut's side; fa: B's opacity here, in its pass (bp))
     if (bp > .5 && (sd > 3.5 || sd < .5)) discard;
     if (xr > 0. && !(kind > 8.5 && kind < 9.5)) { ivec2 P = ivec2(gl_FragCoord.xy), M = textureSize(mk, 0) - 1; vec4 k4 = texelFetch(mk, P, 0); highp float dz = k4.b * 255. + k4.a * 255. / 256.;
-      di = k4.r * 255. + k4.g * 255. / 256.; float bay = ck * .5 + mod(floor(gl_FragCoord.x / 2.), 2.) * .25 + .125, up = mod(va.w + 1280. - vs.g * 255., 256.); bool thing = kind > 7.5 && kind < 8.5, ob = false; { vec3 tl = vec3(floor(wp.x - lu.x / 16. + .5), floor(wp.z - lu.y / 16. + .5), va.w); for (int n = 0; n < 4; n++) if (bd[n] == tl) ob = true; }   // (ob: somebody stands on this top, over your window: the ground under their feet stays as veil: they are up there, not in your room)
+      di = k4.r * 255. + k4.g * 255. / 256.; bool thing = kind > 7.5 && kind < 8.5;
       if (dz > 0. && vw > dz && ((abs(kind - 7.) < .5) || (kind > 2.5 && kind < 3.5 && ve > 8.5))) discard;   // (the far land and sea past the box: under the ground from here, the rock between has no faces: it showed through the rim as sky-blue px)
       // (a wall's face that lies in a box's own side, the back of your south wall: with what is in front; a top the eye's line only grazes at a box's edge, a floor, the water of a gorge: left)
       if (di > 0. && vw < (kind > 7.5 && dz > 0. ? min(di, dz) : di) + (kind < .5 ? .06 : -.02)) {   // (what stands in any box of your space, and the shade it or the land casts there (kind 10, a hair over the ground), is not left out for a floor shown behind it: only for the nearest box the eye sees, the rim's, dz)   // (a floor of your space over your head is cut as the land is: one clean edge, never one px in two of it, #716)
-        if (ob && kind > .5 && kind < 1.5 && va.y > .5) { if (ck > .5) vl = 1.; else if (cu > b4) discard; }   // (ob: the ground under somebody standing on the land over your window stays, one px in two: they are up there, not in your room)
-        else if (bp > .5) { if (!thing && !sect(P, int(sd))) fa = sd < 1.5 ? .7 : sd < 2.5 ? .45 : .2; }   // (B: the kept land's last 3 px over your space, 70, 45, 20 %; not where the land kept beside is the section (over the window's top edge: the ground's own wall there): a strip of the grass over your floor, inside the earth's wall)
-        else if (cu > b4) discard; }
+        if (bp > .5) { if (!thing && !sect(P, int(sd))) fa = sd < 1.5 ? .7 : sd < 2.5 ? .45 : .2; }   // (B: the kept land's last 3 px over your space, 70, 45, 20 %; not where the land kept beside is the section (over the window's top edge: the ground's own wall there): a strip of the grass over your floor, inside the earth's wall)
+        else if (cu > .5) discard; }
       if (di > 0. && vw >= di - .02) sj = -1.; }   // (sj -1: a px seen through the window: of your space)
     if (bp > .5 && fa <= 0.) discard;   // (B's pass: the kept land in the 3 px along a side, nothing else)
     if (xr < .5 && bh > 0. && kind < 1.5 && ck < 1. && wp.z >= lamp.z + .3 && wp.y > lamp.y - .3 && gl_FragCoord.y > mc.y + 1. && distance(gl_FragCoord.xy, mc.xy + vec2(0., 8.)) < (mc.z + 2.) * bh) discard;   // (BEHIND LAND taller than you (bh: the host's, eased), no window open (with one, what is over you is cut, #701): the same disc as in a roof or a tree: the land in front of you keeps one px in two there, you and the ground at your feet show in the others. You were a faint checker on a cliff's face and saw nothing round you. Not under your feet's line: there the land in front has nothing behind it but its own inside)
@@ -115,7 +114,6 @@ const VoxStyleFS = (() => {
       else if (mb > .5 || mg > .5) { vec2 lp = floor(lu) + .5; float D = mb - lp.y / 16., sh = .5 * smoothstep(-.55, 1.7, D);
         if (mg > .5) sh *= max(bit(ve, 2097152.), smoothstep(0., 5., lp.x)) * max(bit(ve, 4194304.), smoothstep(16., 11., lp.x));   // (its sides soft only at a wide mouth's ends)
         col *= 1. - sh * (1. - ud); } }
-    if (vl > .5) col = c.rgb * max(day * va.y, amb);
     if (pw.x > .5 && pw.x < 1.5 && xr > .5 && sj == 0. && kind < 1.5 && kept(gl_FragCoord.xy, vw)) col = c.rgb * .62 * clamp(max(day, amb + (1. - amb) * lan), .8, 1.);   // A: the kept land's last px at a cut's side, its own rock in shade (face rule 5)
     o = vec4(mix(col, fogc, .55 * smoothstep(fn, ff, distance(wp, eye))), bp > .5 ? fa : raw ? .97 : 1.);   // (the haze tints the far land, never more than half: it took it whole to the haze's one colour, the far land's px gone: pale flat slabs)
   }
