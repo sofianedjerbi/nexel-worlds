@@ -47,3 +47,29 @@ def test_across_a_dip_the_eye_keeps_its_pitch_and_under_a_hill_it_tilts_once(bro
     back = [b[3] - a[3] for a, b in zip(r, r[1:]) if b[3] - a[3] < -2]
     assert not back, (back, [q[3] for q in r])                                               # the land goes on one way through the tilt: never back up the screen (a frame's step is as long as the frame: uneven on a slow machine)               # the land moves on smoothly through the tilt: no jolt from one frame to the next 
     assert not g.errors
+
+
+@pytest.mark.parametrize("north", [1, 3])
+def test_in_a_dip_a_level_deep_the_eye_comes_back_to_its_pitch_after_a_moment_of_cover(browser, server, north):
+    """A dip a level deep hides .64 of you (its rim over your legs): no tilt (hd.js MOST). Once the eye looked from above,
+    the hole's lower bar (PART, a quarter of you) held it there: one frame of cover in the dip (land coming in round you, a
+    roof for a moment) and the eye stayed at 58 for as long as you stood in it (test_e2e_build_aim dip-11: 58 where 37).
+    A moment of cover makes no hole, in a dip or at a wall's foot (land three levels up north of you, north=3): a hole is come into
+    where the land hides you (MOST) or a roof covers you, never by the eye's tilt alone. When the cover goes, the eye comes back
+    to the surface's pitch. (Two levels deep all round, the land hides 1.64 of you: the eye looks from above whatever came before.)"""
+    g = hd(browser, server)
+    g.hour(.3, still=True)
+    x, y = g.pos()
+    g.rpc("dev_col", tiles=[[x + i, y + j] for i in range(-3, 4) for j in range(-3, 4) if (i, j) != (0, 0)], col=[1])   # (the meadow a level over you all round: a dip, you in it)
+    g.rpc("dev_col", tiles=[[x, y]], col=[0])
+    g.rpc("dev_col", tiles=[[x + i, y - j] for i in range(-3, 4) for j in (1, 2, 3)], col=[north])         # (north of you: the meadow, or a wall three levels up)
+    g.rest()
+    base = g.js("HdLook.cam.base")
+    assert abs(g.js("HdLook.cam.pitch") - base) < .01, (g.js("HdLook.cam.pitch"), base)    # in the dip: the surface's pitch
+    g.js("HdLook.force = 1")                                                                 # a moment of cover: the eye looks from above
+    g.until(f"HdLook.cam.pitch === HdLook.steep && HdLook.cam.want === HdLook.steep")
+    g.js("HdLook.force = null")
+    g.rest()                                                                                 # (waits for the eye at rest: pitch at what it wants, not held by the hold alone)
+    state = f"pitch {g.js('HdLook.cam.pitch')} want {g.js('HdLook.cam.want')} base {base} steep {g.js('HdLook.steep')} place {g.js('myPos()')} tops {[g.js(f'topAt({x + i}, {y + j})') for j in (-1, 0, 1) for i in (-1, 0, 1)]}"
+    assert abs(g.js("HdLook.cam.pitch") - base) < .01, state                                 # back at the surface's pitch
+    assert not g.errors
