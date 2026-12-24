@@ -120,7 +120,7 @@ def test_in_lockstep_the_world_ticks_when_its_driver_asks_and_never_stays_frozen
     gs.sim.close()
     t0 = to - 3
     assert held == 0 and to == again == still == t0 + 3, (held, to, again, still)
-    assert refused["ok"] is False and refused["error"] == "not_driver" and far == still + 100
+    assert refused["ok"] is False and refused["error"] == "not_driver" and refused["driver"] == "another socket" and far == still + 100
     assert freed >= 2                                         # (back on the wall's clock: 10 a second)
 
 
@@ -206,3 +206,26 @@ def test_a_stamp_too_big_is_refused_whole_never_laid_in_part(world):
     whole = dev_op(sim, a, "dev_stamp", {"x": x, "y": y, "rows": ["~"] * STAMP_MAX})
     assert whole == {} and sim.world.char(x, y) == "~" and sim.world.char(x, y + STAMP_MAX - 1) == "~"
 
+
+
+def test_a_page_that_asks_for_ticks_it_does_not_drive_is_told_who_has_them_and_how_they_were_lost(tmp_path):
+    """A world off its driver ticks on the wall's clock, and the page that asked for its ticks followed it in silence
+    (#736: the burst test's world two ticks a page frame). A dev_step from a socket that does not drive is answered with
+    who drives (none, another socket), how the last driver lost the ticks and the world's pace: clock.py fails its test."""
+    from nexel_worlds.server import GameServer
+
+    gs = GameServer(tmp_path / "w", seed=3, dev=True)
+    page, other = object(), object()
+    import asyncio
+
+    async def play():
+        gs.lockstep(page, {"on": True})
+        gs.lockstep(other, {"on": True})                       # (another socket takes the ticks)
+        replaced = await gs.step(page, {"to": gs.sim.tick + 1})
+        gs.lockstep(other, {"on": False, "why": "its socket closed"})
+        closed = await gs.step(page, {"to": gs.sim.tick + 1})
+        return replaced, closed
+    replaced, closed = asyncio.run(play())
+    gs.sim.close()
+    assert replaced["error"] == "not_driver" and replaced["driver"] == "another socket" and replaced["lost"]["why"] == "replaced by another socket", replaced
+    assert closed["driver"] is None and closed["lost"]["why"] == "its socket closed" and closed["pace"] == 1, closed
