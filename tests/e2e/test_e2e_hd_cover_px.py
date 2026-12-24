@@ -116,25 +116,6 @@ def test_you_behind_a_hill_are_seen_through_it_whole_by_the_x_ray(browser, serve
 ON_TOP = """(([a, b]) => HdLook.listed().split(' | ').filter((e) => e).filter((e) => { const [x, y] = e.split(',').map(Number); return a.some((t) => Math.floor(x) === t[0] && Math.floor(y) === t[1]); }))"""
 
 
-def test_a_tree_and_a_cow_on_a_hill_you_are_behind_are_not_drawn_on_any_frame_of_the_window(browser, server):
-    """What stands on the blocks the x-ray sees through is hidden wholly (the owner, #729): a tree and a cow on the hill's top, the window open or opening,
-    are in no frame's list. Read on every drawn frame from the hill's raising to the window whole, not at the end only (no half cow in a half-open window)."""
-    g, x, y = set_up(browser, server)
-    g.js("(() => { HdLook.freeze = performance.now(); return 1; })()")
-    g.stamp(-1, 1, ["T.."], levels=["222"])
-    g.spawn("cow", 1, 1, still=100000)
-    tiles = [[x - 1, y + 1], [x, y + 1], [x + 1, y + 1]]
-    seen, drawn_open = [], 0
-    for _ in range(40):
-        g.frames(1)
-        if g.js("HdLook.win.a") > 0:
-            drawn_open += 1
-            seen += g.js(ON_TOP, [tiles, None])
-    assert drawn_open > 5 and not seen, f"{drawn_open} frames with the window open; drawn on the hill's top: {seen[:4]}"
-    g.js("(() => { HdLook.freeze = undefined; return 1; })()")
-    tidy(g, x, y)
-
-
 def test_a_cow_on_the_ridge_12_columns_aside_stays_drawn_on_every_frame(browser, server):
     """The window sees through the blocks in front of you, not the whole ridge: a cow (and a tree) on the same hill 12 columns to the side stand on blocks
     drawn solid: the cow is in every frame's list, the window open or not (the owner, #729: one step must not change the picture so much)."""

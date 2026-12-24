@@ -94,6 +94,7 @@ const HdStands = (K) => {
     byY(list);   // (north to south, as Array sort by y did, its order kept among equals)
     F.left = left; F.nw = nw;
   }
-  function stands(F) { things(F); ground(F); bodies(F); }
+  // (off(x, y, z): what stands there is taken away by the window this frame, cut with the blocks or on them: hd_marks.js draws no frame round it)
+  function stands(F) { const {tx, ty, L} = F; K.api.off = (x, y, z) => { const e = K.eng; if (!e || !e.win || e.win.on <= 0) return false; return (z > floorAt(x, y) && K.winMap().has(x + "," + y)) || HdLevel.onBlocks(tx, ty, L, eyeRise(36), x, y, z, winX(e)); }; things(F); ground(F); bodies(F); }
   return {stands};
 };

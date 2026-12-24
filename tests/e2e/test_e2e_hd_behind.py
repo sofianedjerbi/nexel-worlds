@@ -42,7 +42,7 @@ def tidy(g, x, y):
     g.rest()
 
 
-def test_on_a_small_hill_no_window_opens_and_behind_it_the_x_ray_shows_you_whole(browser, server):
+def test_on_a_small_hill_no_window_opens_and_behind_it_the_x_ray_shows_you_whole_at_the_surface_eye(browser, server):
     g = hd(browser, server)
     calm(g)
     x, y = g.pos()
@@ -52,7 +52,7 @@ def test_on_a_small_hill_no_window_opens_and_behind_it_the_x_ray_shows_you_whole
     assert on["n"] == 0 and on["a"] == 0 and on["pitch"] < 36.1 and on["seen"] > .9, on
     assert green(g.js(AT_, [x + 5.5, y + 2.5, 4])), "the hill's top is its own grass"
     behind = go(g, x + 4, y)                                               # one tile north of it: behind it, not under it
-    assert behind["pitch"] > 36.1, behind                                  # (land over your head south of you: the eye looks down over it, hd_level.js clear; hidden even so: the window, hd_level.js hides)
+    assert behind["pitch"] < 36.1, behind                                  # (the one x-ray rule, #729: the eye stays at the surface's pitch, as it does behind a wall you built; the window, hd_level.js hides, opens round you)
     assert behind["n"] > 0 and behind["a"] == 1 and behind["seen"] > .9, behind    # the x-ray window on you and you whole in it (it was one px in two of you in a disc: a checker cat, audit A8 B5)
     front = go(g, x + 4, y + 5)
     assert front["n"] == 0 and front["seen"] > .9, front
@@ -245,9 +245,9 @@ def test_the_ground_before_a_tunnel_s_mouth_has_no_shade_of_the_hole(browser, se
         g.rpc("dev_col", tiles=hill, col=[0])
 
 
-def test_behind_a_cliff_the_eye_looks_down_over_it_and_you_are_whole(browser, server):
-    """Behind land taller than you (a cliff's back), on the surface: the eye looks down as steeply as it must to see you
-    and the ground at your feet over it (hd_level.js clear). (You were a faint checker on the cliff's face, a sixth of
+def test_behind_a_cliff_the_x_ray_shows_you_whole_at_the_surface_eye(browser, server):
+    """Behind land taller than you (a cliff's back), on the surface: the x-ray opens round you, the eye stays at the
+    surface's pitch (#729, the owner's one rule: the same as behind a wall). (You were a faint checker on the cliff's face, a sixth of
     you; then a disc of one px in two in it: with cubes, a plateau over half the screen.) In front of it: as ever."""
     g = hd(browser, server)
     calm(g)
@@ -260,8 +260,9 @@ def test_behind_a_cliff_the_eye_looks_down_over_it_and_you_are_whole(browser, se
         s = go(g, x + 6, y - 2)
         g.until("HdLook.catSeen() > .9")                      # (the disc opens over 120 ms)
         s = g.js(STATE)
-        assert 50 < s["pitch"] <= STEEP and s["seen"] > .9, s              # all of you, from above as far as STEEP; what still hides you cut
-        assert g.js(GROUND, [x + 6, y - 2]) > .5                           # the meadow at your feet, seen as it is (through the disc it was a checker: .15)
+        assert s["pitch"] < 36.1 and s["seen"] > .9, s                    # all of you, the x-ray on you, the eye at the surface's pitch
+        own = g.js("JSON.stringify([-2,-1,0,1,2].map(j => [-2,-1,0,1,2].map(i => HdLook.winAt(%d + i, %d + j) ? 1 : 0).join('')))" % (x + 6, y - 2))
+        assert own == '["00000","00000","00100","00000","00000"]', own     # the window is your own tile alone: the cliff's face stays whole round you (the same opening as behind a wall)
         s = go(g, x + 6, y + 5)
         assert s["seen"] > .95 and s["pitch"] < 36.1, s                    # in front of it: whole, the surface's pitch
     finally:

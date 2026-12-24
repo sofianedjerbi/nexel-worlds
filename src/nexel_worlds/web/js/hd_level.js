@@ -119,7 +119,7 @@ const HdLevel = (() => {
   // aim(P, k, part) -> BUILD MODE'S CURSOR UNDER THE LAND (#466): its cell {tx, ty, L} and the land over it (cover), when it is not your tile and a roof is over it or the land south of it
   // hides it from the eye (hides, as you); else null: in the open nothing changes. The land's window opens round it as round you (hd.js); the eye stays yours
   function aim(P, k, part) { const e = Floors.eye(); if (!e) return null; const w = {tx: e.x, ty: e.y, L: e.z}, c = cover(w);   // (whose window it is: floors.js eye, the cursor's cell in build mode)
-    return (w.tx !== P.tx || w.ty !== P.ty) && !solid(col(w.tx, w.ty), w.L + 1) /* a cell with air over it, as where a body stands: sunk in the ground to dig (build_cursor.js under) it is in no space: no window */ && (c.roof || hides(w.tx, w.ty, w.L, k, 0, part)) ? Object.assign(w, c) : null; }
+    return (w.tx !== P.tx || w.ty !== P.ty) && !solid(col(w.tx, w.ty), w.L + 1) /* a cell with air over it, as where a body stands: sunk in the ground to dig (build_cursor.js under) it is in no space: no window */ && (c.roof || over(w.tx, w.ty, w.L, k) >= part) ? Object.assign(w, c) : null; }
   function cover({tx, ty, L}) { const top = topAt(tx, ty); return {top, dep: Math.max(0, top - L), roof: top > L, rim: rim(tx, ty, L)}; }
   const of = HdLevelOf({topAt});
   function over(x, y, L, k, n = 20, put = false) { let m = 0; for (let d = 1; d <= n; d++) { const c = col(x, y + d), e = L + (d - .5) * k; if (!c || !c.length || (!put && matAt(x, y + d))) continue; for (let i = 0; i < c.length; i += 2) if (c[i] > e && (i ? c[i - 1] : -1e9) < e + k) m = Math.max(m, i && c[i - 1] > e ? 99 : c[i] - e); } return m > 0 && topAt(x, y) > L ? 99 : m; }
