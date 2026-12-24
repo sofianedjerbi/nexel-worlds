@@ -35,7 +35,7 @@ const VoxStyleWin = (() => {
     const mp = prog(MV, MF), bp = prog(BV, BF), U = {}, u = (p, n) => U[n] || (U[n] = gl.getUniformLocation(p, n));
     const buf = gl.createBuffer(), vao = gl.createVertexArray(), fb = gl.createFramebuffer(), tx = gl.createTexture(), rb = gl.createRenderbuffer();
     gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, VB, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, VB, 3 * Float32Array.BYTES_PER_ELEMENT); gl.bindVertexArray(null);
-    let w = 0, h = 0, n = 0, nf = 0, ns = 2, tiles = [], ver = 0;
+    let w = 0, h = 0, n = 0, nf = 0, ns = 2, tiles = [], boxes = [], ver = 0;
     // a tile's box, g tiles wider each way: its top and its four sides (the eye never comes in from under it)
     function box(d, o, x, y, lo, hi, g, sky, gs, s, fs) {   // (fs: its floor's rank, a quad of its own: undefined, no floor)   // (g: wider by g to the north (the section's rows lie there), half of it west, east and south: the rim) (sky: a tile under the open sky: wider to the south only: north and beside it stand the walls of its hole, seen and not looked through: the rim lay on a gorge's far cliff)
       const x0 = x - (sky ? 0 : gs), x1 = x + 1 + (sky ? 0 : gs), y0 = y - (sky ? 0 : g), y1 = y + 1 + gs, a = lo * H, b = hi * H, q = (...c) => { for (const i of [0, 1, 2, 0, 2, 3]) { d[o++] = c[i][0]; d[o++] = c[i][1]; d[o++] = c[i][2]; d[o++] = s; } };
@@ -43,10 +43,10 @@ const VoxStyleWin = (() => {
       q([x0, b, y0], [x0, b, y1], [x0, a, y1], [x0, a, y0]); q([x1, b, y0], [x1, b, y1], [x1, a, y1], [x1, a, y0]);
       if (fs !== undefined) { s = fs; q([x0, a, y0], [x1, a, y0], [x1, a, y1], [x0, a, y1]); } return o;
     }
-    function set(list, per) {   // (per(tile) -> tiles its box is wider to the north: the rim)
-      tiles = list; n = list.length * 30; nf = list.length * 36; ns = 2; ver++; const d = new Float32Array((6 + nf + n) * 4); let o = 0;
+    function set(list, per, mask = list) {   // (per(tile) -> tiles its box is wider to the north: the rim) (list: the window's tiles, what the tile-keyed things read; mask: the boxes the mask is drawn from, where they differ: the box that slides with your body, vox_style.js slideOf)
+      tiles = list; boxes = mask; n = mask.length * 30; nf = mask.length * 36; ns = 2; ver++; const d = new Float32Array((6 + nf + n) * 4); let o = 0;
       for (const i of [0, 1, 2, 0, 2, 3]) { d[o++] = [-1, 1, 1, -1][i]; d[o++] = [1, 1, -1, -1][i]; d[o++] = 0; d[o++] = 0; }   // (the whole picture, for `back`)
-      for (const g of [0, 1]) for (const t of list) o = g ? box(d, o, t[0], t[1], t[2], t[3], per(t), t[4], .25, 0) : box(d, o, t[0], t[1], t[2], t[3], 0, t[4], 0, 1, 0);
+      for (const g of [0, 1]) for (const t of mask) o = g ? box(d, o, t[0], t[1], t[2], t[3], per(t), t[4], .25, 0) : box(d, o, t[0], t[1], t[2], t[3], 0, t[4], 0, 1, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW);
     }
     function pass(m, ctr, bend, W, Hh) {
@@ -62,7 +62,7 @@ const VoxStyleWin = (() => {
     }
     // behind land that was left out and has nothing behind it (rock has no faces inside): the dark of the earth, as far as anything
     function back(rgb, wash) { gl.useProgram(bp); gl.uniform1i(u(bp, "mk"), 4); gl.uniform3fv(u(bp, "bc"), rgb); gl.uniform4fv(u(bp, "hwash"), wash); gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 6); }
-    return {set, pass, back, get n() { return tiles.length; }, get ver() { return ver; }, get tiles() { return tiles; }};
+    return {set, pass, back, get n() { return boxes.length; }, get ver() { return ver; }, get tiles() { return tiles; }, get boxes() { return boxes; }};
   }
   return {create};
 })();

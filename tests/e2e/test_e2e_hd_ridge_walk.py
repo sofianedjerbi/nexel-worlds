@@ -25,7 +25,7 @@ def lay(g, spec):
         g.stamp(ox, oy, rows)
 
 
-@pytest.mark.parametrize("name, spec, span", [("ridge", RIDGE, (-3, 6)), ("wall", WALL, (-2, 2)), ("roof", ROOF, (-2, 5))])
+@pytest.mark.parametrize("name, spec, span", [("ridge", RIDGE, (-3, 6)), ("wall", WALL, (-2, 2)), ("roof", ROOF, (-2, 6))])
 @pytest.mark.parametrize("east", [True, False])
 def test_walking_behind_a_ridge_a_wall_or_a_roof_you_are_seen_whole_on_every_drawn_frame(browser, server, name, spec, span, east):
     """From fully behind to coming out, both ways (stepped clock: the same whatever a frame takes): the share of your px the screen shows (HdLook.catSeen) is over
