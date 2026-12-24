@@ -101,12 +101,14 @@ ON_YOU = "(() => { const p = myPos(), m = p && HdLook.screenOf(p.x + .5, p.y + .
 # the first, 20 the next, on CI). On a sheet of 4096 paints (SHEET_AW 1024, the sheet they were written for; the game's has 16384,
 # and the stair's ~7700 never fill it): the first walk fills it, and on the second a paint asked for outside a land's making finds
 # it full (overs). That is the brown meadow of iteration 211 (db34745c): a full shown sheet wiped all its paints at once, and with
-# that undone the second walk down read 57000 raw px in one frame (stress run 51478732435); with it, 1 at the most.
-def two_walks(browser, server):
+# that undone the second walk down read 57000 raw px in one frame (stress run 51478732435); with it, 1 at the most. Walks 1 to 8
+# are on that sheet; walks 9 and 10 on the game's own, as the ten were on main.
+def two_walks(browser, server, sheet=1024):
     """Two walks down the stair and back from a fresh page, every frame read: no px from a paint that is not there; then
-    the shown land's paints lost: the counter sees it, and the land is its mean colour, not one earth brown."""
-    g = hd(browser, server, sheet=1024)
-    assert g.js("VoxStyleGLSL.AW") == 1024
+    the shown land's paints lost: the counter sees it, and the land is its mean colour, not one earth brown. sheet: the
+    paints' sheet's width (hd), 1024 the 4096 paints that hold the old bug; None the game's own (2048: 16384 paints)."""
+    g = hd(browser, server, sheet=sheet)
+    assert g.js("VoxStyleGLSL.AW") == (sheet or 2048)
     g.rpc("dev_time", phase=.3)
     x, y = stair(g)
     g.js("""(() => { window.__raw = 0; window.__n = 0; window.__on = true; const f = () => { __raw = Math.max(__raw, HdLook.raw()); __n++; if (__on) requestAnimationFrame(f); }; requestAnimationFrame(f); return 1; })()""")
