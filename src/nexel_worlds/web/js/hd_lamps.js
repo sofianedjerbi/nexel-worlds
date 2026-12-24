@@ -40,7 +40,7 @@ const HdLamps = (K) => {
   function spaceDep(me) {
     const own = HdLevel.cover.dep, w = K.eng.win;
     if (own > 0 || w.kind !== 2 || !me) return own;
-    const near = w.boxes.filter((b) => !b[4] && Math.hypot(b[0] + .5 - me.x, b[1] + .5 - me.y) < 1.5).map((b) => K.topAt(b[0], b[1]) - b[2]);
+    const near = w.boxes.filter((b) => Math.hypot(b[0] + .5 - me.x, b[1] + .5 - me.y) < 1.5).map((b) => K.topAt(b[0], b[1]) - b[2]).filter((d) => d > 0);
     return near.length ? Math.min(...near) : own;
   }
   function hour(w, h, list, k) {
@@ -72,7 +72,7 @@ const HdLamps = (K) => {
     for (const [x, y, z] of mouths) {   // (the day's light in at a way out: not cut, it is under the sky)
       const a = K.eng.at(x + .5, y + .5, z);
       if (a && dark < 1) lamp(qs, a[0], a[1], 16 * DAY[0], `rgb(${H.lit.join()})`, (1 - dark) * ud, [0, 0], steps(DAY, lift)); }
-    for (const s of on) paint(q, qs, s, H, ud, lift);
+    for (const s of on) paint(q, qs, s, H, ud, lift, sc ? sc.ce : 0);
     if (sc && sc.ce > 0) {
       qs.globalCompositeOperation = "destination-in"; const g = qs.createRadialGradient(sc.x, sc.y, 0, sc.x, sc.y, sc.r1);
       g.addColorStop(0, `rgba(0,0,0,${sc.ce})`); g.addColorStop(sc.r0 / sc.r1, `rgba(0,0,0,${sc.ce})`); g.addColorStop(1, "rgba(0,0,0,0)"); qs.fillStyle = g; qs.fillRect(0, 0, w, h);
@@ -88,32 +88,34 @@ const HdLamps = (K) => {
     return list.filter((s) => { if (!s.lamp || s.top) return !!s.lamp; const x = Math.floor(s.x), y = Math.floor(s.y), z = s.zs ?? s.z;
       return K.topAt(x, y) > z ? inSpace(x, y, z) : HdLevel.over(x, y, z, k) < 1; });
   }
-  function paint(qo, qs, s, H, ud, base) {
+  function paint(qo, qs, s, H, ud, base, ce) {
     // one lamp's light on the picture q: under the land (ud) yours and each fire's rings over the earth's dark (base); the night's, as much as you are
     // not under it
-    const a = K.eng.at(s.x, s.y, s.z), cl = s.top ? HdLevel.cover.roof : K.topAt(Math.floor(s.x), Math.floor(s.y)) > (s.zs ?? s.z);
+    const a = K.eng.at(s.x, s.y, s.z), cl = s.top ? HdLevel.cover.roof : K.topAt(Math.floor(s.x), Math.floor(s.y)) > (s.zs ?? s.z);   // (cl: not under it)
     // (zs: the ground's level. A step up or down drew you between two levels: the tile's top over that, your lantern was cut to a window there was none of:
     //  gone the time of the step)
     if (s.top) K.api.youLit = !cl || !!K.winMap().size;
-    if (!a) return; const R = s.top ? YOU : FIRE, q = cl ? qs : qo;
+    if (!a) return;
     // (a light under the land, your lantern, a fire in your room, lights what the window shows, not the grass over it: a campfire 14 levels down lit a ring on
-    //  the meadow)
-    if (cl) { q.save(); winPath(q, Math.floor(s.x), Math.floor(s.y), R[0]); q.clip(); }
-    if (ud && (s.top || s.lamp > 1)) lamp(q, a[0], a[1] - 8, 16 * R[0], s.top ? "rgb(255,246,232)" : "rgb(255,226,190)", ud, [0, 0], steps(R, base));
-    const fire = s.lamp > 1;
-    const k = (fire ? 1.15 : .45) * H.k * (cl ? 1 - ud : 1);   // (a fire out under the sky lights the land outside as ever)
-    if (fire || cl) lamp(q, a[0], a[1] - 8, fire ? 64 : 42, fire ? "rgb(255,176,96)" : "rgb(255,222,170)", k, [0, 0]);
-    // (a lantern under the sky: only once the night is in (the sun down), less with "Light at night", in 24 steps of a hundredth: the land by you a
-    //  little lighter, no ring, no disc. Not rings from a fifth of dark on: a yellow halo on a meadow still in the sunset's light)
-    else if (H.open > 0) lamp(q, a[0], a[1] - 8, 72, "rgb(255,232,200)", H.open * (1 - ud), [0, 0], SOFT);
-    if (cl) q.restore();
+    //  the meadow. With the circle shut (ce 0) there is one picture, today's: the same lamp lights the outside layer whole, the grass before a door included;
+    //  as the circle opens it goes out there by the circle's own share (1 - ce) and the space's layer, mixed by ce, takes over: no jump)
+    if (cl) { glow(qs, s, a, H, ud, base, 1, true); if (ce < 1) glow(qo, s, a, H, ud, base, 1 - ce, false); } else glow(qo, s, a, H, ud, base, 1, false);
   }
-  // the px of the picture the window shows round (tx, ty), r tiles each way: each of its tiles' floor, and the walls north and beside it up to its
-  // ceiling: a path on q
+  function glow(q, s, a, H, ud, base, wt, cut) {
+    const R = s.top ? YOU : FIRE, fire = s.lamp > 1;
+    if (cut) { q.save(); winPath(q, Math.floor(s.x), Math.floor(s.y), R[0]); q.clip(); }
+    if (ud && (s.top || fire)) lamp(q, a[0], a[1] - 8, 16 * R[0], s.top ? "rgb(255,246,232)" : "rgb(255,226,190)", ud * wt, [0, 0], steps(R, base));
+    // (a fire out under the sky lights the land outside as ever)
+    if (fire) lamp(q, a[0], a[1] - 8, 64, "rgb(255,176,96)", 1.15 * H.k * (cut || wt < 1 ? 1 - ud : 1) * wt, [0, 0]);
+    // (a lantern under the sky or in a house: only once the night is in (the sun down), less with "Light at night", in 24 steps of a hundredth: the land by you a
+    //  little lighter, no ring, no disc. Not rings from a fifth of dark on: a yellow halo on a meadow still in the sunset's light)
+    else if (H.open > 0) lamp(q, a[0], a[1] - 8, 72, "rgb(255,232,200)", H.open * (1 - ud) * wt, [0, 0], SOFT);
+    if (cut) q.restore();
+  }
   function winPath(q, tx, ty, r) {
     q.beginPath(); const quad = (l) => { const a = l.map((v) => K.eng.at(...v)); let ar = 0; for (let i = 0; i < 4; i++) ar += a[i][0] * a[(i + 1) % 4][1] - a[(i + 1) % 4][0] * a[i][1]; if (ar < 0) a.reverse(); q.moveTo(...a[0]); for (let i = 1; i < 4; i++) q.lineTo(...a[i]); q.closePath(); };
     for (const [x, y, lo, hi] of K.eng.win.tiles) if (Math.abs(x - tx) <= r && Math.abs(y - ty) <= r) { quad([[x, y, lo], [x + 1, y, lo], [x + 1, y + 1, lo], [x, y + 1, lo]]);
       for (const e of [[[x, y], [x + 1, y]], [[x, y], [x, y + 1]], [[x + 1, y], [x + 1, y + 1]]]) quad([[...e[0], lo], [...e[1], lo], [...e[1], hi], [...e[0], hi]]); }
   }
-  return {hour};
+  return {hour, dep: spaceDep};
 };
