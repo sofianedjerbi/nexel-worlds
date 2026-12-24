@@ -8,13 +8,17 @@ from conftest import Game, new_name
 
 
 
-def hd(browser, server, size=(960, 540)):
+def hd(browser, server, size=(960, 540), sheet=None):
     """A player on the HD tests' place (home.py: flat dry land, the same for every test), the meadow laid out round it:
     every run of a test on the same land. (It played where the player woke, by chance: the world's hills and the
     meadow's patches there were read with what the test laid out, one run in eight.) What tests before it on this
     worker's world laid out near the place is laid out again as meadow too (game.py BUILT): it leaves nothing; and
-    only that, not 30 tiles round each time (+15 % on five HD files at -n 2). size: the page's, in CSS px."""
-    g = Game(browser.new_page(viewport={"width": size[0], "height": size[1]}), server)
+    only that, not 30 tiles round each time (+15 % on five HD files at -n 2). size: the page's, in CSS px. sheet: the
+    paints' sheet's width in px (window.SHEET_AW, vox_style_glsl.js: 1024 is a sheet of 4096 paints), else the game's."""
+    page = browser.new_page(viewport={"width": size[0], "height": size[1]})
+    if sheet:
+        page.add_init_script(f"window.SHEET_AW = {sheet}")
+    g = Game(page, server)
     g.join(new_name(), 3)
     g.js("setOpt('names', false); setOpt('hints', false)")
     x, y = home.PLACE
