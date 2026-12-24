@@ -36,6 +36,7 @@ LOCKSTEP = os.environ.get("E2E_LOCKSTEP", "1") != "0"
 step = False        # the test that is running is `stepped`: its pages' time goes 1/60 s a frame, whatever the machine (STEP)
 seed = coming_seed = 0   # the chances of the test that is running, and of the one after it (SEED; conftest.py: from their ids)
 pages = 0           # the pages of the running test given their chances so far: each page its own sequence (SEED)
+joined, driven = set(), set()   # the worlds (urls) the running test's pages joined, and those its first page there drives (drive): one joined, never driven, is a loss (conftest.py, #738)
 coming = None       # the pace of the test after it, if it plays on the `game` fixture's page; None: it does not, or there is none (conftest.py)
 
 # (a sleep is never cut under SHORT ms of the machine's time, or its own length: what it waited for may be an answer
@@ -195,6 +196,7 @@ def drive(game):
         from nexel_worlds.sim import TICK_HZ
         r = game.rpc("dev_lockstep", on=True)
         game.js(f"__lockstep({int(r['tick'])}, {TICK_HZ})")
+        driven.add(game.url)
 
 
 def tell_world(url: str, *ops: dict):

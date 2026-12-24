@@ -225,6 +225,7 @@ def pace(request):
     clock.now = pace_of(request.node)
     clock.step = stepped(request.node)                    # (its pages' time 1/60 s a frame: clock.py STEP)
     clock.pages = 0                                       # (its own pages' chances counted from its first: clock.py SEED)
+    clock.joined.clear(); clock.driven.clear()          # noqa: E702 - (after machine's own page: the test's worlds from here, clock.py)
     if "server" in request.fixturenames:
         url = request.getfixturevalue("server")
         if _world_pace.get(url, 1.0) != clock.now:
@@ -236,6 +237,8 @@ def pace(request):
     if "browser" in request.fixturenames:                 # (a page left open is a player left awake in the next test's world: pages.py)
         rep = getattr(request.node, "rep_call", None)
         lost = request.getfixturevalue("browser").lock_lost() if clock.step and clock.LOCKSTEP else None   # (its world off lockstep: clock.py)
+        never = clock.joined - clock.driven if clock.step and clock.LOCKSTEP else set()
+        lost = lost or (never and f"no page of the test drove the world it joined at {sorted(never)} (its first page there never called clock.drive)")
         request.getfixturevalue("browser").shut(failed=bool(rep and rep.failed))
     if clock.step and "server" in request.fixturenames:  # (a stepped page set the world's pace to its own, 0.15 on a slow runner: unknown now, so the
         _world_pace[request.getfixturevalue("server")] = None   # next test sets it whatever its pace, 1 too: dropped, it read as 1 and a test at 1 kept 0.15)
