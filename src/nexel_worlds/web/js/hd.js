@@ -136,6 +136,7 @@ const HdLook = (() => {
     // no branch for a roof, a hole, a room, a hillside. Trees, bushes, rocks, creatures and players never count. The eye does not tilt for it: the pitch is the surface's, in a cave and a tunnel too.
     // (hold: 18 drawn frames after the land last hid you: along a hill's foot a low column shut the circle for a frame or two: a flicker, hd_vanish)
     const sink = BodyPlace.of(p).mode === "swim" ? SWIM.sink : 0, roof = C.roof, hid = hiddenOn(F, L, eyeRise(b0), sink, cutBareAt ? SHUT : OPEN).length > 0;
+    api.rawHid = hid; api.rawShare = Math.max(0, ...F.map(([X, Y]) => HdLevel.overB(X, Y, L, eyeRise(b0))));   // (recorder reads: the raw share, before hold and ease)
     const cuts = !p.free && api.force === null && (hid ? (cutHidAt = api.n, true) : cutBareAt && api.n - cutHidAt < HOLD); cutBareAt = cuts;
     const cutB = p.free ? false : api.force !== null ? api.force > 0 : cuts, aim = cutB || api.force !== null ? null : HdLevel.aim(P, eyeRise(cam.pitch), MOST), cut0 = cutB || !!aim, cut = cut0;   // (aim: build mode's cursor under the land, #466: the circle is on its cell)
     const kS = eye.pitch(false, b0, dt);   // (the eye's pitch: the surface's, hd_eye.js)

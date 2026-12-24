@@ -93,7 +93,7 @@ const VoxStyle = (() => {
     function* steps(...a) {   // (a tile a step: the caller spreads it over frames; only while it runs do the paints asked for go to the land being made)
       const t0 = performance.now(), g = land.steps(...a); let r;
       for (let u0 = t0, what = "first";;) { K.mk = true; try { r = g.next(); } finally { K.mk = false; } const u1 = performance.now(); units[what] = Math.max(units[what] || 0, u1 - u0); if (r.done) break; yield; u0 = performance.now(); what = r.value || "tile"; }   // (units: the longest step of each kind, ms: what a frame can be held by)
-      const tS = performance.now(), R = r.value, q = R.parts; K.space = R.space; { const wj = R.win.join(); if (wj !== K.winJ) { K.winJ = wj; K.winL = R.win; K.winN++; } } GLOW.poke(); K.clip = R.clip; K.wet = R.wet; K.far = q.far; K.made = R.made;   // (the window's boxes: all that changes when your space does, and sent only then; no face of the land is made again for it)
+      const tS = performance.now(), R = r.value, q = R.parts; K.space = R.space; { const wj = R.win.join(), kd = R.win.length ? (R.win[0][4] ? 1 : 2) : 0; if (K.kind && kd && kd !== K.kind && K.ce > 0) K.pend = {wj, win: R.win, kd}; else { K.pend = null; K.swap(wj, R.win, kd); } } GLOW.poke(); K.clip = R.clip; K.wet = R.wet; K.far = q.far; K.made = R.made;   // (the window's boxes: all that changes when your space does, and sent only then; no face of the land is made again for it)
       if (start()) { fill(bufs.land, cat(q.main, q.model), K.far); fill(bufs.shade, q.shade, new Float32Array(0)); fill(bufs.water, cat(q.water, q.sea), new Float32Array(0)); }
       else if (bufs.land) { bufs.land.stat = cat(q.main, q.model); bufs.shade.stat = q.shade; bufs.water.stat = cat(q.water, q.sea); }   // (no context: the GPU took it back and gives none yet. The land made is kept as what the lists hold, and the context given next is filled with it (start: keep). The look's key is this land's, so nothing asks for it again: without it a hill laid meanwhile is on the page, your level and the eye on it, and the picture stays the flat meadow under you, #551)
       Object.assign(cnt, {main: q.main.length / N, model: q.model.length / N, far: K.far.length / N, shade: q.shade.length / N, water: (q.water.length + q.sea.length) / N});
@@ -131,7 +131,7 @@ const VoxStyle = (() => {
     const SIGHT_CLEAR = 24, SIGHT_FADE = 48, BODY_UP = 10, EASE = .15;
     function circleOf(v, m, RW, RH) {
       const t = v.t || 0, dt = K.ceT === undefined ? 0 : Math.max(0, Math.min(.25, t - K.ceT)); K.ceT = t;
-      const to = K.wxr > 0 ? 1 : 0, ce = to > K.ce ? Math.min(1, K.ce + dt / EASE) : to < K.ce ? Math.max(0, K.ce - dt / EASE) : K.ce; K.ce = ce; K.wxrP = K.wxr > 0 || ce > 0 ? 1 : 0;
+      const to = K.wxr > 0 && !K.pend ? 1 : 0, ce = to > K.ce ? Math.min(1, K.ce + dt / EASE) : to < K.ce ? Math.max(0, K.ce - dt / EASE) : K.ce; K.ce = ce; if (K.pend && ce <= 0) { K.swap(K.pend.wj, K.pend.win, K.pend.kd); K.pend = null; } K.wxrP = K.wxr > 0 || ce > 0 ? 1 : 0;
       const b = v.sight || v.at; projTo(m, b[0], b[1], b[2]);
       return [[Math.round((PJ[0] * .5 + .5) * RW), RH - Math.round((.5 - PJ[1] * .5) * RH) + BODY_UP, SIGHT_CLEAR, SIGHT_FADE], ce];
     }
@@ -264,11 +264,13 @@ const VoxStyle = (() => {
     // (a frame's numbers into kept writers {f, n}, two of each, the one the last frame drawn is not: the ghosts', the moving shadows', the painter's uniforms (ub, uq: the one being written))
     const wr = (k) => [{f: new Float32Array(k), n: 0}, {f: new Float32Array(k), n: 0}], GW = wr(4096), DW = wr(4096), UB = wr(512), Z40 = new Float32Array(40), NOWASH = [0, 0, 0, 0], NOTINT = [-1, -1, -1];
     // (all that a frame, a land's making or a lost context changes, kept here for the parts that change it: K)
-    const K = {el: null, lastM: null, lastB: [0, 0], gl: null, pr: null, sp: null, tex: null, wtx: null, ltx: null, atx: null, stx: null, space: null, W_: null, wxr: 0, wxrD: 0, wxrP: 0, ce: 0, ceT: undefined, wKey: "", winL: [], winN: 0, winJ: "", stale: true, cost: 0, spill: false, wipe: false, mk: false, lost: false, wat: null, fresh: true, calls: 0, why: "",
+    const K = {el: null, lastM: null, lastB: [0, 0], gl: null, pr: null, sp: null, tex: null, wtx: null, ltx: null, atx: null, stx: null, space: null, W_: null, wxr: 0, wxrD: 0, wxrP: 0, ce: 0, kind: 0, pend: null, ceT: undefined, wKey: "", winL: [], winN: 0, winJ: "", stale: true, cost: 0, spill: false, wipe: false, mk: false, lost: false, wat: null, fresh: true, calls: 0, why: "",
       wmap: new Map(), wrim: 0, over: false, mean: [.6, .66, .38], clip: [-1e9, 1e9, -1e9, 1e9], wet: 0, far: new Float32Array(0), made: 0, again: true, lastU: null, lastS: null, lastG: null, lastD: null, hk: "", lk: "",
       ub: UB[0].f, uq: 0, lastSn: 0, mver: 0,
       wipes: 0, spills: 0, overs: 0, A: {slots: new Map(), px: new Uint32Array(AW * AW), n: 0, free: []}, B: null, spare: new Uint32Array(AW * AW), fromNone: false, used: new Set(), shown: new Set(), asked: new Map(), fno: 0,
       was: false, tried: 0};
+    // (the window's boxes of the new land: at once, or, when your space changes kind (a roof over you, the open sky: a doorway, a tunnel's mouth), after the circle has faded out: one change, eased like the opening, never a jump)
+    K.swap = (wj, win, kd) => { if (wj !== K.winJ) { K.winJ = wj; K.winL = win; K.winN++; } if (kd) K.kind = kd; };
     const dirty = [], row = new Uint32Array(AW * C), U = {}, units = {}, cnt ={main: 0, model: 0, far: 0, ghost: 0, shade: 0, shade2: 0, water: 0}, bufs = {};
     const {CAP, slot, land} = sheetOf(K, host, cfg, dirty), {matrix, PJ, projTo, project, circleOf} = viewOf(K);
     const {start, near, fill, cat, SPR, GLOW} = contextOf(K, cfg, {bufs, U, cnt, projTo, PJ}), {build, steps} = makingOf(K, {land, start, fill, cat, GLOW, bufs, cnt, units, dirty});

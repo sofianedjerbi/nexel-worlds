@@ -32,7 +32,8 @@ const VoxLandReach = ({host, real, topOf, inBox, at, cx, cy, r, pt, D, NO, DIR, 
   const SIGHT = 7;   // (tiles from yours a box of your space is made: the circle's reach on the screen is three, the north-south slant of the eye makes a tile of ground fewer rows than that: ground seen through the circle is at most this far)
   function flood() {
     // YOUR SPACE (#716, the circle of sight): the air your character can SEE, not the air it could walk to: a tile within SIGHT with a straight line of air to you at your level, a step up or down on the way included (the game's own
-    // floorOf, tile to tile along the line). It does not turn corners: behind a house the room is not in it unless a door is in your line, out of a tunnel the meadow behind the hill is not. A tile has the floor its line comes to.
+    // floorOf, tile to tile along the line), of ONE kind, the kind you stand in: with a block over your head only the covered air, under the open sky only the open air (the room's floor is not seen from behind the house, the meadow
+    // is not seen through the room's back door). It does not turn corners: behind a house the room is not in it unless a door is in your line, out of a tunnel the meadow behind the hill is not. A tile has the floor its line comes to.
     if (!pt) return;
     let L0 = sL; const c0 = real(sx, sy); if (c0 && !(host.water && host.water(sx, sy))) for (let n = 0; n < 8 && !solidC(c0, L0); n++) L0--;   // (in the air, a jump, a fall: your space is the floor's under you. From a level in mid air the flood found another space for the frames of a fall: the picture flashed)
     sky0 = topOf(sx, sy) <= L0; const i0 = at(sx, sy); reachA[i0] = L0; clsA[i0] = 1; reached.push(i0);
@@ -42,7 +43,7 @@ const VoxLandReach = ({host, real, topOf, inBox, at, cx, cy, r, pt, D, NO, DIR, 
       const X = sx + dx, Y = sy + dy, i = at(X, Y); if (i < 0) continue;
       const n = Math.max(Math.abs(dx), Math.abs(dy)); let px = sx, py = sy, f = L0, ok = true;
       for (let k = 1; k <= n && ok; k++) { const x = sx + Math.round(dx * k / n), y = sy + Math.round(dy * k / n); if (x === px && y === py) continue; const g = floorOf(px, py, x, y, f); if (g === null) ok = false; else { f = Math.floor(g); px = x; py = y; } }
-      if (!ok) continue; reachA[i] = f; clsA[i] = 1; farA[i] = Math.abs(dx) + Math.abs(dy) > 2 ? 1 : 0; reached.push(i);
+      if (!ok || (topOf(X, Y) > f) !== !sky0) continue; reachA[i] = f; clsA[i] = 1; farA[i] = Math.abs(dx) + Math.abs(dy) > 2 ? 1 : 0; reached.push(i);
     }
   }
   function boxes() {
