@@ -1,4 +1,5 @@
-"""The HD look under ground does not flash (hd.js, vox_style.js, vox_style_land.js): walking down a stair and off its
+"""(A draft of #738, never merged: this file alone, so the test is its job's first, as in every red.)
+The HD look under ground does not flash (hd.js, vox_style.js, vox_style_land.js): walking down a stair and off its
 foot into a room two levels lower, your space is the same one all the way (the stair, the room, and the stair again
 seen from the room: the floors you dropped FROM), so the window on it is the same one; only the light changes, a floor at a
 time over a third of a second: the stair behind you cools. Every frame of that walk is looked at: the share of the
