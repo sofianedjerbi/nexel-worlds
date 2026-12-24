@@ -1,11 +1,11 @@
 // The HD look's built blocks (hd_things.js, floors.js): a floor's planks, a step, a roof's shingles, painted from the game's
 // own picture of the block: its 16 rows the top, the rows under them its face.
-//   HdBlocks(S, T) (S: HdSheet; T: {UP, PITCH, FH, cast, hid}) -> {pitch, block}
+//   HdBlocks(S, T) (S: HdSheet; T: {UP, PITCH, FH, cast}) -> {pitch, block}
 const HdBlocks = (S, T) => {
-  const {sheet, SW, room, pix, shotOf, cut, side, push, flat} = S, {UP, PITCH, FH, cast, hid} = T;
+  const {sheet, SW, room, pix, shotOf, cut, side, push, flat} = S, {UP, PITCH, FH, cast} = T;
   // ---- built blocks (floors.js): a floor's planks, a step, a roof's shingles. The game's own picture of the block: its 16 rows the top, the rows under them its face
   // a roof tile's place in its run north-south: up, down: tiles of roof north and south of it; yr: where the ridge is (tiles from the run's north edge); hat(v): px the roof stands over its eave there; split: the ridge crosses this tile
-  function pitch(x, y, z) { const same = (dy) => { const c = Floors.get(x, y + dy, z); return !!c && c[0] === "roof" && !hid(x, y + dy, z); }; let up = 0, down = 0; while (up < 14 && same(-up - 1)) up++; while (down < 14 && same(down + 1)) down++;
+  function pitch(x, y, z) { const same = (dy) => { const c = Floors.get(x, y + dy, z); return !!c && c[0] === "roof"; }; let up = 0, down = 0; while (up < 14 && same(-up - 1)) up++; while (down < 14 && same(down + 1)) down++;
     const n = up + down + 1, yr = n / 2; return {up, down, yr, split: up === Math.floor(yr) && yr % 1 > 0, hat: (v) => PITCH * Math.min(v, n - v)}; }   // (PITCH px a tile, the ridge half way down the run: on the middle of a tile when the run is odd, between two when even; every half of a tile 6 px up or down over its 8, whole px)
   // a block of glass at level z into `out`: g(dx, dy, dz): the kind of block beside it, "" for none (block, below)
   function glass(out, g, z) {
@@ -16,7 +16,7 @@ const HdBlocks = (S, T) => {
     push(out, {x: 0, y: 0, z: (z - 1) * UP, w: N, d: N, h: UP, top: g(0, 0, 1) ? null : face(N, N, w, e, n, s), front: g(0, 1) ? null : face(N, UP, w, e, t, b), west: g(-1, 0) ? null : face(N, UP, n, s, t, b), east: g(1, 0) ? null : face(N, UP, n, s, t, b)});
   }
   function block(out, kind, x, y, z) {
-    const g = (dx, dy, dz = 0) => { const c = Floors.get(x + dx, y + dy, z + dz); return c && !hid(x + dx, y + dy, z + dz) ? c[0] : ""; }, same = (dx, dy) => g(dx, dy) === kind;
+    const g = (dx, dy, dz = 0) => { const c = Floors.get(x + dx, y + dy, z + dz); return c ? c[0] : ""; }, same = (dx, dy) => g(dx, dy) === kind;
     if (kind === "roof") {                                  // shingles: a real roof, two pitched faces: up from its north edge to the ridge (the pack's ridge row: half way down its run), down from it to the eave; the eave its front, the gable its sides
       const {up, down, yr, hat} = pitch(x, y, z), w = same(-1, 0), e = same(1, 0);
       const rz = (z - 1) * UP + 7; cast(out, x, y, 0, [-1, -1, 17, 17], 0, rz - floorAt(x, y) * UP + hat(up + .5), true);   // (rz: the shingles' foot line: 7 px over its cell's floor, the walls' top: a roof lies on them, never hangs over a gap)
