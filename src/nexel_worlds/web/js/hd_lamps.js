@@ -79,8 +79,8 @@ const HdLamps = (K) => {
   }
   function paint(q, s, H, ud, base) {
     // one lamp's light on the picture q: under the land (ud) yours and each fire's rings over the earth's dark (base); the night's, as much as you are
-    // not under it
-    const a = K.eng.at(s.x, s.y, s.z), cl = s.top ? HdLevel.cover.roof : K.topAt(Math.floor(s.x), Math.floor(s.y)) > (s.zs ?? s.z);
+    // not under it (your lantern: under cover is the kind of your space, a lit tile in a cave keeps its lantern)
+    const a = K.eng.at(s.x, s.y, s.z), cl = s.top ? (K.eng.win.kind ? K.eng.win.kind === 2 : HdLevel.cover.roof) : K.topAt(Math.floor(s.x), Math.floor(s.y)) > (s.zs ?? s.z);
     // (zs: the ground's level. A step up or down drew you between two levels: the tile's top over that, your lantern was cut to a window there was none of:
     //  gone the time of the step)
     if (s.top) K.api.youLit = !cl || !!K.winMap().size;

@@ -12,25 +12,23 @@ AT_REST = "HdLook.win.kind === 2 && HdLook.win.ce > .999 && HdLook.win.on > .999
 
 
 def floors(g, x, y):
-    """The colours of the cave's floor on the tiles north of the lit tile and west of it, drawn with you stood at (x, y)."""
+    """The colours of the cave's floor on the tile north of where you stand and the one north-west of it, drawn with you stood at (x, y)."""
     g.rpc("dev_teleport", x=x, y=y, z=0)
     g.arrive()
     g.rest()
     g.js("(() => { HdLook.omit = (s) => !!s.top; return 1; })()")
     g.until(AT_REST)
-    cols, words = g.snap([[LIT[0] + .5, LIT[1] - .5, 0], [LIT[0] - .5, LIT[1] - .5, 0]], say="'under ' + HdLook.under + ' kind ' + HdLook.win.kind")
+    cols, words = g.snap([[x + .5, y - .5, 0], [x - .5, y - .5, 0]], say="'under ' + HdLook.under + ' kind ' + HdLook.win.kind")
     return cols, words
 
 
-LIT = [0, 0]
-
-
-def test_the_cave_floor_is_lit_the_same_on_the_lit_tile_and_beside_it(browser, server):
-    """On the lit tile of a cave and one tile beside it, the floor north of the lit tile is the same colour: standing in the shaft's light changes where you stand, not the light of the cave (the mouth's shadow
+@pytest.mark.parametrize("hour", [.375, .9], ids=["day", "night"])
+def test_the_cave_floor_is_lit_the_same_on_the_lit_tile_and_beside_it(browser, server, hour):
+    """On the lit tile of a cave and two tiles beside it, the floor north of you and north-west of you are the same colours, day and night (your lantern too): standing in the shaft's light changes where you stand, not the light of the cave (the mouth's shadow
     and the cave's walls came back there, the depth of land over your tile read 0). It holds at any frame rhythm: both pictures are read once the circle and the light are at rest, never after a time."""
     g, x, y = set_up(browser, server)
+    g.hour(hour, still=True)
     g.stamp(-5, -3, ["." * 11] * 7, **SHAFT)
-    LIT[:] = [x, y]
     on, w_on = floors(g, x, y)
-    beside, w_beside = floors(g, x - 1, y)
-    assert on == beside, f"on the lit tile {on} ({w_on}); one tile beside {beside} ({w_beside})"
+    beside, w_beside = floors(g, x - 2, y)
+    assert on == beside, f"on the lit tile {on} ({w_on}); two tiles beside {beside} ({w_beside})"
