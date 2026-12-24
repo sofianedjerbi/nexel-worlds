@@ -78,7 +78,7 @@ class Game(Waits):
         # (morning, set by the test's first page only: dev_time only goes forward, so a second page of the same test set it
         # again and sent the world on to tomorrow's .3, 12000 ticks, mid-test: a Nyxwing summoned 4 s before had come 1199.6 s
         # ago for the late page. Whatever hour the test is at, its later pages leave the world's day as it is)
-        test = os.environ.get("PYTEST_CURRENT_TEST", "").split(" ")[0]
+        test = os.environ.get("PYTEST_CURRENT_TEST", "").split(" ")[0]; clock.joined.add(self.url)   # noqa: E702 - (a world the test played on: its first page there drives it, clock.drive)
         if (test, self.url) not in HOURED:
             HOURED.add((test, self.url))
             self.rpc("dev_time", phase=.3); clock.drive(self)   # noqa: E702 - (drives its ticks; a page that joins again, the old one's socket shut, has the world back on dev_pace)
