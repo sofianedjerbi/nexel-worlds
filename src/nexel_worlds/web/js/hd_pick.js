@@ -32,14 +32,16 @@ const HdPick = (K) => {
     return null;
   };
   // how much of you is seen (tests): the share of your own drawn px that are on the screen as they are drawn (rows [j0, j1): only those rows of your sprite, its head or its legs); box [x0, y0, x1, y1] (CSS px): -> [that share, how many of them are seen outside the box (all: and how many of yours fall outside it, and how many are yours)]
+  let hits = [];   // (tests: the px of you the last catSeen found on the screen: X, Y, your colour, the screen's)
+  api.catHits = () => hits.join(" | ");
   api.catSeen = (box, all, rows) => {
     const s = K.seen && K.seen.me; if (!s || !K.eng) return 0; const a = K.eng.at(s.x, s.y, s.z); if (!a) return 0;
     const sg = s.canvas.getContext("2d").getImageData(0, 0, s.canvas.width, s.canvas.height).data, g = HdView.read(0, 0, K.cv.width, K.cv.height).data;
-    let n = 0, ok = 0, out = 0, nOut = 0; const B = box && box.map((v) => v * K.cv.width / innerWidth);
+    let n = 0, ok = 0, out = 0, nOut = 0; hits = []; const B = box && box.map((v) => v * K.cv.width / innerWidth);
     for (let j = rows ? rows[0] : 0; j < (rows ? rows[1] : s.canvas.height); j++) for (let i = 0; i < s.canvas.width; i++) { const o = (j * s.canvas.width + i) * 4; if (sg[o + 3] < 128) continue; n++;
       const X = Math.floor((Math.round(a[0]) - s.fx + i + .5) * K.Z()), Y = Math.floor((Math.round(a[1]) - s.fy + j + .5) * K.Z()), p = (Y * K.cv.width + X) * 4;
       const away = !!B && (X < B[0] || X > B[2] || Y < B[1] || Y > B[3]); if (away) nOut++;
-      if (X >= 0 && Y >= 0 && X < K.cv.width && Y < K.cv.height && Math.abs(g[p] - sg[o]) + Math.abs(g[p + 1] - sg[o + 1]) + Math.abs(g[p + 2] - sg[o + 2]) < 60) { ok++; if (away) out++; } }
+      if (X >= 0 && Y >= 0 && X < K.cv.width && Y < K.cv.height && Math.abs(g[p] - sg[o]) + Math.abs(g[p + 1] - sg[o + 1]) + Math.abs(g[p + 2] - sg[o + 2]) < 60) { ok++; hits.push([X, Y, sg[o], sg[o + 1], sg[o + 2], g[p], g[p + 1], g[p + 2]].join()); if (away) out++; } }
     return box ? (all ? [n ? ok / n : 0, out, nOut, n] : [n ? ok / n : 0, out]) : n ? ok / n : 0;
   };
   return {boxed};

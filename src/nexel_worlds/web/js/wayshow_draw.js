@@ -43,7 +43,7 @@ const WayDraw = (() => {
     const me = myPos() || {x: 0, y: 0}, H = typeof HdLook !== "undefined" && HdLook.on ? HdLook : null; if (!H || !H.cam) return () => false;
     const k = Math.tan(H.cam.pitch * Math.PI / 180) * 2, open = H.win && H.win.on > 0, top = (x, y) => { const w = open && H.openAt(x, y); return w ? Math.min(w[0], topAt(x, y)) : topAt(x, y); };
     return (x, y, z, own = true) => { const x0 = Math.floor(x), y0 = Math.floor(y), w = open && H.openAt(x0, y0); if (w && z >= w[0] - 1 && z <= w[1]) return false;      // (a tile of the window is seen, what stands before it cut away, as a body there: hd.js)
-      for (let d = own ? 0 : 1; d <= 8; d++) { const t = top(x0, y0 + d); if (t > z + Math.max(0, y0 + d - y) * k && !(open && y0 + d >= me.y && H.lens(x0, y0 + d, t) < .5)) return true; } return false; };      // (a block before the mark hides it unless the circle of sight opens that block: nearer than you, and the land there drawn less than half, hd.js lens: the shader's own opacity; a block north of you is whole)
+      for (let d = own ? 0 : 1; d <= 8; d++) { const t = top(x0, y0 + d); if (t > z + Math.max(0, y0 + d - y) * k && !(open && y0 + d >= me.y && t > (H.level[2] === null ? -1e9 : H.level[2]) && H.lens(x0, y0 + d, t) < .5)) return true; } return false; };      // (a block before the mark hides it unless the circle of sight opens that block: nearer than you, and the land there drawn less than half, hd.js lens: the shader's own opacity; a block north of you is whole, and a block no higher than your floor, rock under it, is drawn whole too)
   }
   // The picture of it, on g: at(x, y, z) -> where a point of the world is on g, u: an art px there, css: g's units -> css px
   function paint(g, at, u, now, css, wall, S) {

@@ -25,10 +25,16 @@ def test_behind_a_ridge_the_way_is_faint_and_through_the_window_it_is_whole(brow
     the circle of sight open the dots inside it are whole (the tunnel past its edge is behind the ridge: one circle, no whole-tunnel window); shut (as when you have walked out, or a hill
     stands between), the dots behind the ridge are two faint px each, and the arrow at the screen's edge stays."""
     g = hd(browser, server)
+    x, y = g.pos()
     ridge(g)
-    g.wait("HdLook.win.ce > .999 && HdLook.win.on > .999 && WayShow.dots - WayShow.hidden >= 8 && WayShow.hidden >= 8", 8000)
+    g.wait("HdLook.win.ce > .999 && HdLook.win.on > .999 && WayShow.cur && !WayShow.busy && WayShow.dots > 0", 8000)
+    # each dot of the way on the ridge's side (columns x-1 to x+13 of the ridge, three rows south, nine high): whole if the circle opens all three blocks over it (the shader's lens
+    # under half, hd.js), else behind the ridge; the dots past the ridge's east end are whole. The wrong ones are printed, with the circle
+    dots = g.js(f"""WayShow.cur.path.map((p) => [p.x, p.y, p.z, WayShow.hides(p.x, p.y, p.z), p.x - {x - 1} < 15 && [1, 2, 3].some((d) => HdLook.lens(p.x, p.y + d, 9) >= .5)])""")
+    wrong = [d for d in dots if d[3] != d[4]]
     n = g.js("[WayShow.hidden, WayShow.dots]")
-    assert n[1] >= 20 and n[1] - n[0] >= 8 and n[0] >= 8, (n, g.js("'win ' + HdLook.win.ce + ' ' + HdLook.win.on"))   # (the one circle: the dots inside it are whole, those past its edge behind the ridge)
+    state = g.js("'win ' + HdLook.win.ce + ' ' + HdLook.win.on + ' circle ' + JSON.stringify(HdLook.win.c)")
+    assert not wrong and any(d[3] for d in dots) and not all(d[3] for d in dots), (wrong, dots, n, state)   # (the dots as [x, y, z, hidden, expected]; some of each kind)
     g.js("HdLook.nowin = true")
     g.wait("HdLook.win.a === 0", 4000)
     g.rest(frames=3)

@@ -135,3 +135,5 @@ def test_a_mark_behind_a_hill_north_of_you_stays_hidden_with_the_circle_open_one
     state = g.js(SAY)
     assert g.js(far) is True and g.js(f"HdLook.lit({x}, {y - 4}, 3)") is True, (state, g.js(far), g.js(f"HdLook.lit({x}, {y - 4}, 3)"))
     assert g.js(f"WayShow.hides({x}, {y - 2}, 3)") is False, state
+    under = f"WayShow.hides({x}, {y - 2}, 1)"
+    assert g.js(under) is True and g.js(f"HdLook.lit({x}, {y - 2}, 1)") is True, (state, g.js(under))   # (a mark in the rock under your floor, in the circle: your floor is drawn whole)
