@@ -7,7 +7,7 @@ from test_e2e_hd_trench import SHOWN, hd, stair
 def test_a_sheet_too_small_for_the_floors_makes_the_land_again_and_draws_no_lost_paint(browser, server):
     """A sheet of 768 px (2304 paints) holds the land of the stair but not the floors under the circle's blocks on top of it. The floors were
     made after the check that the paints ran out: one of them emptied the sheet being made, nobody read it, and the land was shown with faces
-    naming emptied places (57000 raw px in a frame, spills 96, on the stair's walk). Made before the check, the land is made again
+    naming emptied places (47908 raw px in a frame, spills 134, on the stair's walk of the run that proved it; 57184 and 96 on another). Made before the check, the land is made again
     narrower and the walk reads 10 raw px at the most. The walk is done when you are there (the game's own tile), every frame read; it holds
     at 16 ms and at 200 ms a frame: what is counted is what a frame draws, not how many frames there are."""
     g = hd(browser, server, sheet=768)
