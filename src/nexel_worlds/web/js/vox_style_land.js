@@ -31,7 +31,7 @@
 // a fence's 12 rows of paint over a whole level's height (hd_fences.js, 4/3); a roof's rows over its pitched face, longer than
 // they are (hd_blocks.js: flat roofs, or roof art with a row for each px of the slope).
 const VoxStyleLand = (() => {
-  const H = VoxStyleGLSL.H, C = 16, N = 10, CH = 8, KINDS = ["main", "model", "shade", "water"], TRI = [0, 1, 2, 0, 2, 3];   // (TRI: a quad's two triangles)
+  const H = VoxStyleGLSL.H, C = 16, N = 10, CH = 8, FLR = 9, KINDS = ["main", "model", "shade", "water"], TRI = [0, 1, 2, 0, 2, 3];   // (TRI: a quad's two triangles)
   const gp = (x, y, z) => [x, z * H, y];
   const FACES = [
     {n: [0, 0, 1], k: 1, q: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]]},
@@ -75,7 +75,7 @@ const VoxStyleLand = (() => {
     // (not one earth brown for every block: that shows a brown strip down the west side of each stone step, brown corners, a mountain's terraces a lattice)
     const tones = new Map(), tmp = new Uint32Array(C * C);
     const tone = (lv) => { let v = tones.get(lv); if (v === undefined) { host.paintFront(lv, 0, tmp, 0, C); const n = new Map(); for (let i = 0; i < C * cfg.up; i++) n.set(tmp[i], (n.get(tmp[i]) || 0) + 1); v = [...n].sort((a, b) => b[1] - a[1])[0][0]; tones.set(lv, v); } return v; };
-    function topPaint(x, y, z, px, at, st) { host.paintTop(x, y, z, px, at, st); if (!host.paintFront) return; let v = 0;
+    function topPaint(x, y, z, px, at, st, fl) { (fl && host.paintFloor || host.paintTop)(x, y, z, px, at, st); if (!host.paintFront) return; let v = 0;
       for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) if ((px[at + j * st + i] >>> 24) < 128) px[at + j * st + i] = v || (v = tone(lim(VoxMesh.rock(cfg, z, z, !host.rock || host.rock(x, y, z))))); }
     // a tile's own paints (its top at each height asked for): named by its tile, so a tile that changed gets new ones
     const topSlot = (x, y, z, paint, m) => { const k = x + "," + y + "," + z + (m ? "m" + m : ""); return slot(k, (px, at, st) => { const t = x + "," + y; let l = tops.get(t); if (!l) tops.set(t, l = []); if (!l.includes(k)) l.push(k); paint(px, at, st); }); };
@@ -172,6 +172,8 @@ const VoxStyleLand = (() => {
         quad(dst, x, y, z - 1, F, F.k, sky, kind, z, e, s, solidIn, f === 0);
       }
     };
+    // THE FLOOR UNDER A BLOCK THE CIRCLE OPENS: where the land is solid at your level and the cell over it too, no face lies between them, so the eye ran through the rock to whatever lay behind it. That cell's top, at your level, painted as the ground you stand on (host.paintFloor): buried in the land, seen only where the circle takes the block in front of it away. Never read for feet, aim, build or light
+    faces.floor = (x, y, z, dst) => { const s = topSlot(x, y, z, (px, at, st) => topPaint(x, y, z, px, at, st, true), "fl"); quad(dst, x, y, z - 1, FACES[0], FACES[0].k, 1, 1, z, 16777216, s, null, true); };
     return faces;
   };
   // A CHUNK made, a tile a step: the faces of its cells, what stands in it as boxes, its water
@@ -241,7 +243,7 @@ const VoxStyleLand = (() => {
     const ground = groundOf(host, cfg, {lim, slot});
     function* steps(cx, cy, L, o) {
       const cols = new Map(), r = o.r, deep = o.deep, pt = o.win || null, fresh = new Map(); let made = 0; far.box(cx, cy, r);
-      const G = yield* ground({cx, cy, L, o, r, deep, pt, cols}), {D, reachA, clsA, win, X0, X1, Y0, Y1, good} = G;
+      const G = yield* ground({cx, cy, L, o, r, deep, pt, cols}), {topOf, real, D, reachA, clsA, win, X0, X1, Y0, Y1, good} = G;
       const faces = facesOf(host, cfg, {...G, topSlot, topPaint, quad}), chunk = chunkOf(host, {...G, L, deep, model, waterFaces, faces});
       const patches = patchesOf(K, host, far, {o, r, cx, cy, patch: patchOf(host, o, {...G, topSlot, topPaint, SL})});
       const want = []; for (let by = Math.floor(Y0 / CH); by <= Math.floor(Y1 / CH); by++) for (let bx = Math.floor(X0 / CH); bx <= Math.floor(X1 / CH); bx++) want.push([bx, by]);
@@ -252,7 +254,8 @@ const VoxStyleLand = (() => {
         for (const [bx, by] of need) { K.into = []; const ch = yield* chunk(bx, by); ch.slots = K.into; K.into = null; fresh.set(bx + "," + by, ch); made++; K.partN++; }
         const [fl, fs] = yield* patches(); K.partN = K.partOf;
         if (P.spill() && (!o.again || o.r > 6)) { K.making = false; return yield* steps(cx, cy, L, Object.assign({}, o, {again: true, r: o.again ? Math.max(6, o.r - 4) : o.r})); }   // (and from none it ran out again: a land 4 tiles narrower each time, till it fits. Never shown half made: faces made before the sheet was emptied name places of other paints)   // (the paints ran out while making it: faces made before that had another face's paint (a meadow all earth, a black hole): once more, from none)
-        const list = want.map(([bx, by]) => fresh.get(bx + "," + by) || kept.get(bx + "," + by)), parts = {far: fl, sea: fs}; let wet = 0;
+        const flo = []; if (pt && topOf(cx, cy) <= L) for (let y = cy - FLR; y <= cy + FLR; y++) for (let x = cx - FLR; x <= cx + FLR; x++) { const c = real(x, y); if (c && c.length && c[c.length - 1] > L && solidC(c, L) && solidC(c, L + 1)) faces.floor(x, y, L, flo); }   // (the floors under the blocks of land the circle opens, round you: every one the same rule, vox_style_fs.js)
+        const list = want.map(([bx, by]) => fresh.get(bx + "," + by) || kept.get(bx + "," + by)), parts = {far: fl, sea: fs, floor: new Float32Array(flo)}; let wet = 0;
         const near = list.slice().reverse();   // (the land's own faces: the chunks nearest the eye first (the south ones), so the GPU drops the px of what is behind them before painting them; far to near would paint every hidden px, then paint over it)
         for (const k of KINDS) { const l = k === "main" ? near : list; let n = 0; for (const ch of l) n += ch[k].length; const d = new Float32Array(n); n = 0; for (const ch of l) { d.set(ch[k], n); n += ch[k].length; } parts[k] = d; }
         for (const ch of list) wet += ch.wet;
