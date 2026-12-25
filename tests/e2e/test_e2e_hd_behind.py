@@ -152,7 +152,7 @@ def test_in_a_shaft_six_deep_you_are_seen_through_the_x_ray_at_your_level(browse
 def test_the_eye_never_tilts_in_any_hole_the_pitch_is_the_surfaces_on_every_row(browser, server):
     """(#729, the owner's one rule: the circle of sight, not a tilted eye.) Every hole alike (a stair one tile wide or three, a pit, a shaft, a room 14 deep, a cave in a block of land) the eye keeps the surface's pitch
     on every row of the walk, whether you are in the hole or back out of it. (It tilted from above, by its own rule with a hysteresis, sixteen rays "shut in": a dip a level deep tilted the eye and back as you walked
-    through it. The old claim, the pitch steep from the second step down on, is gone with the tilt.) The table: [where, its level, the old claim: from above?], in the order walked."""
+    through it. The pitch is read on every drawn frame of the whole walk (min and max 36), so a tilt and back on the way fails it. The old claim, the pitch steep from the second step down on, is gone with the tilt.) The table: [where, its level, the old claim: from above?], in the order walked."""
     g = hd(browser, server)
     calm(g)
     x, y = g.pos()
@@ -175,10 +175,13 @@ def test_the_eye_never_tilts_in_any_hole_the_pitch_is_the_surfaces_on_every_row(
              ("meadow", (x, y, 0), False), ("shaft 6 deep", (x - 5, y - 6, -6), True),
              ("meadow", (x, y, 0), False), ("room 14 deep", (x - 7, y + 8, -14), True),
              ("meadow", (x, y, 0), False), ("cave, a tile in", (x - 8, y - 4, 0), True), ("cave, three tiles in", (x - 8, y - 6, 0), True), ("cave, its end", (x - 8, y - 9, 0), True)]
+    g.js("(() => { window.__pitch = []; window.__stop = false; const f = () => { __pitch.push(HdLook.cam.pitch); if (!window.__stop) requestAnimationFrame(f); }; requestAnimationFrame(f); return 1; })()")   # (every drawn frame of the walk)
     got = []
     for name, (tx, ty, tz), steep in table:
         s = go(g, tx, ty, tz)
         got.append((name, tz, round(s["pitch"])))
+    pitch = g.js("(() => { window.__stop = true; return __pitch; })()")
+    assert len(pitch) > len(table) and min(pitch) == 36 and max(pitch) == 36, f"the pitch on the {len(pitch)} drawn frames of the walk: min {min(pitch)}, max {max(pitch)}, {sorted(set(pitch))[:8]}"
     want = [(name, at[2], 36) for name, at, steep in table]
     assert got == want, got
     tidy(g, x, y)
