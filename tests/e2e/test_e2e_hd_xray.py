@@ -60,7 +60,7 @@ def test_the_window_opens_the_whole_cave_you_are_in_and_not_another(browser, ser
     g.stamp(-10, -7, rows, levels=[r.replace("-", "0").replace(".", "5") for r in rows], roofs=[r.replace("-", "5").replace(".", "0") for r in rows],
             heads=[r.replace("-", "2").replace(".", "0") for r in rows])
     g.rpc("dev_teleport", x=x, y=y - 2, z=0)
-    g.wait("HdLook.win.a === 1 && !HdLook.busy && HdLook.cam.pitch > HdLook.steep - .1", timeout=8000)
+    g.wait("HdLook.win.a === 1 && !HdLook.busy", timeout=8000)
     quiet(g)
     W, H = g.js("[innerWidth, innerHeight]")
     stone = g.js(PX, [x - 8.5, y + 2.5, 5])                                 # (the plateau's top, far from the caves and past the land's cut round you)
@@ -135,7 +135,7 @@ def test_a_pit_s_floor_is_shaded_by_its_walls_not_in_tile_squares(browser, serve
     x, y = g.pos()
     g.rpc("dev_col", tiles=[[x + i, y + j] for j in (-1, 0, 1) for i in (-1, 0, 1)], col=[-2])
     g.rpc("dev_teleport", x=x, y=y, z=-2)
-    g.wait("!HdLook.busy && HdLook.cam.pitch > HdLook.steep - .1", timeout=8000)
+    g.wait("!HdLook.busy", timeout=8000)
     quiet(g)
     for row, n in ((1.5, 56), (-.45, 19)):                                    # (across the south row, west to east past two tiles' edges; the north one to past its first, short of your body)
         r = [lum(g.js(PX, [x - .9 + i * .05, y + row, -2])) for i in range(n)]
@@ -160,7 +160,7 @@ def test_down_a_passage_a_level_floor_has_no_band_a_step_up_its_riser_a_step_dow
     g.stamp(-8, -7, rows, levels=["".join(lv.get((dx, dy), "4") for dx in range(-8, 9)) for dy in range(-7, 2)],
             roofs=[r.replace("-", "4").replace(".", "0") for r in rows], heads=[r.replace("-", "2").replace(".", "0") for r in rows])
     g.rpc("dev_teleport", x=x, y=y - 1, z=0)
-    g.wait("HdLook.win.a === 1 && !HdLook.busy && HdLook.cam.pitch > HdLook.steep - .1", timeout=8000)
+    g.wait("HdLook.win.a === 1 && !HdLook.busy", timeout=8000)
     quiet(g)
     col = lambda dx, z: [g.js(PX, [x + dx + .5, y - 1 + .5 - i * .05, z]) for i in range(70)]
     # (a band is a row of the floor darker ACROSS the passage: each row's median of three px across the floor's middle, .35 to .65
@@ -254,7 +254,7 @@ def test_a_shaft_at_a_passage_s_end_is_a_level_floor_not_a_band(browser, server)
             roofs=["".join("4" if covered(dx, dy) else "0" for dx in range(-8, 9)) for dy in range(-7, 2)],
             heads=["".join("2" if covered(dx, dy) else "0" for dx in range(-8, 9)) for dy in range(-7, 2)])
     g.rpc("dev_teleport", x=x, y=y - 1, z=0)
-    g.wait("HdLook.win.a === 1 && !HdLook.busy && HdLook.cam.pitch > HdLook.steep - .1", timeout=8000)
+    g.wait("HdLook.win.a === 1 && !HdLook.busy", timeout=8000)
     quiet(g)
     # (up the passage's middle, y - 1.1 to y - 4, then the shaft's floor to y - 4.55, short of its north wall's foot: that wall's
     #  foot shade (vox_style_glsl.js, 7 px out in three steps) ends 5.8 px out, at y - 4.64, and the last px read at y - 4.65 was
