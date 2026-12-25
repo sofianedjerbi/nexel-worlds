@@ -44,15 +44,17 @@ def test_a_thing_on_the_hill_you_are_behind_is_hidden_in_the_circle_and_drawn_ou
     else:
         g.spawn("cow", column, 1, still=100000)
     tiles = [[x + column, y + 1]]
-    opened, listed = 0, []
+    opened, listed, through = 0, [], []
     for _ in range(40):
         g.frames(1)
         if g.js("HdLook.win.a") > 0:
             opened += 1
             listed.append(g.js(ON_TOP, [tiles, None]))
+            through.append(bool(listed[-1]) and g.js(f"HdLook.lens({x + column + .5}, {y + 1.5}, 2)") < .5)   # (listed while the circle drawn is clear on its tile: a frame of it is a half-seen thing)
     shown = sum(1 for e in listed if e)
     lens = g.js(f"HdLook.lens({x + column + .5}, {y + 1.5}, 2)")
     g.js("(() => { HdLook.freeze = undefined; return 1; })()")
     tidy(g, x, y)
     assert opened > 5, f"the window opened on {opened} frames"
+    assert not any(through), f"{name} on column +{column}: listed on {sum(through)} frames where the circle drawn is clear on its tile (frames with the window open: {opened}, first listed {listed[:1]})"
     assert (shown == opened) if drawn else (shown == 0), f"{name} on column +{column}: drawn on {shown} of {opened} frames with the window open (first {listed[:1]}; the circle on its tile: {lens})"

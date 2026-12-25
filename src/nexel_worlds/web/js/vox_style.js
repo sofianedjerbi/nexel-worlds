@@ -135,7 +135,10 @@ const VoxStyle = (() => {
       const b = v.sight || v.at; projTo(m, b[0], b[1], b[2]);
       return [[Math.round((PJ[0] * .5 + .5) * RW), RH - Math.round((.5 - PJ[1] * .5) * RH) + BODY_UP, SIGHT_CLEAR, SIGHT_FADE], ce];
     }
-    return {matrix, PJ, projTo, project, circleOf};
+    // the circle's opening the NEXT draw (at time t, seconds) will have: the same easing as circleOf, read without moving it. What stands is listed before the picture is drawn (hd.js), and a window that
+    // turned on in the last draw has its circle open in this one: a thing listed with the old opening (shut) was drawn in the open circle for a frame (#731)
+    const ceAt = (t) => { const dt = K.ceT === undefined ? 0 : Math.max(0, Math.min(.25, t - K.ceT)), to = K.wxr > 0 ? 1 : 0; return to > K.ce ? Math.min(1, K.ce + dt / EASE) : to < K.ce ? Math.max(0, K.ce - dt / EASE) : K.ce; };
+    return {matrix, PJ, projTo, project, circleOf, ceAt};
   };
   // WHAT THE PROGRAMS TAKE this frame: their uniforms, and every number of it kept to tell a frame like the last (draw: why)
   const uniformsOf = (K, cfg, {GLOW, UB, Z40, NOTINT}) => {
@@ -272,7 +275,7 @@ const VoxStyle = (() => {
     // (the window's boxes of the new land: when your space changes kind (a doorway, a tunnel's mouth) the old ones stay in K.W2 for one ease, the land going from the old picture to the new px by px, the circle open all along)
     K.swap = (wj, win, kd) => { if (kd && K.kind && kd !== K.kind && K.ce > 0) K.xf = true; if (wj !== K.winJ) { K.winJ = wj; K.winL = win; K.winN++; } if (kd) K.kind = kd; };
     const dirty = [], row = new Uint32Array(AW * C), U = {}, units = {}, cnt ={main: 0, model: 0, far: 0, ghost: 0, shade: 0, shade2: 0, water: 0}, bufs = {};
-    const {CAP, slot, land} = sheetOf(K, host, cfg, dirty), {matrix, PJ, projTo, project, circleOf} = viewOf(K);
+    const {CAP, slot, land} = sheetOf(K, host, cfg, dirty), {matrix, PJ, projTo, project, circleOf, ceAt} = viewOf(K);
     const {start, near, fill, cat, SPR, GLOW} = contextOf(K, cfg, {bufs, U, cnt, projTo, PJ}), {build, steps} = makingOf(K, {land, start, fill, cat, GLOW, bufs, cnt, units, dirty});
     const {setUniforms, numbers} = uniformsOf(K, cfg, {GLOW, UB, Z40, NOTINT}), {windowOf, sendPaints} = sendOf(K, host, cfg, {near, row, dirty});
     const paintFrame = paintOf(K, {bufs, cnt, U, near, setUniforms, NOWASH});
@@ -284,7 +287,7 @@ const VoxStyle = (() => {
       get made() { return K.made; }, get fresh() { return K.fresh; }, get calls() { return K.calls; }, get why() { return K.why; }, units,
       bare(y0) { const w = K.el ? K.el.width : 0, h = K.el ? K.el.height - y0 : 0; if (!K.gl || w <= 0 || h <= 0) return 0; const b = new Uint8Array(w * h * 4); K.gl.readPixels(0, 0, w, h, K.gl.RGBA, K.gl.UNSIGNED_BYTE, b); let n = 0; for (let i = 3; i < b.length; i += 4) if (!b[i]) n++; return n; },   // (tests: px of the picture from row y0 down where no land is drawn: the backdrop shows there)
       raw() { const w = K.el ? K.el.width : 0, h = K.el ? K.el.height : 0; if (!K.gl || w <= 0 || h <= 0) return 0; const b = new Uint8Array(w * h * 4); K.gl.readPixels(0, 0, w, h, K.gl.RGBA, K.gl.UNSIGNED_BYTE, b); let n = 0; for (let i = 3; i < b.length; i += 4) if (b[i] > 235 && b[i] < 255) n++; return n; }, blank() { K.A.px.fill(0); K.stale = true; },   // (tests: px of the picture drawn from a paint that is not there (the painter marks them: vox_style_glsl.js `raw`); blank: the shown land's paints taken away, as a lost sheet would be)
-      at(x, y, z, eye) { if (!K.lastM) return null;   /* (eye: bent as from a corner row of the bend, vox_style_glsl.js sink: the sky's line, hd_eye.js, still as you walk) */ const f = projTo(K.lastM, x, y, z, eye); return [(f[0] * .5 + .5) * K.el.width, (.5 - f[1] * .5) * K.el.height]; }, get sight() { return K.sightC; }, get mver() { return K.mver; }, get faces() { return (cnt.main + cnt.model) / 6; }, get models() { return cnt.model / 6; }};
+      at(x, y, z, eye) { if (!K.lastM) return null;   /* (eye: bent as from a corner row of the bend, vox_style_glsl.js sink: the sky's line, hd_eye.js, still as you walk) */ const f = projTo(K.lastM, x, y, z, eye); return [(f[0] * .5 + .5) * K.el.width, (.5 - f[1] * .5) * K.el.height]; }, get sight() { return K.sightC; }, sightAt(t) { return K.sightC && Object.assign({}, K.sightC, {ce: ceAt(t)}); }, get mver() { return K.mver; }, get faces() { return (cnt.main + cnt.model) / 6; }, get models() { return cnt.model / 6; }};
   }
   return {create};
 })();

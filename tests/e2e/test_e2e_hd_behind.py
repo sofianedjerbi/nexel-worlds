@@ -11,6 +11,7 @@ import pytest
 
 from test_e2e_hd_land import AT_
 from test_e2e_hd_sun import hd
+from tints import hd_tinted
 
 STEEP = 58          # the eye's pitch from above (hd.js STEEP: 78.6 till the x-ray cut what hides you, 68 when a level was 8 px)
 
@@ -64,7 +65,7 @@ def test_behind_a_wall_you_built_your_body_is_behind_it_not_on_it(browser, serve
     """Behind it, its top edge crosses you at your middle: below that edge you are behind it, not drawn whole over its top
     with its edge running out on both sides of you ("player and block look fused", #281: you were one depth, your head's,
     vox_style_sprites.js); your head over it, whole."""
-    g = hd(browser, server)
+    g = hd_tinted(browser, server)                                         # (it asks catSeen for the share NOT seen: a body of a tint near the land's reads as seen, tints.py, #731)
     calm(g)
     x, y = g.pos()
     g.give(dirt=4)

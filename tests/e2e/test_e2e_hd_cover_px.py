@@ -65,8 +65,8 @@ def look(g, place, count=COUNT, dust=False):
     return got
 
 
-def set_up(browser, server):
-    g = hd(browser, server)
+def set_up(browser, server, tinted=None):
+    g = hd(browser, server) if tinted is None else tinted(browser, server)
     calm(g)
     g.js("setOpt('shadows', 0)")      # (a shadow is not a thing's cover: it lies on the land, yours too)
     x, y = g.pos()

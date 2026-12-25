@@ -5,6 +5,7 @@ ease, the body's tile), never on a time: a frame's length changes how many frame
 import pytest
 
 from test_e2e_hd_cover_px import set_up
+from tints import hd_tinted
 
 pytestmark = pytest.mark.e2e
 # north to south, the strip you walk (level 3: grass, earth under it), then the west half a step of one block (4) and the east half a hill of two (5)
@@ -18,7 +19,7 @@ LEGS_ROWS = "[a.fy - 4, a.sprite.height]"
 
 def land(browser, server):
     """The strip at level 3 with its step (west) and its hill (east) south of it; returns the game and the tiles you stand behind the step and behind the hill."""
-    g, x, y = set_up(browser, server)
+    g, x, y = set_up(browser, server, hd_tinted)   # (the legs are a share of px near the screen's colour: a far tint, asserted, not a tan like the step's earth)
     g.hour(.375, still=True)
     g.stamp(-8, -10, ["." * 17] * 12, levels=["3" * 17] * 7 + ["4" * 8 + "3" + "5" * 8] * 5)
     return g, (x + STEP, y - 4), (x + HILL, y - 4)
@@ -64,7 +65,7 @@ def test_behind_a_one_block_step_the_circle_ends_shut_and_the_legs_are_the_steps
         for _ in range(8):
             g.rest(frames=1)
             more.append((round(seen(g, TOP_ROWS), 2), round(seen(g, LEGS_ROWS), 2), g.js("HdLook.rawShare"), g.js("HdLook.win.ce")))
-        raise AssertionError(f"the crown's px shown {top} (over .9), the legs' px shown {legs} (under .1: the step's); {say(g)}; the next frames (crown, legs, share, ce): {more}")
+        raise AssertionError(f"the crown's px shown {top} (over .9), the legs' px shown {legs} (under .1: the step's); {say(g)}; your tint {g.js(f'agentTint({g.name!r})')}; the px of you found (X, Y, yours, the screen's), the first 8: {g.js('HdLook.catHits()').split(' | ')[:8]}; the next frames (crown, legs, share, ce): {more}")
     assert not g.errors
 
 

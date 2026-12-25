@@ -22,6 +22,7 @@ const HdLook = (() => {
   const cfg = {levels: [-9, 12], variants: 4, up: RELIEF_STEP, rock: {from: 5, lo: -512, n: 4}};
   const cam = {kind: "persp", pitch: 36, fov: 26};
   const api = {hold: null, step() { if (!gen) return false; if (!gen.next().done) return true; gen = (function* () {})(); return false; }, eye: null, get on() { return !!this.eye || (!!me && myId !== null); }, u: 0, ms: 0, build: 0, slice: 0, live: false, drew: false, get busy() { return !!gen || (warmOn && warm < 3); }, get warm() { return warm; }, get part() { return (eng ? gen ? eng.part : 1 : 0) * .8 + (warm + 1) / 20; }, get win() { return eng ? eng.win : {n: 0, a: 0, on: 0, tiles: []}; }, steep: STEEP, nowin: false, landOnly: false, force: null, cam, bend: HAZE, faces: 0, builds: 0, n: 0};
+  let listingT = null;   // (the frame's time in s while what stands is listed: its circle is the one the picture of this frame will have, vox_style.js ceAt; null otherwise: the one drawn)
   let cutHidAt = -1e9, cutBareAt = false, grow = 0, wantG = 0, genG = 0, shownG = 0, south = 8, gen = null, seen = null, eng = null, key = "", ver = -1, last = performance.now(), since = 0, sinceF = 0, sinceMs = 0, hurry = false, noGL = false, wrote = false, keyNear = "", keyFar = "", slice1 = 0, anc = null, ancG = null, genAt = null, landAt = null, held = false, heldAt = 0, wasAt = null, jump = true, genC = null, shownC = null, spent = 0, warm = -1, warmOn = false, primed = false;
   // the view for a picture h art px tall, w wide, the eye at the surface's pitch -> {v, D, n: tiles to the horizon (flat: to the picture's top), b: the bend, R, rx, fog: the haze's [from, to] from the eye
   // (the old Normal's, as much farther as the view)}; worked out when the screen or the settings change. Two settings, one view: the view distance D, the curved world (curve.js bent: off, b 0, flat)
@@ -118,7 +119,7 @@ const HdLook = (() => {
     if (warmOn && warm === 0 && !primed) { primed = true; eng.start(); api.ms = performance.now() - t0; return; }   // (the painter's start, its programs, in a frame of its own: with its first picture it was one task of 0.1 s on a phone's CPU)
     const fill = warmOn && warm < 3, until = warm < 1 ? 0 : performance.now() + 8; let left = false, nw = 0;   // (nw: new ones made this frame: one at least)
     const camL = eye.level(p, L, Lf, dt), list = [];   // (the eye's level follows yours: hd_eye.js)
-    { const F = {p, tx, ty, L, Lf, w, h, now: api.freeze ?? now, dt, list, roof, wet, H0, fill, until, left, nw}; stands(F); left = F.left; nw = F.nw; }   // (what stands: hd_stands.js)
+    { const F = {p, tx, ty, L, Lf, w, h, now: api.freeze ?? now, dt, list, roof, wet, H0, fill, until, left, nw}; listingT = now / 1000; try { stands(F); } finally { listingT = null; } left = F.left; nw = F.nw; }   // (what stands: hd_stands.js)
     const snap = (v) => Math.round(v * 16) / 16;
     const sky = typeof Curve !== "undefined" && Curve.on ? api.sky(now / 1000) : null, low = sky ? sky.low : [.62, .78, .86];   // (the sky stays over the far land down to 6 levels; from 10 down none of it, no sun: the dark of the earth)
     const wl = WaterBed.view(Voxels.engine, now / 1000), day = 1;   // (the haze: viewOf)
@@ -209,7 +210,7 @@ const HdLook = (() => {
   function windowTiles() {
     let wmV = -1, wm = new Map(); const winMap = () => { const w = eng ? eng.win : null; if (!w || !w.n || w.on <= 0) { if (wm.size) wm = new Map(); wmV = -1; return wm; } if (w.tiles !== wmV) { wmV = w.tiles; wm = new Map(); for (const [x, y, lo, hi] of w.tiles) { const k = x + "," + y, o = wm.get(k); wm.set(k, o ? [Math.min(o[0], lo), Math.max(o[1], hi)] : [lo, hi]); } } return wm; };   // (the window's tiles now: "x,y" -> [floor, ceiling])
     // THE ONE ANSWER to "does the picture open this place": the circle of sight (eng.sight, the picture's px) lies on the point at z of a tile, HALF_TILE art px (half a tile at the surface's pitch 36) past its edge for what stands on a tile
-    const HALF_TILE = 18, lit = (x, y, z) => { const c = eng && eng.sight, a = c && c.ce > 0 && eng.at(x + .5, y + .5, z); return !!a && Math.hypot(a[0] - c.x, a[1] - c.y) < c.r1 + HALF_TILE; };
+    const HALF_TILE = 18, lit = (x, y, z) => { const c = eng && (listingT === null ? eng.sight : eng.sightAt(listingT)), a = c && c.ce > 0 && eng.at(x + .5, y + .5, z); return !!a && Math.hypot(a[0] - c.x, a[1] - c.y) < c.r1 + HALF_TILE; };
     // the pointer's question is the px's own: is it inside the circle's edge (r1), where the land is drawn less than whole (css px: an art px is artPx() of them); no margin, a margin is for what stands on a tile
     const litPx = (mx, my) => { const c = eng && eng.sight, u = artPx(); return !!c && c.ce > 0 && Math.hypot(mx / u - c.x, my / u - c.y) < c.r1; };
     // the land's opacity at a tile's point in the picture: the shader's own lens (vox_style_glsl.js), 0 in the clear middle, 1 outside the edge (and 1 where the circle is shut)
