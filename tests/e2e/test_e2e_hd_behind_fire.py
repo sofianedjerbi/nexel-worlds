@@ -12,13 +12,14 @@ from test_e2e_hd_behind import go, tidy
 from test_e2e_hd_land import AT_
 from test_e2e_hd_sun import hd
 
-# (b) the px of the land's picture (HdView.pic, in picture px) OUTSIDE the circle and inside the fire's glow (64 picture px round its px): from inside the room no meadow is on that part of the
-# screen (the eye never tilts: the meadow 14 levels up is over the top of it), so the warm ring that was on the meadow would now be a glow on the picture's outside layer, where it
-# has no land under it: the px's alpha and colour read before and after the fire are the same
-RING = """([fx, fy, fz]) => { const f = HdLook.screenOf(fx, fy, fz), k = cv.width / innerWidth, e = HdView.el, q = e.getBoundingClientRect().width * k / e.width, P = [f[0] * k / q, f[1] * k / q];
+# (b) the px of the screen (HdView.el, in its own px) that are the meadow OUTSIDE the circle (litPx false) and inside the fire's glow (64 px round its px): the dark meadow all round the circle.
+# The warm ring was on that meadow; with the glow reaching the outside layer it would be there again. Not the px within a tile of your own column (you stand one tile west of the fire):
+# the way-out's dots and sparks run up it and pulse (WayShow marks on el), a sample there is red or green by the beat
+RING = """([fx, fy, fz]) => { const f = HdLook.screenOf(fx, fy, fz), me = HdLook.screenOf(fx - 1, fy, fz), t = Math.abs(HdLook.screenOf(fx + 1, fy, fz)[0] - f[0]);
+  const k = cv.width / innerWidth, e = HdView.el, q = e.getBoundingClientRect().width * k / e.width, P = [f[0] * k / q, f[1] * k / q], col = me[0] * k / q, tile = t * k / q;
   const out = [];
   for (let a = 0; a < 360; a += 15) for (const d of [58, 50, 42]) { const X = P[0] + Math.cos(a * Math.PI / 180) * d, Y = P[1] + Math.sin(a * Math.PI / 180) * d;
-    if (X > 2 && Y > 2 && X < e.width - 2 && Y < e.height - 2 && !HdLook.litPx(X * q, Y * q)) out.push([Math.round(X), Math.round(Y), d]); }
+    if (X > 2 && Y > 2 && X < e.width - 2 && Y < e.height - 2 && Math.abs(X - col) >= tile && !HdLook.litPx(X * q, Y * q)) out.push([Math.round(X), Math.round(Y), d]); }
   return out; }"""
 PICPX = """([X, Y]) => Array.from(HdView.el.getContext("2d").getImageData(X, Y, 1, 1).data)"""
 
@@ -47,6 +48,8 @@ def test_a_fire_under_the_land_does_not_light_the_meadow(browser, server):
     spots = ring[::max(1, len(ring) // 8)]
     assert len(ring) >= 8, f"no px of the picture outside the circle within the fire's glow (nothing to prove): {ring}"
     ring0 = [g.js(PICPX, p[:2]) for p in spots]                           # (b) before the fire
+    for p, c in zip(spots, ring0):
+        assert c[3] == 255 and 0 < c[0] + c[1] + c[2] < 765, f"px {p} outside the circle is not the meadow (land: alpha 255, not black, not white): {c}"
     assert g.js("HdLook.lamps().length") == 0, g.js("HdLook.lamps()")
     r = g.js("(a) => rpc('act', a)", {"tool": "place", "args": {"x": x + 2, "y": y, "item": "campfire", "z": -14}})
     assert r.get("ok"), r
@@ -55,6 +58,8 @@ def test_a_fire_under_the_land_does_not_light_the_meadow(browser, server):
     stands = g.js("HdLook.stands()")
     assert [x + 2, y, -14] in stands, (stands, g.js("HdLook.lamps()"))     # (a) its body stands on the room's floor
     ring1 = [g.js(PICPX, p[:2]) for p in spots]
+    for p, c in zip(spots, ring1):
+        assert c[3] == 255 and 0 < c[0] + c[1] + c[2] < 765, f"px {p} outside the circle is not the meadow with the fire (land: alpha 255, not black, not white): {c}"
     state = g.js(f"[clock.phase, HdLook.win.a, combAt({x + 2}, {y}), HdLook.lamps()]")
     moved = [(p, a, b) for p, a, b in zip(spots, ring0, ring1) if max(abs(u - v) for u, v in zip(a, b)) > 6]
     assert not moved, f"the fire's glow reached the picture outside the circle: px (X, Y, distance), before, with the fire: {moved}; {state}"      # (b)
