@@ -34,3 +34,37 @@ def test_the_circle_over_a_stone_hill_shows_the_stone_under_it_never_the_meadow_
     say = g.js(SAY)
     assert r["all"] > 500 and r["n"] == 0, f"{r['n']} of {r['all']} px inside the circle below the feet are meadow green, the tile behind solid land: {r} ({say})"
     assert not g.errors
+
+
+def _cave(g):
+    """A room of 9 by 4 dug in a stone mass at 4 (its floor at 1, two cells of air, the land over it at 4), rock five tiles deep north of it, all of dirt (brown): the only green tile in the picture is the meadow beyond the stamp."""
+    g.stamp(-10, -10, ["," * 21] * 12, levels=["4" * 21] * 12)
+    g.stamp(-4, -5, ["," * 9] * 4, levels=["1" * 9] * 4, roofs=["3" * 9] * 4, heads=["2" * 9] * 4)
+    return -3, 1
+
+
+def _house(g):
+    """A house of 7 by 5 on flat stone at 5, a hill of 8 north of it, its door south."""
+    g.stamp(-10, -10, ["," * 21] * 12, levels=["8" * 21] * 4 + ["5" * 21] * 8)
+    g.stamp(-3, -6, ["WWWWWWW", "WnnnnnW", "WnnnnnW", "WnnnnnW", "WWW+WWW"], levels=["5" * 7] * 5)
+    return -4, 5
+
+
+@pytest.mark.parametrize("scene", [_cave, _house], ids=["cave-room", "house"])
+def test_the_circle_in_a_cave_room_or_a_house_never_shows_the_tile_behind_solid_land(browser, server, scene):
+    """The same by tile, from inside: the rock north of you is opened by the circle and what lies behind it (the meadow
+    past the stone) is not seen through it, whether you stand under the open sky or under a roof."""
+    g, x, y = set_up(browser, server)
+    g.hour(.375, still=True)
+    g.js("HdLook.headMin = .5")
+    dy, z = scene(g)
+    g.rpc("dev_teleport", x=x, y=y + dy, z=z)
+    g.arrive()
+    g.rest()
+    g.until(OPEN)
+    g.until("!HdLook.busy")
+    g.rest()
+    r = g.js(GREEN, [x + .5, y + dy + .5, z])
+    say = g.js(SAY)
+    assert r["all"] > 500 and r["n"] == 0, f"{r['n']} of {r['all']} px inside the circle below the feet are meadow green, the tile behind solid land: {r} ({say})"
+    assert not g.errors
