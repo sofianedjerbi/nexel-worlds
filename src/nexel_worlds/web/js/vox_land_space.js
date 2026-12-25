@@ -44,11 +44,12 @@ const VoxLandReach = ({host, real, topOf, inBox, at, cx, cy, r, pt, D, NO, DIR, 
       const X = sx + dx, Y = sy + dy, i = at(X, Y); if (i < 0) continue;
       const n = Math.max(Math.abs(dx), Math.abs(dy)); let px = sx, py = sy, f = L0, ok = true;
       for (let k = 1; k <= n && ok; k++) { const x = sx + Math.round(dx * k / n), y = sy + Math.round(dy * k / n); if (x === px && y === py) continue; const g = floorOf(px, py, x, y, f); if (g === null) ok = false; else { f = Math.floor(g); px = x; py = y; } }
-      if (ok) seen.push([i, f, topOf(X, Y) <= f, Math.abs(dx) + Math.abs(dy) > 2 ? 1 : 0]);
+      if (ok) seen.push([i, f, topOf(X, Y) <= f, Math.abs(dx) + Math.abs(dy) > 2 ? 1 : 0, dy]);
     }
     // (the kind you stand in: OUTDOORS when the sky is over you and most of the air you see is under the sky, else under cover: a lit tile in a cave is a hole in its roof, the cave stays round you. Your own tile is always in.)
     const nSky = seen.filter((t) => t[2]).length; sky0 = sky0 && nSky * 2 > seen.length;
-    for (const [i, f, open, far] of seen) if (open === sky0) { reachA[i] = f; clsA[i] = 1; farA[i] = far; reached.push(i); }
+    for (const [i, f, open, far, dy] of seen) if (open === sky0 && !(sky0 && dy > 0 && f > L0)) {   // (under the open sky, ground a step higher than you and nearer the eye than you is a block in front of your space, not a floor of it: the circle takes it away like any other block)
+      reachA[i] = f; clsA[i] = 1; farA[i] = far; reached.push(i); }
     for (const [x, y] of body) { const i = at(x, y); if (i >= 0 && !reached.includes(i)) { reachA[i] = L0; clsA[i] = 1; farA[i] = 0; reached.push(i); } }   // (every tile your body is on is in your space)
   }
   function boxes() {

@@ -135,7 +135,7 @@ const HdLook = (() => {
     // HIDDEN, one test in every place (#716, the circle of sight): the share of your HEAD's px that blocks hide (land, a wall, a roof over you), from the surface's pitch (hd_level.js headHid). It opens at .95 of the head hidden and shuts under it, after the hold; blocks that cover only your legs or your waist are in front of you, drawn in front of you, no circle:
     // no branch for a roof, a hole, a room, a hillside. Trees, bushes, rocks, creatures and players never count. The eye does not tilt for it: the pitch is the surface's, in a cave and a tunnel too.
     // (hold: 18 drawn frames after the land last hid you: along a hill's foot a low column shut the circle for a frame or two: a flicker, hd_vanish)
-    const sink = BodyPlace.of(p).mode === "swim" ? SWIM.sink : 0, roof = C.roof, share = headOn(F, L, eyeRise(b0), sink), hid = share >= HEAD;
+    const sink = BodyPlace.of(p).mode === "swim" ? SWIM.sink : 0, roof = C.roof, share = headOn(F, L, eyeRise(b0), sink), hid = share >= (api.headMin ?? HEAD);   // (api.headMin: a test's own threshold, set from the page)
     api.rawHid = hid; api.rawShare = share;   // (recorder reads: the head's share, before hold and ease)
     const cuts = !p.free && api.force === null && (hid ? (cutHidAt = api.n, true) : cutBareAt && api.n - cutHidAt < HOLD); cutBareAt = cuts;
     const cutB = p.free ? false : api.force !== null ? api.force > 0 : cuts, aim = cutB || api.force !== null ? null : HdLevel.aim(P, eyeRise(cam.pitch), MOST), cut0 = cutB || !!aim, cut = cut0;   // (aim: build mode's cursor under the land, #466: the circle is on its cell)
