@@ -110,4 +110,6 @@ def test_a_tree_in_front_of_you_is_whole_and_none_of_you_shows_through_it(browse
     g.stamp(0, 1, ["T"])
     g.rest()
     seen = g.js("HdLook.catSeen()")
-    assert seen == 0, seen   # (the tree whole, none of you through it: CI measured exactly 0; any px of you seen is a hole in the tree)
+    state = g.js("'win ' + HdLook.win.kind + ' ce ' + HdLook.win.ce + ' on ' + HdLook.win.on + ' busy ' + HdLook.busy + ' share ' + HdLook.rawShare + ' hid ' + HdLook.rawHid + ' work ' + JSON.stringify(HdLook.work) + ' tree ' + JSON.stringify(HdLook.winAt(0, 1))")
+    later = [] if seen == 0 else [(g.frames(2), g.js("HdLook.catSeen()"))[1] for _ in range(4)]
+    assert seen == 0, (seen, state, 'then', later)   # (the tree whole, none of you through it: CI measured exactly 0; any px of you seen is a hole in the tree)

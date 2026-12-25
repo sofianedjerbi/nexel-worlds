@@ -212,20 +212,22 @@ const HdLook = (() => {
     const HALF_TILE = 18, lit = (x, y, z) => { const c = eng && eng.sight, a = c && c.ce > 0 && eng.at(x + .5, y + .5, z); return !!a && Math.hypot(a[0] - c.x, a[1] - c.y) < c.r1 + HALF_TILE; };
     // the pointer's question is the px's own: is it inside the circle's edge (r1), where the land is drawn less than whole (css px: an art px is artPx() of them); no margin, a margin is for what stands on a tile
     const litPx = (mx, my) => { const c = eng && eng.sight, u = artPx(); return !!c && c.ce > 0 && Math.hypot(mx / u - c.x, my / u - c.y) < c.r1; };
+    // the land's opacity at a tile's point in the picture: the shader's own lens (vox_style_glsl.js), 0 in the clear middle, 1 outside the edge (and 1 where the circle is shut)
+    const lens = (x, y, z) => { const c = eng && eng.sight, a = c && c.ce > 0 && eng.at(x + .5, y + .5, z); return a ? 1 - c.ce * (1 - Math.max(0, Math.min(1, (Math.hypot(a[0] - c.x, a[1] - c.y) - c.r0) / (c.r1 - c.r0)))) : 1; };
     // the window's tiles the circle opens, "x,y" -> [floor, ceiling]: what the picture shows of your space there; the pointer, the way's marks, the aim's corners and what is picked read this, not the whole space (a tile of your space past the circle is land in the picture)
     let omW = null, omK = "", om = new Map(); const openMap = () => { const c = eng && eng.sight, wm = winMap(), k = c ? [c.x, c.y, c.ce, eng.mver].join() : ""; if (wm === omW && k === omK) return om; omW = wm; omK = k; om = new Map(); if (c) for (const [t, b] of wm) { const [x, y] = t.split(",").map(Number); if (lit(x, y, b[0])) om.set(t, b); } return om; };
     const winRect = () => { let r = null; for (const [x, y, lo, hi] of eng.win.tiles) for (const z of [lo, hi + 1]) for (const [a, b] of [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]) { const s = eng.at(a, b, z); if (s) r = r ? [Math.min(r[0], s[0]), Math.min(r[1], s[1]), Math.max(r[2], s[0]), Math.max(r[3], s[1])] : [s[0], s[1], s[0], s[1]]; } return r; };   // (the window's box on the screen, art px: its boxes' corners, floor and ceiling)
     // a tile's height as the picture shows it: the land's top; in the window your space's floor, and the top of the wall beside it (its ceiling's height): the aim's corners go there, not up on the meadow over it
     const shown = (x, y) => { const t = topAt(x, y), m = openMap(), b = m.get(x + "," + y); if (b) return Math.min(t, b[0]); for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { const n = m.get((x + dx) + "," + (y + dy)); if (n && n[1] < t) return n[1]; } return t; };
-    return {winMap, winRect, shown, openMap, lit, litPx};
+    return {winMap, winRect, shown, openMap, lit, litPx, lens};
   }
-  const {winMap, winRect, shown, openMap, lit, litPx} = windowTiles();
+  const {winMap, winRect, shown, openMap, lit, litPx, lens} = windowTiles();
   // WHAT TESTS AND OTHER FILES ASK THE LOOK (api): where you and what stands are drawn, the window, the land's making
   function answers() {
     // what is under the pointer (client px): the nearest top drawn there, as the land shows it (in the x-ray window: your space's floors, the land over them is not drawn)
     Object.defineProperty(api, "level", {get: () => [seen ? seen.L : null, eye.camL, seen ? seen.at[2] : null, 0, seen ? seen.rim : null]});   // (tests: your level as the picture has it, the eye's, yours between two tiles, how much you are lifted in a hole and its rim)
     api.forget = () => { if (eng) { eng.forget(); key = ""; } };   // (tests: the land and its paints wiped, as when the paints ran out (eng.lost), at once: while a land is being made too)
-    api.spaceAt = (x, y) => (eng ? eng.spaceAt(x, y) : null); api.winAt = (x, y) => winMap().get(x + "," + y) || null; api.openAt = (x, y) => openMap().get(x + "," + y) || null; api.litPx = (x, y) => litPx(x, y); api.lit = (x, y, z) => lit(x, y, z);   // (tests: a tile of your space, vox_style.js; a tile of the window: [floor, ceiling])
+    api.spaceAt = (x, y) => (eng ? eng.spaceAt(x, y) : null); api.winAt = (x, y) => winMap().get(x + "," + y) || null; api.openAt = (x, y) => openMap().get(x + "," + y) || null; api.litPx = (x, y) => litPx(x, y); api.lit = (x, y, z) => lit(x, y, z); api.lens = (x, y, z) => lens(x, y, z);   // (tests: a tile of your space, vox_style.js; a tile of the window: [floor, ceiling])
     // for what is drawn in the marks pass by others (buildghost.js): an art px there (u), a place's px (at), and is a place behind land as the eye sees it (land south of it over the eye's line to it: eyeRise levels a tile)
     api.markOf = (x, y, z) => api.screenOf(x, y, z);   // (where a mark of yours is)
     api.listed = () => (seen ? seen.list : []).filter((s) => !s.top).map((s) => [s.x, s.y, s.z, s.canvas._h, s.canvas._v, s.fx, s.fy, s.d ? "body" : s.tx !== undefined ? "thing" : "other"].join()).join(" | ");   // (tests: what stood in the last picture's list besides you, its place and its picture's version)

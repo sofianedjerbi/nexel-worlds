@@ -40,11 +40,10 @@ const WayDraw = (() => {
   // Is a place of the land behind land as the eye sees it (hd.js `art().behind`, the same line: land south of it over the eye's line to it, 2 tan(pitch) levels a tile), its own tile's
   // roof too (own: a block of the land itself is not hidden by its own column); not what the x-ray window shows (a tile of it, or land it has opened: its floor there is the top). -> (x, y, z, own) -> bool
   function hider() {
-    const H = typeof HdLook !== "undefined" && HdLook.on ? HdLook : null; if (!H || !H.cam) return () => false;
+    const me = myPos() || {x: 0, y: 0}, H = typeof HdLook !== "undefined" && HdLook.on ? HdLook : null; if (!H || !H.cam) return () => false;
     const k = Math.tan(H.cam.pitch * Math.PI / 180) * 2, open = H.win && H.win.on > 0, top = (x, y) => { const w = open && H.openAt(x, y); return w ? Math.min(w[0], topAt(x, y)) : topAt(x, y); };
     return (x, y, z, own = true) => { const x0 = Math.floor(x), y0 = Math.floor(y), w = open && H.openAt(x0, y0); if (w && z >= w[0] - 1 && z <= w[1]) return false;      // (a tile of the window is seen, what stands before it cut away, as a body there: hd.js)
-      if (open && H.lit(x0, y0, z)) return false;      // (the circle of sight lies on that point: the land before it is drawn less than whole there, it is seen through; hd.js lit, the one answer the stands and the pointer read too)
-      for (let d = own ? 0 : 1; d <= 8; d++) if (top(x0, y0 + d) > z + Math.max(0, y0 + d - y) * k) return true; return false; };
+      for (let d = own ? 0 : 1; d <= 8; d++) { const t = top(x0, y0 + d); if (t > z + Math.max(0, y0 + d - y) * k && !(open && y0 + d >= me.y && H.lens(x0, y0 + d, t) < .5)) return true; } return false; };      // (a block before the mark hides it unless the circle of sight opens that block: nearer than you, and the land there drawn less than half, hd.js lens: the shader's own opacity; a block north of you is whole)
   }
   // The picture of it, on g: at(x, y, z) -> where a point of the world is on g, u: an art px there, css: g's units -> css px
   function paint(g, at, u, now, css, wall, S) {
@@ -112,5 +111,5 @@ const WayDraw = (() => {
       const q = [at(ex, ey, lv), at(ex + 1, ey, lv), at(ex + 1, ey + 1, lv), at(ex, ey + 1, lv)];
       if (q.every((v) => v)) pin(bound(q, css), `<i class="${b.d}${hops() && !touching() ? "" : " go"}"></i>` + (hops() && !touching() ? esc(capOf("jump")) : ""), b.d === "E" || b.d === "W" ? ["over", "under", b.d === "E" ? "right" : "left"] : ["right", "left", "over", "under"], box, u * css); }
   }
-  return {paint, hide, touching};
+  return {paint, hide, touching, hides: (x, y, z) => hider()(x, y, z)};   // (hides: tests ask whether land before a point hides it)
 })();

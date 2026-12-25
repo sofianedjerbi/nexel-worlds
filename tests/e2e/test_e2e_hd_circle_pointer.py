@@ -118,3 +118,20 @@ def test_the_open_tiles_follow_the_circle_over_the_land_as_you_walk(browser, ser
     r = g.js("(() => { __on = false; return [__bad, __n]; })()")
     assert r[1] > 0 and not r[0], f"the open tiles are not the circle's answer on each frame, [x, y, openAt, lit, you at x] {r[0]} over {r[1]} frames ({say})"
     assert not g.errors
+
+
+def test_a_mark_behind_a_hill_north_of_you_stays_hidden_with_the_circle_open_one_in_the_open_air_is_seen(browser, server):
+    """The circle fades the land between the eye and you, never the land north of you: you in a lane between a hill south (your head hidden: the circle opens) and a hill
+    north, a mark of the way on the far side of the north hill, on the screen inside the circle, is hidden (the land over it is drawn whole); one on your own floor is not.
+    Read on the game's state, not a time: the circle fully open (OPEN), the marks asked of the way's own hider."""
+    g, x, y = set_up(browser, server)
+    g.hour(.375, still=True)
+    g.stamp(-2, -6, ["." * 5] * 8, levels=["33333"] * 3 + ["55555", "33333", "33333", "55555", "33333"])
+    g.rpc("dev_teleport", x=x, y=y - 2, z=0)
+    g.arrive()
+    g.rest()
+    g.wait(OPEN, 8000)
+    far = f"WayShow.hides({x}, {y - 4}, 3)"
+    state = g.js(SAY)
+    assert g.js(far) is True and g.js(f"HdLook.lit({x}, {y - 4}, 3)") is True, (state, g.js(far), g.js(f"HdLook.lit({x}, {y - 4}, 3)"))
+    assert g.js(f"WayShow.hides({x}, {y - 2}, 3)") is False, state

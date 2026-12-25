@@ -103,6 +103,10 @@ ON_YOU = "(() => { const p = myPos(), m = p && HdLook.screenOf(p.x + .5, p.y + .
 # it full (overs). That is the brown meadow of iteration 211 (db34745c): a full shown sheet wiped all its paints at once, and with
 # that undone the second walk down read 57000 raw px in one frame (stress run 51478732435); with it, 1 at the most. Walks 1 to 8
 # are on that sheet; walks 9 and 10 on the game's own, as the ten were on main.
+# the circle at the walk's end, as a string (pytest cuts dicts)
+SAY_WIN = "'win kind ' + HdLook.win.kind + ' ce ' + HdLook.win.ce + ' on ' + HdLook.win.on"
+
+
 def two_walks(browser, server, sheet=1024):
     """Two walks down the stair and back from a fresh page, every frame read: no px from a paint that is not there; then
     the shown land's paints lost: the counter sees it, and the land is its mean colour, not one earth brown. sheet: the
@@ -145,5 +149,5 @@ def two_walks(browser, server, sheet=1024):
     g.wait(SHOWN, timeout=8000)
     lost = g.js(PX, spot)
     assert g.js("HdLook.raw()") > 1000, g.js("HdLook.raw()")
-    assert grass[1] > grass[0] and not (lost[0] > lost[1] + 12), (grass, lost, g.js(WHERE, spot))   # (it was (107, 82, 64) whatever the land)
+    assert grass[1] > grass[0] and not (lost[0] > lost[1] + 12), (grass, lost, g.js(WHERE, spot), raw, g.js("HdLook.work"), g.js(SAY_WIN))   # (it was (107, 82, 64) whatever the land)
     assert not g.errors
