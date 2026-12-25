@@ -115,7 +115,7 @@ def two_walks(browser, server, sheet=1024):
     assert g.js("VoxStyleGLSL.AW") == (sheet or 2048)
     g.rpc("dev_time", phase=.3)
     x, y = stair(g)
-    g.js("""(() => { window.__raw = 0; window.__n = 0; window.__on = true; const f = () => { const r = HdLook.raw(), k = HdLook.work, w = [k.wipes, k.spills, k.overs, k.fars, k.forgot, k.fresh, JSON.stringify(k.remade)].join(); if (r > 1000 && !window.__big) window.__big = 'frame ' + __n + ' raw ' + r + ' work ' + w + ' before ' + window.__prevW + ' circle ' + [HdLook.win.ce, HdLook.win.on, HdLook.win.kind]; window.__prevW = w; __raw = Math.max(__raw, r); __n++; if (__on) requestAnimationFrame(f); }; requestAnimationFrame(f); return 1; })()""")
+    g.js("""(() => { window.__raw = 0; window.__n = 0; window.__on = true; const f = () => { __raw = Math.max(__raw, HdLook.raw()); __n++; if (__on) requestAnimationFrame(f); }; requestAnimationFrame(f); return 1; })()""")
     g.js(TRAIL)
     for _ in range(2):
         for key, done in (("ArrowRight", f"myPos().x >= {x + 18}"), ("ArrowLeft", f"myPos().x <= {x}")):
@@ -131,7 +131,7 @@ def two_walks(browser, server, sheet=1024):
     # every frame read: no face of the land from an empty paint. (A lost paint marks a whole face, about 200 px of the land's
     # canvas, art px; HdLook.blank below reads over 1000. raw counts any px of alpha 236 to 254, and one frame in 1013 of a
     # runner's had 1: a blended edge of what is drawn over the land, not a face)
-    assert n > 300 and raw < 16, (n, raw, g.js("HdLook.work"), g.js("window.__big"))
+    assert n > 300 and raw < 16, (n, raw, g.js("HdLook.work"))
     # and were the shown land's paints lost (they cannot be now: a full sheet no longer wipes them): the counter sees it, and the land is its mean colour, not one earth brown
     # (back at the stair's top where the walk began, the walk ended: one read on main was 10 tiles off the screen's left
     # edge, [-211, 192] of 960 px: run 45895689042. And the eye on you there, else the view is not where you are: a bug of its own)
@@ -143,14 +143,11 @@ def two_walks(browser, server, sheet=1024):
     # (each px read off a frame the look drew and shows: one read on main gave [0, 0, 0] twice, no picture at all, the land
     # shown and drawn in the screenshot: run 45870743293. What the screen was then is said if it happens again)
     g.wait(SHOWN, timeout=8000)
-    w0 = g.js("(() => { const k = HdLook.work; return [k.fresh, k.forgot, k.fars, HdLook.paints.n, HdLook.paints.free]; })()")
-    g.frames(20)
-    w1 = g.js("(() => { const k = HdLook.work; return [k.fresh, k.forgot, k.fars, HdLook.paints.n, HdLook.paints.free]; })()")
     grass = g.js(PX, spot)
     g.js("HdLook.blank()")
     g.wait("HdLook.raw() > 1000", timeout=8000)                                  # (the lost paints drawn: what the counter sees, not three frames)
     g.wait(SHOWN, timeout=8000)
     lost = g.js(PX, spot)
     assert g.js("HdLook.raw()") > 1000, g.js("HdLook.raw()")
-    assert grass[1] > grass[0] and not (lost[0] > lost[1] + 12), (grass, lost, g.js(WHERE, spot), raw, g.js("HdLook.work"), g.js(SAY_WIN), 'paints before/after 20 frames', w0, w1)   # (it was (107, 82, 64) whatever the land)
+    assert grass[1] > grass[0] and not (lost[0] > lost[1] + 12), (grass, lost, g.js(WHERE, spot), raw, g.js("HdLook.work"), g.js(SAY_WIN))   # (it was (107, 82, 64) whatever the land)
     assert not g.errors
