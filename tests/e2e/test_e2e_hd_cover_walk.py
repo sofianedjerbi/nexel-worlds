@@ -58,3 +58,54 @@ def test_a_thing_on_the_hill_you_are_behind_is_hidden_in_the_circle_and_drawn_ou
     assert opened > 5, f"the window opened on {opened} frames"
     assert not any(through), f"{name} on column +{column}: listed on {sum(through)} frames where the circle drawn is clear on its tile (frames with the window open: {opened}, first listed {listed[:1]})"
     assert (shown == opened) if drawn else (shown == 0), f"{name} on column +{column}: drawn on {shown} of {opened} frames with the window open (first {listed[:1]}; the circle on its tile: {lens})"
+
+
+@pytest.mark.parametrize("name", ["tree", "cow"])
+def test_a_thing_on_the_hill_stays_hidden_while_the_circle_shuts_and_comes_back_with_the_land(browser, server, name):
+    """The other end of the one x-ray rule (#729): the window turns off at once (win.on 0) and the circle takes its 0.15 s to shut (win.ce falls). What stands on the hill is hidden with its block while any of the
+    circle is open on its tile, so it comes back only as the land does: on no drawn frame is it listed while the circle on its tile (HdLook.lens) is under .5. The window is turned off in place
+    (HdLook.nowin, the hill stays over you), so the circle's centre does not move and the lens on the tile is the circle's own. Read on every drawn frame (stepped clock: the same whatever a frame takes)."""
+    g, x, y = set_up(browser, server)
+    g.js("(() => { HdLook.freeze = performance.now(); return 1; })()")
+    g.stamp(-1, 1, ["." * 8], levels=["2" * 8])
+    if name == "tree":
+        g.stamp(0, 1, ["T"], levels=["2"])
+    else:
+        g.spawn("cow", 0, 1, still=100000)
+    g.until("HdLook.win.ce > .999 && HdLook.win.on > .999 && !HdLook.busy")
+    tiles = [[x, y + 1]]
+    g.js("HdLook.nowin = true")
+    rows = []
+    for _ in range(40):
+        g.frames(1)
+        rows.append((g.js("[HdLook.win.on, HdLook.win.ce, HdLook.lens(%d.5, %d.5, 2)]" % (x, y + 1)), bool(g.js(ON_TOP, [tiles, None]))))
+    g.js("(() => { HdLook.nowin = false; HdLook.freeze = undefined; return 1; })()")
+    tidy(g, x, y)
+    bad = [r for r in rows if r[1] and r[0][2] < .5]
+    assert any(r[0][1] > 0 for r in rows), f"the circle never was open: {rows[:3]}"
+    assert any(r[1] for r in rows) and not bad, f"{name}: listed on {len(bad)} frames while the circle on its tile was open (on, ce, lens; listed): first {bad[:3]}; the first frames {rows[:6]}"
+
+
+@pytest.mark.parametrize("name", ["tree", "cow"])
+def test_a_thing_on_the_hill_is_hidden_on_the_first_frame_the_circle_opens(browser, server, name):
+    """The opening end of the same rule, forced (#731): the window is turned on in place (HdLook.nowin off, the hill stays over you), and on every drawn frame the thing is listed only while the circle
+    on its tile (HdLook.lens) is over .5: the list of what stands and the picture read one opening, the first frame the circle's ce goes over 0 too (stepped clock, frames and time held: the same whatever a frame takes)."""
+    g, x, y = set_up(browser, server)
+    g.js("(() => { HdLook.freeze = performance.now(); HdLook.nowin = true; return 1; })()")
+    g.stamp(-1, 1, ["." * 8], levels=["2" * 8])
+    if name == "tree":
+        g.stamp(0, 1, ["T"], levels=["2"])
+    else:
+        g.spawn("cow", 0, 1, still=100000)
+    g.until("HdLook.win.ce === 0 && HdLook.win.a === 0 && !HdLook.busy")
+    tiles = [[x, y + 1]]
+    g.js("HdLook.nowin = false")
+    rows = []
+    for _ in range(40):
+        g.frames(1)
+        rows.append((g.js("[HdLook.win.on, HdLook.win.ce, HdLook.lens(%d.5, %d.5, 2)]" % (x, y + 1)), bool(g.js(ON_TOP, [tiles, None]))))
+    g.js("(() => { HdLook.freeze = undefined; return 1; })()")
+    tidy(g, x, y)
+    bad = [r for r in rows if r[1] and r[0][2] < .5]
+    assert any(r[0][1] > .999 for r in rows) and not rows[-1][1], f"{name}: the circle never opened whole, or the thing is still listed at the end: {rows[-3:]}"
+    assert not bad, f"{name}: listed on {len(bad)} frames while the circle on its tile was open (on, ce, lens; listed): first {bad[:3]}; the first frames {rows[:6]}"

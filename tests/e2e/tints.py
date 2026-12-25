@@ -1,8 +1,8 @@
 """A body's tint is its name's hash (sprites.js agentTint, ten tints). A test that asks catSeen for a share of your px (the px within 60 of the screen's colour) reads a colour: a body whose
-tint is near the land behind it reads as hidden when it is not (#731: the grass's own #b8e0a0 behind a tree, a tan #e8c9a4 on a step's earth). Such a test joins with a tint chosen and asserted."""
+tint is near the land behind it reads as hidden when it is not (#731: the grass's own #b8e0a0 behind a tree, and north of a one-block step, where the step's grass top covers your legs: the legs read .27 to .32 shown, 3 runs of 3 with that tint and none with the far ones). Such a test joins with a tint chosen and asserted."""
 from test_e2e_hd_sun import hd
 
-FAR_TINTS = ("#f4b6b6", "#d3b6ef", "#f3b7d6")   # a pink, a lilac, a rose: far from the meadow's green, the tree's, the earth's tans
+FAR_TINTS = ("#f4b6b6", "#d3b6ef", "#f3b7d6")   # a pink, a lilac, a rose: far from the meadow's green, the tree's and a step's grass top
 
 
 def hd_tinted(browser, server, tints=FAR_TINTS):
