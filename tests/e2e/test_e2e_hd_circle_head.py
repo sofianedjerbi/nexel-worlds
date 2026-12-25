@@ -9,7 +9,7 @@ from test_e2e_hd_cover_px import set_up
 pytestmark = pytest.mark.e2e
 # north to south, the strip you walk (level 3: grass, earth under it), then the west half a step of one block (4) and the east half a hill of two (5)
 STEP, HILL, WALK = -4, 4, -4
-SAY = "'share ' + HdLook.rawShare + ' hid ' + HdLook.rawHid + ' kind ' + HdLook.win.kind + ' ce ' + HdLook.win.ce + ' on ' + HdLook.win.on + ' at ' + ents.get('agent' + myId).x + ',' + ents.get('agent' + myId).y"
+SAY = "'share ' + HdLook.rawShare + ' hid ' + HdLook.rawHid + ' kind ' + HdLook.win.kind + ' ce ' + HdLook.win.ce + ' on ' + HdLook.win.on + ' busy ' + HdLook.busy + ' at ' + ents.get('agent' + myId).x + ',' + ents.get('agent' + myId).y"
 REC = """(() => { window.__rec = []; window.__stop = false; const f = () => { __rec.push([HdLook.win.ce, HdLook.win.on, HdLook.rawHid ? 1 : 0, HdLook.rawShare]); if (!window.__stop) requestAnimationFrame(f); }; requestAnimationFrame(f); return 1; })()"""
 # the shares of the drawn sprite seen (its top: the rows 12 art px and more over your feet line, the crown of the head; legs: the rows from four px over your feet down)
 TOP_ROWS = "[0, a.fy - 12]"
@@ -46,7 +46,7 @@ def seen(g, rows):
     return g.js(f"(() => {{ const a = HdLook.art(); return HdLook.catSeen(null, false, {rows}); }})()")
 
 
-SHUT = "HdLook.win.ce === 0 && HdLook.win.on === 0 && !HdLook.rawHid"
+SHUT = "HdLook.win.ce === 0 && HdLook.win.on === 0 && !HdLook.rawHid && !HdLook.busy"   # (and the land made: the legs are read on the picture of the place, not on the one being replaced by it)
 OPEN = "HdLook.win.ce > .999 && HdLook.win.on > .999 && HdLook.rawHid"
 
 
@@ -59,7 +59,12 @@ def test_behind_a_one_block_step_the_circle_ends_shut_and_the_legs_are_the_steps
     go(g, step)
     wait(g, SHUT)
     top, legs = seen(g, TOP_ROWS), seen(g, LEGS_ROWS)
-    assert top > .9 and legs < .1, f"the crown's px shown {top} (over .9), the legs' px shown {legs} (under .1: the step's); {say(g)}"
+    if not (top > .9 and legs < .1):   # (a red prints the next frames' reads too: whether the legs show for a frame or stay)
+        more = []
+        for _ in range(8):
+            g.rest(frames=1)
+            more.append((round(seen(g, TOP_ROWS), 2), round(seen(g, LEGS_ROWS), 2), g.js("HdLook.rawShare"), g.js("HdLook.win.ce")))
+        raise AssertionError(f"the crown's px shown {top} (over .9), the legs' px shown {legs} (under .1: the step's); {say(g)}; the next frames (crown, legs, share, ce): {more}")
     assert not g.errors
 
 

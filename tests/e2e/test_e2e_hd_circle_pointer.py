@@ -61,3 +61,60 @@ def test_the_pointer_in_a_long_room_hits_the_floor_inside_the_circle_and_the_lan
     wrong = {k: v for k, v in far.items() if v != [x + k[0], y + k[1]]}
     assert not wrong, f"outside the circle the pointer misses the land's top over the far end of the room, {{(dx, dy): picked}}: {wrong} ({say})"
     assert not g.errors
+
+
+def _room(browser, server):
+    """The 21 by 4 room page of the tests above, the circle open and the land at rest."""
+    g, x, y = set_up(browser, server)
+    g.hour(.375, still=True)
+    g.stamp(-14, -10, ["," * 29] * 12, levels=["4" * 29] * 12)
+    g.stamp(-14, -5, ["," * 29] * 4, levels=["1" * 29] * 4, roofs=["3" * 29] * 4, heads=["2" * 29] * 4)
+    g.rpc("dev_teleport", x=x, y=y - 3, z=1)
+    g.arrive()
+    g.rest()
+    g.until(OPEN)
+    g.until("!HdLook.busy")
+    g.rest()
+    return g, x, y
+
+
+# art px from the circle's centre: the clear middle's edge (r0 24) and the fading edge (r1 48), a px each side of them
+RING = """([r, ang]) => { const u = innerWidth / 320, c = HdLook.win.c, px = (c.x + r * Math.cos(ang)) * u, py = (c.y + r * Math.sin(ang)) * u, q = HdLook.pick(px, py);
+  const inq = (P, v) => { let s = 0; for (let i = 0; i < 4; i++) { const a = v[i], b = v[(i + 1) % 4], d = (b[0] - a[0]) * (P[1] - a[1]) - (b[1] - a[1]) * (P[0] - a[0]); if (d && s && Math.sign(d) !== s) return false; if (d) s = Math.sign(d); } return true; };
+  const quad = (x, y, z) => [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]].map(([a, b]) => HdLook.screenOf(a, b, z));
+  const w = q && HdLook.winAt(q.x, q.y);
+  return {lit: HdLook.litPx(px, py), tile: q && [q.x, q.y], onFloor: !!(w && inq([px, py], quad(q.x, q.y, w[0]))), onTop: !!(q && inq([px, py], quad(q.x, q.y, topAt(q.x, q.y))))}; }"""
+
+
+def test_the_pointer_ring_a_px_inside_the_edge_is_open_a_px_outside_it_is_the_land(browser, server):
+    """The pointer asks about its own px: inside the circle's edge (r1) the land is drawn less than whole and the click goes to the floor you see; a px past it the land is whole and the click goes to its top. No margin."""
+    g, x, y = _room(browser, server)
+    say = g.js(SAY)
+    ins = [g.js(RING, [47.5, a / 4 * 3.14159265]) for a in range(8)]
+    out = [g.js(RING, [48.5, a / 4 * 3.14159265]) for a in range(8)]
+    mid = [g.js(RING, [23.5, a / 4 * 3.14159265]) for a in range(8)]
+    assert all(r["lit"] for r in ins + mid), f"a px inside the edge is not open: {ins} {mid} ({say})"
+    assert not any(r["lit"] for r in out), f"a px past the edge is open: {out} ({say})"
+    assert not any(r["onFloor"] for r in out), f"a click a px past the edge hits the floor of your space, which the picture does not show there: {out} ({say})"
+    assert any(r["onFloor"] for r in mid), f"no click in the clear middle hits the floor you see: {mid} ({say})"
+    assert not g.errors
+
+
+REC_OPEN = """(() => { window.__bad = []; window.__n = 0; window.__on = true; const f = () => { const t = HdLook.win && HdLook.win.on > 0 ? HdLook.win.tiles : [];
+  for (const [x, y, lo] of t) { const o = !!HdLook.openAt(x, y), l = HdLook.lit(x, y, lo); if (o !== l && __bad.length < 6) __bad.push([x, y, o, l, myPos().x]); }
+  if (t.length) __n++; if (__on) requestAnimationFrame(f); }; requestAnimationFrame(f); return 1; })()"""
+
+
+def test_the_open_tiles_follow_the_circle_over_the_land_as_you_walk(browser, server):
+    """Walking along the room the body stays at the same px while the tiles slide under the circle: the set of open tiles (openAt) is on each drawn frame the circle's own answer (lit) for every tile of your space, not the
+    set of where you began. Read on every frame the circle is open, from the first step to the sixth tile; the walk ends on the body's tile, not on a time."""
+    g, x, y = _room(browser, server)
+    say = g.js(SAY)
+    g.js(REC_OPEN)
+    g.page.keyboard.down("ArrowRight")
+    g.until(f"myPos().x >= {x + 6}")
+    g.page.keyboard.up("ArrowRight")
+    g.until("!walking && !HdLook.busy")
+    r = g.js("(() => { __on = false; return [__bad, __n]; })()")
+    assert r[1] > 0 and not r[0], f"the open tiles are not the circle's answer on each frame, [x, y, openAt, lit, you at x] {r[0]} over {r[1]} frames ({say})"
+    assert not g.errors

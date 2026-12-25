@@ -43,6 +43,7 @@ const WayDraw = (() => {
     const H = typeof HdLook !== "undefined" && HdLook.on ? HdLook : null; if (!H || !H.cam) return () => false;
     const k = Math.tan(H.cam.pitch * Math.PI / 180) * 2, open = H.win && H.win.on > 0, top = (x, y) => { const w = open && H.openAt(x, y); return w ? Math.min(w[0], topAt(x, y)) : topAt(x, y); };
     return (x, y, z, own = true) => { const x0 = Math.floor(x), y0 = Math.floor(y), w = open && H.openAt(x0, y0); if (w && z >= w[0] - 1 && z <= w[1]) return false;      // (a tile of the window is seen, what stands before it cut away, as a body there: hd.js)
+      if (open && H.lit(x0, y0, z)) return false;      // (the circle of sight lies on that point: the land before it is drawn less than whole there, it is seen through; hd.js lit, the one answer the stands and the pointer read too)
       for (let d = own ? 0 : 1; d <= 8; d++) if (top(x0, y0 + d) > z + Math.max(0, y0 + d - y) * k) return true; return false; };
   }
   // The picture of it, on g: at(x, y, z) -> where a point of the world is on g, u: an art px there, css: g's units -> css px
