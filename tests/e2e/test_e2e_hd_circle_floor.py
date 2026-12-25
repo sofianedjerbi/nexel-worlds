@@ -61,7 +61,7 @@ def test_the_circle_in_a_cave_room_or_a_house_never_shows_the_tile_behind_solid_
     g.rest()
     g.until(OPEN)
     g.until("!HdLook.busy")
-    g.js("() => { Target.show = []; }")   # (the key marks are not tiles: the cursor's cream dashes round your own cell are inside the circle and read as green; none drawn, only the land)
+    g.js("(() => { WayShow.paint = () => {}; Target.off = true; return 1; })()")   # (the way out's dashed block and the keys' boxes are painted over the land, inside the circle: the cream dashes of the way out's block read as green; only the land is read)
     g.rest()
     r = g.js(GREEN, [x + .5, y + dy + .5, z])
     say = g.js(SAY)
