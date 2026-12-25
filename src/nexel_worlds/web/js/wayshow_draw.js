@@ -41,8 +41,8 @@ const WayDraw = (() => {
   // roof too (own: a block of the land itself is not hidden by its own column); not what the x-ray window shows (a tile of it, or land it has opened: its floor there is the top). -> (x, y, z, own) -> bool
   function hider() {
     const H = typeof HdLook !== "undefined" && HdLook.on ? HdLook : null; if (!H || !H.cam) return () => false;
-    const k = Math.tan(H.cam.pitch * Math.PI / 180) * 2, open = H.win && H.win.on > 0, top = (x, y) => { const w = open && H.winAt(x, y); return w ? Math.min(w[0], topAt(x, y)) : topAt(x, y); };
-    return (x, y, z, own = true) => { const x0 = Math.floor(x), y0 = Math.floor(y), w = open && H.winAt(x0, y0); if (w && z >= w[0] - 1 && z <= w[1]) return false;      // (a tile of the window is seen, what stands before it cut away, as a body there: hd.js)
+    const k = Math.tan(H.cam.pitch * Math.PI / 180) * 2, open = H.win && H.win.on > 0, top = (x, y) => { const w = open && H.openAt(x, y); return w ? Math.min(w[0], topAt(x, y)) : topAt(x, y); };
+    return (x, y, z, own = true) => { const x0 = Math.floor(x), y0 = Math.floor(y), w = open && H.openAt(x0, y0); if (w && z >= w[0] - 1 && z <= w[1]) return false;      // (a tile of the window is seen, what stands before it cut away, as a body there: hd.js)
       for (let d = own ? 0 : 1; d <= 8; d++) if (top(x0, y0 + d) > z + Math.max(0, y0 + d - y) * k) return true; return false; };
   }
   // The picture of it, on g: at(x, y, z) -> where a point of the world is on g, u: an art px there, css: g's units -> css px

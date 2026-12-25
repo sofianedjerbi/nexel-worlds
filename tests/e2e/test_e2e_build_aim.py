@@ -42,7 +42,7 @@ def test_the_build_cursor_is_the_block_under_the_pointer_and_boxed_there_at_any_
     (hd_level.js `wall`: a cell of the land south of you over your feet was drawn on the wall between the eye and you,
     however far past that wall it was); and on terraces, by a cliff, the pointer on a block's side picked a block two
     tiles off (each tile's top at the cursor's height, no sides). The cursor is the first block the pointer's ray meets
-    (mouse.js rayHit), and its box is round the pointer, at 36 degrees (in the open and in the dip) and 58 (land south of you hiding you: hd.js STEEP)."""
+    (mouse.js rayHit), and its box is round the pointer, at 36 degrees (in the open, in the dip, and under the cliff: the circle of sight opens it, the eye does not tilt; it was 58 under the cliff, hd.js STEEP)."""
     view = {"width": 390, "height": 844} if phone else {"width": 1440, "height": 900}
     g = Game(browser.new_page(viewport=view, device_scale_factor=3 if phone else 1), server)
     g.join(new_name(), 3)
@@ -54,14 +54,14 @@ def test_the_build_cursor_is_the_block_under_the_pointer_and_boxed_there_at_any_
         lv = [[c + 1 for c in row] for row in lv]
         lv[4][6] = base
     g.stamp(-6, -4, ["." * 13] * 9, levels=["".join(LV[c] for c in r) for r in lv])
-    if scene == "cliff":                    # land 3 levels over you 3 tiles south, a step up to it: the eye looks down steeper to see you
+    if scene == "cliff":                    # land 3 levels over you 3 tiles south, a step up to it: the eye does not tilt to see you (the circle of sight opens the cliff, pitch 36 as everywhere, #716 rule 6)
         g.stamp(-3, 2, ["." * 7] * 3, levels=[LV[base] * 3 + LV[base + 1] + LV[base] * 3, LV[base + 3] * 7, LV[base + 3] * 7])
     g.rest()
     g.press("z")
     g.wait("Build.on")
     g.rest()
     pitch = g.js("HdLook.cam.pitch")
-    want = {"open": (45, 53) if phone else (35, 37), "cliff": (57.9, 58.1), "dip": (45, 53) if phone else (35, 37)}[scene]
+    want = {"open": (45, 53) if phone else (35, 37), "cliff": (35, 37), "dip": (45, 53) if phone else (35, 37)}[scene]
     assert want[0] <= pitch <= want[1], (scene, pitch)
     r = g.js(AIM, [-3, 3, -2, 3, 0.45] if phone else [-4, 4, -2, 3, 0.45])
     assert r["n"] > 50 and r["nbad"] == 0, (scene, json.dumps(r))

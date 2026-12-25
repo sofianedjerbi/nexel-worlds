@@ -5,8 +5,7 @@
 
 "use strict";
 const HdStands = (K) => {
-  const HALF_TILE = 18;   // (art px: half a tile at the surface's pitch 36, the margin round the circle of sight for what stands on a tile)
-  const lit = (eng, x, y, z) => { const c = eng.sight, a = c && c.ce > 0 && eng.at(x + .5, y + .5, z); return !!a && Math.hypot(a[0] - c.x, a[1] - c.y) < c.r1 + HALF_TILE; };   // (rule 5 of the circle, #716: what stands on blocks the circle of sight sees through is not drawn at all, whole, never half, while its tile is any part inside the circle's edge: half a tile of margin, so the circle's edge passing is not a flicker)
+  const lit = (eng, x, y, z) => K.lit(x, y, z);   // (rule 5 of the circle, #716: what stands on blocks the circle of sight sees through is not drawn at all, whole, never half, while its tile is any part inside the circle's edge: half a tile of margin, so the circle's edge passing is not a flicker; hd.js lit, HALF_TILE: the one answer the pointer and the marks read too)
   let cand = null, candKey = "", far = [], farKey = "", eyeWas = null;   // (what stands round you, looked for again when you or the land move: ck)
   const lads = new Map(), piles = new Map(), stoodOf = new Map(), FAR = 64, TALL = 96;   // (a ladder's picture, a pile's, a thing's last entry)
   // things and furniture round you, and a ladder about to be put (its standing face where it will stand)
