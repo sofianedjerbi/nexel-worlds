@@ -6,7 +6,7 @@
 //   of(p, now, cl) -> [L, Lf]: the level you stand at (your tile's), and the same between two tiles: on the straight line between their heights (the game's own line, relief.js liftOf: a hop is an arc over it).
 //   over(x, y, L, k) -> LEVELS OF LAND OVER THE EYE'S LINE to the feet of somebody on (x, y) at L (k: levels the line climbs a tile south, relief.js eyeRise): 0: seen through the open air (or a cave's mouth);
 //     .5: half a body hidden; 1 or more: all of it (a level is a body's height) (99: the line runs into a ceiling, or into anything when a roof is over the feet: nothing of a body shows). A block somebody put (a wall you built) is not land. EVERY question of "does land hide this" is asked here (hd.js `hidden`, the land search's own, the tilt's walls all ask it).
-//   hides(tx, ty, L, k, px) -> land under the open sky between the eye and you hides you whole: the x-ray window opens on your space as under a roof (hd.js). (you are not drawn up at the rim south of you)
+//   headHid(tx, ty, L, k, me, px) -> the share of your head's px land under the open sky between the eye and you hides: the x-ray window opens on your space as under a roof (hd.js). (you are not drawn up at the rim south of you)
 //   own(place, roof, cov) -> the boxes of the x-ray window that are yours whatever the search for your space has found yet: your tile, floor to ceiling, and the covered tiles you just came from (vox_style.js adds the ones its window lacks)
 // what of the land is drawn over a place (HdLevel's): what veils a floor, the wall a cell is drawn on, given HdLevel's topAt
 const HdLevelWall = ({topAt}) => {
@@ -135,11 +135,12 @@ const HdLevel = (() => {
     trail = trail.filter((t) => t.length < 5 && (t[0] !== tx || t[1] !== ty) && Math.abs(t[0] - tx) + Math.abs(t[1] - ty) <= 3).slice(-3).concat([b]); return trail;   // (behind you: only what was under a roof; under the open sky the land there is as it is)
   }
   const rim = (tx, ty, L) => Math.max(L, topAt(tx, ty), topAt(tx + 1, ty), topAt(tx - 1, ty), topAt(tx, ty - 1), topAt(tx, ty + 1));   // (the level of the land round your hole: its rim)
-  // hides(tx, ty, L, k, px) -> the land south of you over the eye's line (k: its climb a tile) hides all of you that shows (a body is a level; px: art px of it under your feet's line, a swimmer's sink): the x-ray window (hd.js).
-  // ONE answer for any wall between the eye and you under the open sky: a shaft's south wall, a gorge's bank, a cliff over a river. (You were LIFTED to the rim south of you instead: in a river at a cliff 12 high, drawn on its top edge)
-  const hides = (tx, ty, L, k, px = 0, part = 1) => overB(tx, ty, L, k) >= part - px / 16;   // (part: how much of you hidden is enough: all of you, or a quarter where the eye looks down no steeper, hd.js PART)
+  // headHid(tx, ty, L, k, me, px = 0) -> the share of your head's own px (hd_level_px.js head) the land south of you hides, on the eye's line (k: its climb a tile); px: art px a swimmer sinks. THE circle of sight's one measure (hd.js): blocks that
+  // cover your legs or your waist are in front of you, drawn in front of you; a head they cover opens the circle, under any sky, in a room, in the earth. ONE answer for any wall between the eye and you, a shaft's south wall, a gorge's bank, a cliff
+  // over a river. (You were LIFTED to the rim south of you instead: in a river at a cliff 12 high, drawn on its top edge)
+  const headHid = (tx, ty, L, k, me, px = 0) => head(me, overB(tx, ty, L, k) + px / 16);
   const {veils, wall, wallAt} = HdLevelWall({topAt});
   const {drawsOf} = HdLevelDraws;
-  const {cut, body} = HdLevelPx;
-  return {track, aim, south, foot, DRAW_AT, own, over, overB, blockCol, blockTop, onBlocks, front, hides, behind, veils, wall, wallAt, cut, body, drawsOf, get place() { return place; }, get cover() { return cov; }, coverOf: cover};
+  const {cut, body, head} = HdLevelPx;
+  return {track, aim, south, foot, DRAW_AT, own, over, overB, blockCol, blockTop, onBlocks, front, headHid, behind, veils, wall, wallAt, cut, body, head, drawsOf, get place() { return place; }, get cover() { return cov; }, coverOf: cover};
 })();

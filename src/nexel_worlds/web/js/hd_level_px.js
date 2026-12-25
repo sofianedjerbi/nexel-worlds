@@ -55,5 +55,15 @@ const HdLevelPx = (() => {
     const x0 = Math.round(a[0] / zs) - me.fx, y0 = Math.round(a[1] / zs) - me.fy; g.beginPath(); g.rect(-1e5, -1e5, 2e5, 2e5); for (let i = 0; i < r.l.length; i += 3) g.rect((x0 + r.l[i]) * zs, (y0 + r.l[i + 1]) * zs, r.l[i + 2] * zs, zs); g.clip("evenodd");
   }
   const body = (me, a, zs) => { const r = me && a && runsOf(me.canvas); if (!r || !r.b) return null; const x0 = Math.round(a[0] / zs) - me.fx, y0 = Math.round(a[1] / zs) - me.fy; return {x: (x0 + r.b[0]) * zs, y: (y0 + r.b[1]) * zs, w: (r.b[2] - r.b[0]) * zs, h: (r.b[3] - r.b[1]) * zs}; };
-  return {cut, body};
+  // head(me, m) -> the share of your head's own px that blocks hide, m: how high from your feet (a body is one level) they hide you. The head is the sprite's rows above the collar (COLLAR art px over the feet line, the sprite's fy: the
+  // cat's frames, every race is made on them: races.js analysis, collar row 25 is the sprite's row fy-1: 2 art px over the feet line up, the head), counted px by px from the sprite as drawn: a bunny's ears are head, a hat is head, a swimmer's sunk body is read as it is.
+  // (No sprite yet: the cat's own head, from the collar up to 14 art px.)
+  const COLLAR = 2, HEAD_TOP = 14, share = (up, m) => (up - .5) / 16 < m ? 1 : 0;
+  function head(me, m) {
+    const r = me && runsOf(me.canvas); let n = 0, hid = 0;
+    if (r && r.b) for (let i = 0; i < r.l.length; i += 3) { const up = me.fy - r.l[i + 1]; if (up < COLLAR) continue; n += r.l[i + 2]; hid += r.l[i + 2] * share(up, m); }
+    else for (let up = COLLAR; up <= HEAD_TOP; up++) { n++; hid += share(up, m); }
+    return n ? hid / n : 0;
+  }
+  return {cut, body, head};
 })();

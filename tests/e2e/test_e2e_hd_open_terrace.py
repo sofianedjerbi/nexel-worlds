@@ -10,7 +10,7 @@ TERRACES = ["9"] * 2 + ["8"] * 2 + ["7"] * 4 + ["6"] * 2 + ["5"] * 3
 STATE = "({win: HdLook.win.n, open: HdLook.win.a, hid: HdLook.hid, roof: HdLevel.cover.roof, level: HdLook.level[0], z: myAt && myAt.z})"
 
 
-# the same terraces climbing to the SOUTH: the land between the eye and you rises (HdLevel.hides)
+# the same terraces climbing to the SOUTH: the land between the eye and you rises (HdLevel.headHid)
 UP_SOUTH = list(reversed(TERRACES))
 # (#274) a steeper slope climbing south, a level a tile: you (7) right behind a block a level up, the next a level higher again.
 # From the surface's pitch (36 degrees) the terrace two tiles on stands .91 of you over the eye's line: the eye tilts; from
