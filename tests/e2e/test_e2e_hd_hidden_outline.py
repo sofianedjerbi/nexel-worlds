@@ -24,8 +24,8 @@ def test_on_a_hillside_one_step_high_does_not_hide_you_so_no_window_and_you_show
         g.js("(() => { WayShow.paint = () => {}; Target.off = true; return 1; })()")   # (the way out's marks and the keys' boxes are painted over these px)
         g.until("!HdLook.busy")
         n_you, shown, at, _o, drawn = look(g, lambda: None, WHOLE)
-        state = g.js("JSON.stringify({a: HdLook.win.a, n: HdLook.win.n, hid: HdLook.hid})")
-        assert state == '{"a":0,"n":0,"hid":0}', f"blocks that hide only part of you open no window and no outline: {state}"
+        state = g.js("JSON.stringify({a: HdLook.win.a, on: HdLook.win.on, ce: HdLook.win.ce, hid: HdLook.hid})")
+        assert state == '{"a":0,"on":0,"ce":0,"hid":0}', f"blocks that hide only part of you open no window and no outline: {state}"
         assert n_you > 400 and shown == n_you, f"the step: {shown} of {n_you} px of you show (first not shown {at}; window {state}; drawn: {drawn})"
     finally:
         g.page.close()

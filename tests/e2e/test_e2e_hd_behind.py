@@ -149,10 +149,10 @@ def test_in_a_shaft_six_deep_you_are_seen_through_the_x_ray_at_your_level(browse
     tidy(g, x, y)
 
 
-def test_the_eye_tilts_by_one_rule(browser, server):
-    """From above while land covers you or hides most of you from the surface's eye (hd.js: the cover alone; once from above, till a quarter of you
-    shows): a step one level down hides your legs only, the surface's pitch; two down, from above, and back up that step it stays. Every hole alike.
-    (It was its own rule, sixteen rays "shut in": a dip a level deep tilted the eye and back as you walked through it.) The table: [where, its level, from above?], in the order walked."""
+def test_the_eye_never_tilts_in_any_hole_the_pitch_is_the_surfaces_on_every_row(browser, server):
+    """(#729, the owner's one rule: the circle of sight, not a tilted eye.) Every hole alike (a stair one tile wide or three, a pit, a shaft, a room 14 deep, a cave in a block of land) the eye keeps the surface's pitch
+    on every row of the walk, whether you are in the hole or back out of it. (It tilted from above, by its own rule with a hysteresis, sixteen rays "shut in": a dip a level deep tilted the eye and back as you walked
+    through it. The old claim, the pitch steep from the second step down on, is gone with the tilt.) The table: [where, its level, the old claim: from above?], in the order walked."""
     g = hd(browser, server)
     calm(g)
     x, y = g.pos()
@@ -179,7 +179,7 @@ def test_the_eye_tilts_by_one_rule(browser, server):
     for name, (tx, ty, tz), steep in table:
         s = go(g, tx, ty, tz)
         got.append((name, tz, round(s["pitch"])))
-    want = [(name, at[2], round(STEEP) if steep else 36) for name, at, steep in table]
+    want = [(name, at[2], 36) for name, at, steep in table]
     assert got == want, got
     tidy(g, x, y)
 
