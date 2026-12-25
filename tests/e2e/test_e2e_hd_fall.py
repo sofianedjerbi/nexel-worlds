@@ -113,4 +113,6 @@ def test_a_tree_in_front_of_you_is_whole_and_none_of_you_shows_through_it(browse
     hits = g.js("HdLook.catHits()")   # (the px of you found on the screen: X, Y, your colour, the screen's. A red's picture was a green's, you hidden: a Mac, 1 run in 10, 0.29 to 0.345)
     state = g.js("'win ' + HdLook.win.kind + ' ce ' + HdLook.win.ce + ' on ' + HdLook.win.on + ' busy ' + HdLook.busy + ' share ' + HdLook.rawShare + ' hid ' + HdLook.rawHid + ' work ' + JSON.stringify(HdLook.work) + ' listed ' + HdLook.listed()")
     later = [] if seen == 0 else [(g.frames(2), g.js("HdLook.catSeen()"))[1] for _ in range(4)]
-    assert seen == 0, (seen, hits, state, 'then', later)   # (the tree whole, none of you through it: CI measured exactly 0; any px of you seen is a hole in the tree)
+    me = g.js("(() => { const s = HdLook.seen && HdLook.seen.me; return s ? [s.canvas.width, s.canvas.height, s.fx, s.fy].join() : 'no sprite'; })()")
+    px = g.js("[...document.querySelectorAll('canvas')].map((c) => c.id + ':' + c.width + 'x' + c.height).join(' ')")
+    assert seen == 0, f"seen {seen}; px found (X,Y, yours r,g,b, the screen's r,g,b), the first 8 of {hits.count('|') + 1}: {' | '.join(hits.split(' | ')[:8])}; your sprite {me}; canvases {px}; {state}; then {later}"   # (the tree whole, none of you through it: CI measured exactly 0; any px of you seen is a hole in the tree)

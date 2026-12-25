@@ -26,8 +26,8 @@ BUILT = []
 
 def new_name(prefix="e2e") -> str:
     """A name nobody has in this worker's world (they were drawn at random from nine thousand: now and then a
-    second player had the first one's name, and was turned away)."""
-    return f"{prefix}{os.getpid() % 100000}n{next(_names)}"
+    second player had the first one's name, and was turned away). Never the tint "#b8e0a0" (agentTint's 3rd, the grass's green: a tree test read it as you, #731)."""
+    return n if ((n := f"{prefix}{os.getpid() % 100000}n{next(_names)}") and (7 * 31 ** len(n) + sum(ord(c) * 31 ** i for i, c in enumerate(reversed(n)))) % 2 ** 32 % 10 != 2) else new_name(prefix)
 
 
 # Ask for your pack again until it has what was given (the page asks every 0.7 s by itself)
