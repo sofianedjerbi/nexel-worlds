@@ -34,7 +34,7 @@ def test_at_the_foot_of_a_stair_the_next_floors_of_the_passage_beside_it_are_see
     try:
         g.rpc("dev_teleport", x=x, y=y, z=-6)
         g.arrive()
-        g.wait("HdLook.win.a === 1 && HdLook.win.n >= 6 && !HdLook.busy && HdLook.cam.pitch > HdLook.steep - .1 && HdLook.level[1] === -6", timeout=8000)
+        g.wait(f"HdLook.win.a === 1 && !HdLook.busy && HdLook.level[1] === -6 && [[{x + 1}, {y}], [{x + 1}, {y - 1}], [{x + 1}, {y - 2}]].every(([a, b]) => HdLook.win.tiles.some((t) => t[0] === a && t[1] === b))", timeout=8000)   # (#729: the window is the circle's reach now, not 6 tiles of the passage: the floors read here are in it)
         g.js("(() => { WayShow.paint = () => {}; return 1; })()")
         g.rest()
         tread = spot(g, x + 1.5, y + .5, -5)                                        # the tread east of you: a floor of your space, seen
@@ -59,7 +59,7 @@ FLAME = """([x, y, z]) => { const k = devicePixelRatio, c = [];
 def torch_stays(g, x, y, z, place):
     g.rpc("dev_teleport", x=x, y=y, z=z)
     g.arrive()
-    g.wait(f"HdLook.win.a === 1 && !HdLook.busy && HdLook.cam.pitch > HdLook.steep - .1 && HdLook.level[1] === {z}", timeout=8000)
+    g.wait(f"HdLook.win.a === 1 && !HdLook.busy && HdLook.level[1] === {z}", timeout=8000)
     g.give(torch=2)
     assert g.act("place", dir="W", item="torch").get("ok")
     g.wait(f"HdLook.stands().some((s) => s[0] === {x - 1} && s[1] === {y})", timeout=8000)

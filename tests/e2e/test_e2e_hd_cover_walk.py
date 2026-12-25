@@ -30,14 +30,15 @@ def test_walking_behind_a_house_wall_and_out_the_eye_keeps_its_pitch_on_every_fr
 
 
 @pytest.mark.parametrize("name", ["tree", "cow"])
-@pytest.mark.parametrize("column, drawn", [(0, False), (1, True)])
-def test_a_thing_on_the_hill_you_are_behind_is_hidden_on_your_column_and_drawn_one_column_aside(browser, server, name, column, drawn):
-    """The one x-ray rule (the owner, #729): the window sees through the blocks of YOUR column, and what stands on them goes with them. A tree or a cow on your
-    column is in no frame's list while the window is open or opening; on the next column (blocks drawn solid) it is in every frame's list, whole. Read on
-    every drawn frame (stepped clock, the same whatever a frame takes), from the hill's raising to the window whole."""
+@pytest.mark.parametrize("column, drawn", [(0, False), (1, False), (5, True)])
+def test_a_thing_on_the_hill_you_are_behind_is_hidden_in_the_circle_and_drawn_outside_it(browser, server, name, column, drawn):
+    """The one x-ray rule (the owner, #729): the circle of sight sees through the blocks of its own reach, and what stands on them goes with them ("what stands on blocks seen through is not
+    drawn at all while the block under it is inside the circle, whole, never half"). A tree or a cow on your column or the next (inside the circle) is in no frame's list while the window
+    is open or opening; five columns aside (outside it, blocks drawn solid) it is in every frame's list, whole. (The old claim, the next column drawn, was the window of your column alone:
+    gone with it.) Read on every drawn frame (stepped clock, the same whatever a frame takes), from the hill's raising to the window whole."""
     g, x, y = set_up(browser, server)
     g.js("(() => { HdLook.freeze = performance.now(); return 1; })()")
-    g.stamp(-1, 1, ["..."], levels=["222"])
+    g.stamp(-1, 1, ["." * 8], levels=["2" * 8])
     if name == "tree":
         g.stamp(-1 + 1 + column, 1, ["T"], levels=["2"])
     else:
@@ -50,7 +51,8 @@ def test_a_thing_on_the_hill_you_are_behind_is_hidden_on_your_column_and_drawn_o
             opened += 1
             listed.append(g.js(ON_TOP, [tiles, None]))
     shown = sum(1 for e in listed if e)
+    lens = g.js(f"HdLook.lens({x + column + .5}, {y + 1.5}, 2)")
     g.js("(() => { HdLook.freeze = undefined; return 1; })()")
     tidy(g, x, y)
     assert opened > 5, f"the window opened on {opened} frames"
-    assert (shown == opened) if drawn else (shown == 0), f"{name} on column +{column}: drawn on {shown} of {opened} frames with the window open (first {listed[:1]})"
+    assert (shown == opened) if drawn else (shown == 0), f"{name} on column +{column}: drawn on {shown} of {opened} frames with the window open (first {listed[:1]}; the circle on its tile: {lens})"

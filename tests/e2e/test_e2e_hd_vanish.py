@@ -35,15 +35,15 @@ def test_at_a_mountain_s_foot_the_window_is_your_few_tiles_not_the_meadow_behind
             g.rpc("dev_col", tiles=[t], col=[h])
         g.rest()
         go(g, x - 10, y)
-        # (far: a tile of the window more than 5 from every place you stood in the last half second. The window drawn is the
+        # (far: a tile of the window more than 8 (SIGHT 7 and a tile) from every place you stood in the last half second. The window drawn is the
         # one made for where you were when its land was begun: on a runner drawing every 133 ms that land takes frames, and
         # you were a tile or two on, "14" from where you stood that frame; the meadow behind the mountain is hundreds)
         g.js("""() => { window.__w = []; const was = []; const f = () => { const p = myPos(), w = HdLook.win, now = performance.now(); was.push([now, Math.round(p.x), Math.round(p.y)]); while (now - was[0][0] > 500) was.shift();
-          let far = 0; for (const t of w.tiles) if (was.every(([, x, y]) => Math.abs(t[0] - x) + Math.abs(t[1] - y) > 5)) far++;
+          let far = 0; for (const t of w.tiles) if (was.every(([, x, y]) => Math.max(Math.abs(t[0] - x), Math.abs(t[1] - y)) > 8)) far++;
           window.__w.push([w.n, far]); if (window.__w.length < 3000) requestAnimationFrame(f); }; requestAnimationFrame(f); return 1; }""")
         g.hold(["d"], 2500)                                                # east along its foot
         w = g.js("window.__w.splice(0)")
-        assert len(w) > 20 and max(n for n, _ in w) <= 60 and max(f for _, f in w) <= 12, w      # the window: your tiles near you and a notch of the ridge you pass (it was 250 to 400, the meadow behind it)
+        assert len(w) > 20 and max(n for n, _ in w) <= 225 and max(f for _, f in w) == 0, str(w)      # the window (#729: the circle's space, searched 7 tiles from you, a square of at most 15 by 15; none of it a tile more than 8 from where you stood: it was 250 to 400 tiles, the meadow behind the mountain, hundreds of tiles away; before #729 5 tiles in steps, a hollow's)
         assert min(n for n, _ in w) > 2, w                                 # never shut to your own tile for a frame (the flicker)
         W, H = g.js("[innerWidth, innerHeight]")
         rows = g.js(CHANGED, [0, 0, W, H])

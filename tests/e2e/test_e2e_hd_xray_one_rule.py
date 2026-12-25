@@ -34,7 +34,7 @@ def test_what_stands_over_your_space_is_cut_with_the_land_and_no_checker_is_left
         g.rpc("dev_col", tiles=[[x - 7 + i, y]], col=[-i])
     g.rest()
     g.rpc("dev_teleport", x=x, y=y, z=-7)
-    g.wait("HdLook.win.a === 1 && HdLook.win.n > 0 && !HdLook.busy && HdLook.cam.pitch > HdLook.steep - .1", timeout=8000)
+    g.wait("HdLook.win.a === 1 && HdLook.win.n > 0 && !HdLook.busy", timeout=8000)
     g.js("(() => { WayShow.paint = () => {}; Target.off = true; return 1; })()")       # (the way's marks and the keys' boxes are painted over these px)
     g.rest()
     seen = g.js("(() => ({win: [HdLook.win.n, HdLook.win.a], pitch: HdLook.cam.pitch, fades: HdLook.fades()}))()")
