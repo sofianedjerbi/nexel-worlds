@@ -58,7 +58,7 @@ const targetPaint = (api, {cells, kept, pick, aimOf, quiet, told}) => {
   api.paint = (g, art, opts = {}) => {
     api.opts = opts; api.drew = []; api.late = null; api.sel = null; api.aim = null;
     if (!art || api.off) return;   // (off: tests that count a ghost's own px)
-    const s = myPos(), open = HdLook.win && HdLook.win.on > 0, P = {g, u: art.u, at: art.at, behind: open ? null : art.behind, ex: s ? s.x + .5 : 0}, B = art.body;
+    const s = myPos(), open = HdLook.open(), P = {g, u: art.u, at: art.at, behind: open ? null : art.behind, ex: s ? s.x + .5 : 0}, B = art.body;
     // (your sprite's box: nothing of a box is drawn in it, and out of build mode a box that shares much of it (40 % of the smaller of the two) is not drawn at all: the cell north of you, under your head from above, was a square round your head)
     const inB = (r) => (B && r ? Math.max(0, Math.min(r.x + r.w, B.x + B.w) - Math.max(r.x, B.x)) * Math.max(0, Math.min(r.y + r.h, B.y + B.h) - Math.max(r.y, B.y)) / Math.max(1e-6, Math.min(r.w * r.h, B.w * B.h)) : 0);
     const all = cells(), sel = pick(all), me0 = myPos(), own = !!sel && !!me0 && sel.x === me0.x && sel.y === me0.y, after = [], Q0 = quiet(), box = (Q, c, K) => (Q0 ? told(c) : TargetBox.box(Q, c, K));

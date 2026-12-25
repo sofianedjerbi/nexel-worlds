@@ -22,25 +22,29 @@ def test_a_fire_under_the_land_does_not_light_the_meadow(browser, server):
     M = [x + 2.5, y + .5, 0]                                               # the meadow over the tile the fire will stand on, as the screen has it from the surface (tufts and all: the same px before and after)
     F = [x + 1.5, y + 1.5, -14]                                            # the room's floor beside the fire and you (inside the circle, lens < .5)
     WHY = """([x, y, z]) => { const p = HdLook.screenOf(x, y, z), k = cv.width / innerWidth; return "screen " + p.map(Math.round) + " canvas " + cv.width + "x" + cv.height + " px " + Array.from(HdLook.read(Math.round(p[0] * k), Math.round(p[1] * k), 1, 1).data); }"""
+    LAND = """([x, y, z]) => { const p = HdLook.screenOf(x, y, z), k = cv.width / innerWidth, t = document.createElement("canvas"); t.width = cv.width; t.height = cv.height;
+      const c = t.getContext("2d"); c.imageSmoothingEnabled = false; c.drawImage(HdView.el, 0, 0, t.width, t.height);
+      return Array.from(c.getImageData(Math.round(p[0] * k), Math.round(p[1] * k), 1, 1).data).slice(0, 3); }"""     # (the land's picture alone: the game's canvas (marks, words, sparks of a place) is laid over it in AT_, and a white mark on the px read as the floor)
     def land(c, name):
-        assert 0 < lum(c) < 765, f"{name} is not land: {c} ({g.js(WHY, M if name == 'meadow' else F)})"   # (a px of land is neither pure black, off the canvas, nor pure white)
+        over = g.js(AT_, M if name == 'meadow' else F)
+        assert 0 < lum(c) < 765, f"{name} is not land: {c}; with the game's canvas over it {over}; marks {g.js('HdView.marks && HdView.marks.length')} ({g.js(WHY, M if name == 'meadow' else F)})"   # (a px of land is neither pure black, off the canvas, nor pure white)
         return lum(c)
     up()
-    meadow0 = land(g.js(AT_, M), "meadow")                                 # the SAME px before the fire and with it (two px of a meadow differ by its tufts, and the fire flickers)
+    meadow0 = land(g.js(LAND, M), "meadow")                                 # the SAME px before the fire and with it (two px of a meadow differ by its tufts, and the fire flickers)
     west()
-    floor0 = land(g.js(AT_, F), "floor")
+    floor0 = land(g.js(LAND, F), "floor")
     r = g.js("(a) => rpc('act', a)", {"tool": "place", "args": {"x": x + 2, "y": y, "item": "campfire", "z": -14}})
     assert r.get("ok"), r
     west()
     floor1 = floor0
     for _ in range(60):                                                    # until its light is in the picture (the server's tick, the tile on the page, the light's picture made again)
         g.frames(3)
-        floor1 = land(g.js(AT_, F), "floor")
+        floor1 = land(g.js(LAND, F), "floor")
         if floor1 > floor0 + 15:
             break
     state = g.js(f"[clock.phase, HdLook.win.a, combAt({x + 2}, {y}), HdLook.stands(), HdLook.lens({x + 1.5}, {y + 1.5}, -14)]")   # (the last: the floor's lens, in the circle < .5)
     assert floor1 > floor0 + 15, (floor0, floor1, state)                   # the room's floor by the fire: lit
     up()
-    meadow1 = land(g.js(AT_, M), "meadow")
+    meadow1 = land(g.js(LAND, M), "meadow")
     assert abs(meadow1 - meadow0) <= 6, (meadow0, meadow1, state)          # the meadow over it: as it was (it had a warm ring, 14 levels over the fire)
     tidy(g, x, y)

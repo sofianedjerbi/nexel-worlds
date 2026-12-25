@@ -1,7 +1,7 @@
 """Walking behind a built wall and out keeps the eye's pitch (the owner, #729): the x-ray opens at the pitch you have."""
 import pytest
 
-from test_e2e_hd_behind import tidy
+from test_e2e_hd_behind import go, tidy
 from test_e2e_hd_cover_px import ON_TOP, set_up
 
 pytestmark = pytest.mark.e2e
@@ -108,4 +108,30 @@ def test_a_thing_on_the_hill_is_hidden_on_the_first_frame_the_circle_opens(brows
     tidy(g, x, y)
     bad = [r for r in rows if r[1] and r[0][2] < .5]
     assert any(r[0][1] > .999 for r in rows) and not rows[-1][1], f"{name}: the circle never opened whole, or the thing is still listed at the end: {rows[-3:]}"
+    assert not bad, f"{name}: listed on {len(bad)} frames while the circle on its tile was open (on, ce, lens; listed): first {bad[:3]}; the first frames {rows[:6]}"
+
+
+@pytest.mark.parametrize("name", ["tree", "cow"])
+def test_a_thing_on_the_meadow_over_your_room_stays_hidden_while_the_circle_shuts(browser, server, name):
+    """The shutting end of the one x-ray rule, for a room under the meadow (#729): the window's tiles stay after the shut and win.on is 0 at once, while the circle takes its 0.15 s to fall.
+    A tree or a cow on the meadow over you is in no frame's list while the circle on its tile (HdLook.lens) is under .5, on every drawn frame of the shutting (stepped clock, time held: the
+    same whatever a frame takes). The circle is shut in place (HdLook.nowin), you stay in the room."""
+    g, x, y = set_up(browser, server)
+    if name == "tree":
+        g.stamp(1, 1, ["T"])
+    else:
+        g.spawn("cow", 1, 1, still=100000)
+    g.rpc("dev_col", tiles=[[x + i, y + j] for j in range(-2, 3) for i in range(-3, 4)], col=[-2, -1, 0])
+    go(g, x + 1, y + 1, -2, "HdLook.win.ce > .999 && HdLook.win.on > .999 && !HdLook.busy")
+    g.js("(() => { HdLook.freeze = performance.now(); HdLook.nowin = true; return 1; })()")
+    tiles = [[x + 1, y + 1]]
+    rows = []
+    for _ in range(40):
+        g.frames(1)
+        rows.append((g.js("[HdLook.win.on, HdLook.win.ce, HdLook.lens(%d.5, %d.5, 0)]" % (x + 1, y + 1)), bool(g.js(ON_TOP, [tiles, None]))))
+    g.js("(() => { HdLook.nowin = false; HdLook.freeze = undefined; return 1; })()")
+    tidy(g, x, y)
+    bad = [r for r in rows if r[1] and r[0][2] < .5]
+    assert any(r[0][1] > 0 for r in rows), f"the circle never was open: {rows[:3]}"
+    assert any(r[0][2] < .5 for r in rows), f"the circle never was clear on the meadow's tile (nothing to prove): {rows[:6]}"
     assert not bad, f"{name}: listed on {len(bad)} frames while the circle on its tile was open (on, ce, lens; listed): first {bad[:3]}; the first frames {rows[:6]}"
