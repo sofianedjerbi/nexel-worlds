@@ -105,8 +105,20 @@ def test_with_frames_of_any_length_the_eye_comes_to_you_and_never_past_and_the_w
     assert g.js("HdLook.level")[:3] == [z - 14, z - 14, z - 14] and g.js("HdLook.catSeen()") > .8
 
 
+# the tints of a body (sprites.js agentTint, by its name) far from the meadow's green and the tree's: a pink, a lilac. catSeen counts the px of you within 60 of the
+# screen's colour, and the third tint, #b8e0a0 (184, 224, 160), is the grass's own: that body read 0.345 behind a tree every time (the screen there 174, 212, 153), a colour
+# and not a hole (#731). The other tints are played everywhere else; this test reads colours, so it takes one that cannot be confused
+FAR_TINTS = ("#f4b6b6", "#d3b6ef", "#f3b7d6")
+
+
 def test_a_tree_in_front_of_you_is_whole_and_none_of_you_shows_through_it(browser, server):
-    g = hd(browser, server)
+    for _ in range(12):                                                  # (a name is a tint by its hash: one in ten of these three, so the first or the next)
+        g = hd(browser, server)
+        tint = g.js(f"agentTint({g.name!r})")
+        if tint in FAR_TINTS:
+            break
+        g.page.close()
+    assert tint in FAR_TINTS, tint                                       # (before any px is read)
     g.stamp(0, 1, ["T"])
     g.rest()
     seen = g.js("HdLook.catSeen()")
