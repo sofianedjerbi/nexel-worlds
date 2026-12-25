@@ -134,4 +134,5 @@ def test_a_thing_on_the_meadow_over_your_room_stays_hidden_while_the_circle_shut
     bad = [r for r in rows if r[1] and r[0][2] < .5]
     assert any(r[0][1] > 0 for r in rows), f"the circle never was open: {rows[:3]}"
     assert any(r[0][2] < .5 for r in rows), f"the circle never was clear on the meadow's tile (nothing to prove): {rows[:6]}"
+    assert rows[-1][1], f"{name}: not listed at the end, the thing is gone (it must come back with the land): {rows[-3:]}"
     assert not bad, f"{name}: listed on {len(bad)} frames while the circle on its tile was open (on, ce, lens; listed): first {bad[:3]}; the first frames {rows[:6]}"
