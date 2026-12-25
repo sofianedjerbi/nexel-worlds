@@ -87,3 +87,38 @@ def test_pacing_along_the_step_never_opens_the_circle(browser, server):
     assert worst[0] == 0 and worst[1] == 0 and not worst[2], f"the circle moved on the step (ce, on, hid, head share): {worst}; the page: {say(g)}"
     assert worst[3] < .95, f"the head's share reached the opening (.95, hd.js HEAD): {worst}"
     assert not g.errors
+
+
+FACES = [(0, 1), (0, -1), (1, 0), (-1, 0)]
+
+
+@pytest.mark.parametrize("race", ["cat", "bunny", "bear", "frog", "duck"])
+def test_the_head_share_is_under_the_opening_behind_a_one_block_step_and_full_behind_two_for_every_race_and_pose(browser, server, race):
+    """The owner (12-25): where your head can be seen, no circle. For every race, standing in each of the four facings and walking along the step (the body's own step frames), behind a one-block step the head's share
+    stays under .95 (hd.js HEAD) and the circle stays shut; behind a two-block hill it is 1 (over .95) and the circle opens. The numbers are in the message."""
+    g, step, hill = land(browser, server)
+    g.rpc("dev_race", race=race)
+    shares = {}
+    go(g, step)
+    wait(g, SHUT)
+    for f in FACES:
+        g.face(*f)
+        g.frames(2)
+        shares[f"step {f}"] = g.js("HdLook.rawShare")
+    g.js(REC)
+    for dx in (0, -3, 0, -3, 0, 3):
+        go(g, (step[0] + dx, step[1]))
+        wait(g, SHUT)
+    rec = g.js("(() => { window.__stop = true; return __rec; })()")
+    shares["step walking, the most of its frames"] = max(r[3] for r in rec)
+    shut = {k: v for k, v in shares.items() if v < .95}
+    assert len(shut) == len(shares) and len(rec) > 6, f"{race}: the head's share behind a one-block step must stay under .95: {shares} ({len(rec)} frames); {say(g)}"
+    go(g, hill)
+    wait(g, OPEN)
+    opened = {}
+    for f in FACES:
+        g.face(*f)
+        g.frames(2)
+        opened[f"hill {f}"] = g.js("HdLook.rawShare")
+    assert all(v >= .95 for v in opened.values()), f"{race}: the head's share behind a two-block hill must be .95 or more: {opened}; {say(g)}"
+    assert not g.errors

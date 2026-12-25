@@ -1,4 +1,4 @@
-"""The circle opens a block of land and shows the ground at your level under it, one rule for every block it opens (a step of one block, a hill of two or three): the cell at your floor level under the opened block is
+"""The circle opens a block of land and shows the ground at your level under it, one rule for every block it opens (a hill of two, three or four blocks over you): the cell at your floor level under the opened block is
 solid land, so it has a top face at your level, painted as the ground you stand on. Without it the eye ran through the rock under your feet to whatever lay behind it: the meadow seven tiles north, a strip of grass
 inside a circle of stone. Read by TILE: the land here is stone to the north edge of the stamp and the only green tile in the picture is the meadow beyond it, so a green px inside the circle, below your feet's row, is
 a tile behind solid land. Read on the game's state (the circle at rest, the land at rest, the body on its tile), never after a time: it holds at 16 ms and at 200 ms frames."""
@@ -18,11 +18,10 @@ GREEN = """async ([x, y, z]) => { const frame = () => new Promise(requestAnimati
   return {n, all, bx, feet, c: [c.x, c.y, r], seen}; }"""
 
 
-@pytest.mark.parametrize("hill", [6, 7, 8], ids=["one-block-terrace", "two-block-hill", "three-block-hill"])
+@pytest.mark.parametrize("hill", [7, 8, 9], ids=["two-block-hill", "three-block-hill", "four-block-hill"])
 def test_the_circle_over_a_stone_hill_shows_the_stone_under_it_never_the_meadow_behind(browser, server, hill):
     g, x, y = set_up(browser, server)
     g.hour(.375, still=True)
-    g.js("HdLook.headMin = .5")
     g.stamp(-10, -10, ["." * 21] * 12, levels=["5" * 21] * 7 + [str(hill) * 21] * 5)
     g.rpc("dev_teleport", x=x, y=y - 4, z=0)
     g.arrive()
@@ -56,7 +55,6 @@ def test_the_circle_in_a_cave_room_or_a_house_never_shows_the_tile_behind_solid_
     past the stone) is not seen through it, whether you stand under the open sky or under a roof."""
     g, x, y = set_up(browser, server)
     g.hour(.375, still=True)
-    g.js("HdLook.headMin = .5")
     dy, z = scene(g)
     g.rpc("dev_teleport", x=x, y=y + dy, z=z)
     g.arrive()
