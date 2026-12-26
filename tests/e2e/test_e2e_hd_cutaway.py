@@ -97,7 +97,7 @@ def test_an_ore_beside_your_room_is_not_seen_in_it_from_under_the_land(browser, 
 
 # each frame, after it is drawn: what stands on the meadow round the room ([what, x, y]) and two hens (by id: one over the
 # room, one beside it) -> [[what, its tile in the window, drawn]...]
-ROUND = """([things, hens]) => { const drawn = new Set(HdLook.stands().map(([x, y]) => x + ',' + y)), inW = (x, y) => HdLook.win.tiles.some((t) => t[0] === x && t[1] === y);
+ROUND = """([things, hens]) => { const drawn = new Set(HdLook.stands().map(([x, y]) => x + ',' + y)), inW = (x, y) => { const b = HdLook.winAt(x, y); return !!b && b[1] < 4; };   // (#729: the window's box over the tile ends UNDER the meadow (4): the room's, seen through the land. On the meadow your own space is the open air over it, [4, 44] there: what stands on the meadow is in it with you)
   const out = things.map(([c, x, y]) => [c, inW(x, y), drawn.has(x + ',' + y)]);
   for (const [c, id] of hens) { const q = ents.get('chicken' + id); out.push(q ? [c, inW(Math.round(q.x), Math.round(q.y)), HdLook.drawnAt(q) !== null] : [c, null, null]); }
   return out; }"""
@@ -136,7 +136,7 @@ def test_what_stands_on_the_land_round_your_room_stays_on_it_and_a_hen_over_it_i
     g.rpc("dev_creatures", clear=40)                                            # (its hens stood still: no later test's page is told of them)
     under = [f for f in rec if f[0] == 1 and f[1] == 1]
     assert under, f"the window never open on the room: {len(rec)} frames, last {json.dumps(rec[-1:])}"
-    bad = [f for f in rec if any((r[0] != "over" and (r[1] or not r[2])) or (r[0] == "over" and f[1] > 0 and (not r[1] or r[2])) for r in f[2])]   # (every frame the window is open, in and out: the mask is whole from its first)
+    bad = [f for f in rec if any((r[0] != "over" and (r[1] or not r[2])) or (r[0] == "over" and f[1] > 0 and r[1] and r[2]) for r in f[2])]   # (every frame, in and out: what is round the room is drawn and not in the room's window; the hen over the room is not drawn on any frame the room's window is over it: the mask is whole from its first)
     assert not bad, f"{len(bad)} of {len(rec)} frames with what is round the room in the window or not drawn, or the hen over it drawn from under it ([your level, window, [[what, in it, drawn]...]]): " + json.dumps(bad[:8])
     assert not g.errors
 
@@ -170,7 +170,7 @@ def test_a_tree_and_a_hen_on_the_land_over_your_room_are_not_in_its_window(brows
     after = g.js(ROUND, a)
     g.rpc("dev_creatures", clear=40)
     assert all(r[1] for r in now), "in the room, the window not open on the meadow they stand on: " + json.dumps(now)
-    bad = [f for f in rec if f[1] > 0 and any(r[2] for r in f[2])]               # (every frame the window is open, from its first to its last: the mask is whole from its first, and so is what it hides)
+    bad = [f for f in rec if f[1] > 0 and any(r[1] and r[2] for r in f[2])]       # (every frame the room's window is over them, from its first to its last: the mask is whole from its first, and so is what it hides. Going out, the window turns to the meadow's own air at once and they are in your space with you: #729)
     assert any(f[1] > 0 for f in rec) and not bad, f"{len(bad)} of {len(rec)} frames with the window open and the tree or the hen over it drawn ([your level, window, [[what, in it, drawn]...]]): " + json.dumps(bad[:4])
     assert all(r[2] for r in after), "out again, not all of it drawn: " + json.dumps(after)
     assert not g.errors
