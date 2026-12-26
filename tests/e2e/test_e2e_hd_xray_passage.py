@@ -1,9 +1,27 @@
 """Down a passage in the HD look (split out of test_e2e_hd_xray.py, one file a concern, tests/test_code_size.py): a level floor has no band across it, a step up shows its
 riser, a step down its rim; a shaft at a passage's end is a level floor, not a band. #729: read from where you stand, on the px the circle clears (HdLook.lens)."""
 
+import functools
+
+import pytest
+from conftest import new_name
 from test_e2e_hd_sun import hd
 from test_e2e_hd_window import PX
 from test_e2e_hd_xray import SCR, calm, far, lum, quiet
+
+
+AGENT_TINTS = ["#f4b6b6", "#a9cdf2", "#b8e0a0", "#f2d58f", "#d3b6ef", "#9fdcd0", "#f3b7d6", "#e8c9a4", "#c9d0f5", "#f6c79a"]   # (sprites.js: a player's colour is drawn from their name)
+GREEN = AGENT_TINTS.index("#b8e0a0")
+
+
+def _name_with_cat(green):
+    """A name nobody has whose cat is meadow green (the scan's `g`: green over red by 15 and over blue by 30) or is not. The cat's colour came from the
+    random name: a test that reads px near the body read the body's green for the meadow's, in one run of ten."""
+    while True:
+        name = new_name()
+        hashed = functools.reduce(lambda h, c: (h * 31 + ord(c)) & 0xFFFFFFFF, name, 7)       # (sprites.js agentTint's hash, 32 bits)
+        if (hashed % len(AGENT_TINTS) == GREEN) == green:
+            return name
 
 
 def test_down_a_passage_a_level_floor_has_no_band_a_step_up_its_riser_a_step_down_its_lip(browser, server):
@@ -208,10 +226,11 @@ def test_a_level_passage_that_winds_back_is_walk_joined_to_its_far_arm_as_main_s
     assert all(v == [0, 1] for v in got.values()), f"the far arm's floors by the walk (dx 2, dy from you: [level, 1 walked to | 2 dropped to]): {got}; the near arm's: {[(0, dy, g.js(f'HdLook.walkAt({x}, {y + dy})')) for dy in range(-6, 0)]}"
 
 
-def test_the_circle_s_rim_shows_the_back_wall_to_its_top_not_the_meadow_behind_the_hill(browser, server):
+@pytest.mark.parametrize("green_cat", [False, True])
+def test_the_circle_s_rim_shows_the_back_wall_to_its_top_not_the_meadow_behind_the_hill(browser, server, green_cat):
     """#729: a 3 px line of the far meadow, 23 tiles north, ran along the circle's top rim over a passage's back wall (the wall's top rows were taken out
     with the ceiling in front of them). In every column across the circle, once the hill's top is left behind, no px of meadow green comes again."""
-    g = hd(browser, server)
+    g = hd(browser, server, name=_name_with_cat(green_cat))
     calm(g)
     x, y = g.pos()
     lv = {(dx, -1): "0" for dx in range(-6, 7)} | {(-4, dy): "0" for dy in range(-6, -1)}
@@ -225,7 +244,8 @@ def test_the_circle_s_rim_shows_the_back_wall_to_its_top_not_the_meadow_behind_t
     scan = """([cx, y0, y1]) => { const k = devicePixelRatio, d = HdLook.read(Math.round(cx * k), Math.round(y0 * k), 1, Math.round((y1 - y0) * k)).data, r = [];
       for (let i = 0; i < d.length; i += 4) r.push(d[i + 1] > d[i] + 15 && d[i + 1] > d[i + 2] + 30 ? "g" : "."); return r.join(""); }"""   # (g: meadow green; . anything else)
     mid = g.js(SCR, [x - 3.5, y - 4, 0])
-    cols = {dx: g.js(scan, [mid[0] + dx, mid[1] - 130, mid[1] + 130]) for dx in (0, 12, 24, 36, 48)}
+    head = g.js(SCR, [x - 3.5, y - 3.5, 0])[1]                                  # (one tile north of your tile's middle: your head's top, your body is under it)
+    cols = {dx: g.js(scan, [mid[0] + dx, mid[1] - 130, head]) for dx in (0, 12, 24, 36, 48)}   # (down to your head, not past it: your colour is a cat's, green for one in ten, and the first columns are over your body; the second scan leaves your body's columns out)
     bad = {dx: c for dx, c in cols.items() if "g" in c.lstrip("g")}
     assert not bad, "columns (px right of the passage's middle) where meadow green comes back after the hill's top: " + " | ".join(f"{dx}: {c}" for dx, c in bad.items())
     scan = """([cx0, y0, y1, n, me]) => { const k = devicePixelRatio, bad = [], D = (d, a, b) => Math.abs(d[a] - d[b]) + Math.abs(d[a + 1] - d[b + 1]) + Math.abs(d[a + 2] - d[b + 2]);
