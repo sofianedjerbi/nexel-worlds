@@ -2,7 +2,11 @@
 raw xray of cave. no cut section"): the land over your space is drawn whole, its own top where it is, and your space
 (its floor, its walls, what stands in it, you) is seen through it in the x-ray window (vox_style_win.js); what stands
 on the land over your space is not drawn, what stands on the land round it stays drawn on it, every frame; out from
-under it, all of it is drawn again."""
+under it, all of it is drawn again.
+
+#729, the circle of sight: "your space is seen through the land" holds where the circle round you is clear; where it is gone
+the land over your space and what stands on it are drawn, as with the x-ray shut. (Before, the whole room was seen through
+the land, whatever its length.)"""
 
 import json
 
@@ -27,7 +31,16 @@ def test_in_a_room_the_land_over_you_is_seen_through_whole_not_what_grows_on_it_
         c = g.js(PX, [t[0] + .5, t[1] + .5, 4])
         assert not g.js(WIN, t) and green(c), (t, c)
     assert not mine()                                                             # what grows on the land not drawn: not drawn
-    assert g.js("HdLook.level")[1] == 1 and g.js("HdLook.cam.pitch") > g.js("HdLook.steep") - .1   # (the eye knows you are under the land)
+    assert g.js("HdLook.level")[1] == 1 and g.js("HdLook.cam.pitch") == 36   # (the eye knows you are under the land, and never tilts for it: #729, the pitch stays 36)
+    # #729, the circle of sight: what stands on the land over you is hidden where the circle is, drawn where it is gone. From the
+    # room's west end the flowers 1 and 2 tiles off are inside the circle, those 4 and 5 tiles off (over the room too) are not;
+    # from its east end the other way round.
+    for sx, hidden, drawn in ((-3, [(-2, 0), (-1, -1)], [(2, 0), (1, 1)]), (3, [(2, 0), (1, 1)], [(-2, 0), (-1, -1)])):
+        inside(g, x + sx, y)
+        now = [s[:2] for s in mine()]
+        state = f"from {sx}: drawn {now}, circle {[[t, g.js(f'HdLook.lens({t[0]}, {t[1]}, 4)')] for t in over]}"
+        assert not any([x + i, y + j] in now for i, j in hidden) and all([x + i, y + j] in now for i, j in drawn), state
+    inside(g, x, y)
     g.rpc("dev_teleport", x=x, y=y + 4, z=4)                                      # out, onto the meadow
     g.arrive()
     g.wait("HdLook.win.a === 0 && !HdLook.busy", timeout=8000)
@@ -37,13 +50,25 @@ def test_in_a_room_the_land_over_you_is_seen_through_whole_not_what_grows_on_it_
 
 
 def test_under_the_land_no_grass_is_drawn_on_its_floors(browser, server):
+    """Under the land nothing grows on the floors you see: earth or stone, never grass. #729, the circle of sight: the floor is
+    seen where the circle is clear (lens < .02); where it is gone (lens 1) the land over it is drawn whole, its meadow, grass
+    and all; in between nothing is claimed. Before, the room's whole floor was seen through the land and none of it was grass:
+    that claim is the clear px's now; the meadow over the far tiles is what the owner's rule says is drawn there."""
     g = hd(browser, server)
     g.hour(.3, still=True)
     x, y = room(g)
     inside(g, x, y)
-    px = [g.js(PX, [x + i + .5, y + j + .5, 1]) for i in (-3, -1, 1, 3) for j in (-1, 0)]   # the room's floor, the land over it cut
-    green = [c for c in px if c[1] > c[0] + 10 and c[1] > c[2] + 10]
-    assert not green, px                                                          # earth or stone: nothing grows under the land
+    clear, gone = [], []
+    for i in (-3, -1, 1, 3):
+        for j in (-1, 0):
+            p = [x + i + .5, y + j + .5, 1]
+            lens = g.js(f"HdLook.lens({p[0] - .5}, {p[1] - .5}, 1)")                       # (at the px's own point)
+            c = g.js(PX, p)
+            (clear if lens < .02 else gone if lens == 1 else []).append(((i, j), round(lens, 2), c))
+    state = f"clear {clear}, gone {gone}"
+    assert clear and gone, state                                                    # (a circle with both parts: the claims hold on something)
+    assert not [t for t in clear if green(t[2])], state                             # earth or stone: nothing grows under the land
+    assert all(green(t[2]) for t in gone), state                                    # the meadow over the far floor, drawn whole
     assert not g.errors
 
 
