@@ -89,6 +89,7 @@ def test_the_circle_shows_the_cave_floor_where_it_is_clear_and_the_stone_where_i
     wrong = [(t, info[t][1]) for t in clear if far(info[t][1], stone) <= 40 or far(info[t][1], floor) > 50]
     assert not wrong, f"where the circle is clear (lens under .02) the px is not the cave floor's colour {floor} (stone {stone}): {wrong}; all: {report}"
     land = [(t, info[t][1], shut[t]) for t in gone if far(info[t][1], shut[t]) > 12]
+    assert len(clear) >= 20, f"only {len(clear)} px where the circle is clear: 'nothing of the plateau over it' needs some to hold on"
     assert not land, f"where the circle is gone (lens 1) the px is not the land's own, as with the window shut: {land}; all: {report}"
     floors = [(t, info[t][1]) for t in gone if t in CAVE and far(info[t][1], floor) <= 40]               # (the shut look moves with the shader too: the land over the cave is not the cave floor's colour, whatever is forced)
     assert not floors, f"where the circle is gone (lens 1) a floor of the cave shows its own colour {floor}: {floors}; all: {report}"
@@ -179,7 +180,7 @@ def test_a_strip_under_a_plateau_is_clear_of_the_corners_where_the_circle_is_cle
     g.wait("HdLook.win.a === 1 && !HdLook.busy", timeout=8000)
     quiet(g)
     W, H = g.js("[innerWidth, innerHeight]")
-    bad, outer, pts = [], [], []
+    bad, outer, pts, clear = [], [], [], []
     for dy in (0, -1):
         for dx in range(-8, 9):
             if dx == 0:
@@ -192,6 +193,8 @@ def test_a_strip_under_a_plateau_is_clear_of_the_corners_where_the_circle_is_cle
                     if not (8 < a[0] < W - 8 and 8 < a[1] < H - 60):
                         continue
                     c = g.js(PX, p)
+                    if lens < .02:
+                        clear.append((dx, dy))
                     if lens < .02 and (max(c) - min(c) < 35 or c[0] > c[1] + 15):      # (grey cobble, its brown and grey sides; grass and its flowers are neither)
                         bad.append(((dx, dy), i, j, c))
                     elif lens == 1:
@@ -213,7 +216,9 @@ def test_a_strip_under_a_plateau_is_clear_of_the_corners_where_the_circle_is_cle
 def test_under_the_open_sky_the_opened_strip_keeps_the_cut_land_s_sun_shade(browser, server):
     """doben1 on his strip of meadow between a cliff 12 high north of it and a plateau south of it, the morning sun: the meadow in
     the cliff's shade, the strip the window opens lit, a bright band. The shadow is the world's, the cut is only for the eye: the
-    strip in the window is as dark as the meadow beside it, out of the window."""
+    strip in the window is as dark as the meadow beside it, out of the window.
+
+    #729: the strip is the part of it the circle of sight makes clear (HdLook.lens under .02, a tile beside you), not the strip's whole length: the claim is the same, the tile it is read on is the circle's."""
     g = hd(browser, server)
     calm(g)
     x, y = g.pos()
@@ -222,8 +227,9 @@ def test_under_the_open_sky_the_opened_strip_keeps_the_cut_land_s_sun_shade(brow
     g.rpc("dev_teleport", x=x, y=y, z=0)
     g.wait("HdLook.win.a === 1 && !HdLook.busy", timeout=8000)
     quiet(g)
-    strip, meadow = [x + 2, y - 1], [x - 9, y - 1]                          # (the strip's own row, west past what the plateau hides from 58 degrees: in the cliff's shade, out of the window)
-    assert g.js(f"HdLook.winAt({strip[0]}, {strip[1]})") and not g.js(f"HdLook.winAt({meadow[0]}, {meadow[1]})")
+    strip, meadow = [x + 1, y - 1], [x - 9, y - 1]                          # (the strip's own row, west past what the plateau hides from 58 degrees: in the cliff's shade, out of the window)
+    lens = [g.js(f"HdLook.lens({t[0]}, {t[1]}, 0)") for t in (strip, meadow)]
+    assert g.js(f"HdLook.winAt({strip[0]}, {strip[1]})") and not g.js(f"HdLook.winAt({meadow[0]}, {meadow[1]})") and lens[0] < .02 and lens[1] == 1, lens     # (the strip's tile in the clear of the circle, the meadow's out of it)
     out = []
     for much in (100, 0):
         g.js(f"setOpt('shadows', {much})")
@@ -238,7 +244,13 @@ def test_under_the_open_sky_the_opened_strip_keeps_the_cut_land_s_sun_shade(brow
 def test_in_a_gorge_a_bank_s_corner_far_east_of_the_river_is_cut(browser, server):
     """doben8 in the gorge: the south bank's corner, 13 levels over the river, stood in the window at its west edge, a half-faded
     grey block in the water. From the eye the bank's top leans west, three tiles past the river tiles beside it: it hides them and
-    is cut. No px of the bank's grey top on the river's floor, as far west as the screen goes."""
+    is cut. No px of the bank's grey top on the river's floor, as far west as the screen goes.
+
+    #729, the circle of sight: the window is no longer the whole river, only the circle round you. Where the circle is clear
+    (lens < .02) no px of the bank's grey top is on the river's floor; where it is gone (lens 1) the bank is the land's own, the
+    same as with the x-ray shut. In between nothing is claimed. Gone by the owner's rule: "as far west as the screen goes"
+    (the river 12 tiles off is no longer opened). Anchors: some px are clear, and some px at lens 1 do show the bank, so the
+    claims are not met on nothing."""
     g = hd(browser, server)
     calm(g)
     x, y = g.pos()
@@ -249,7 +261,7 @@ def test_in_a_gorge_a_bank_s_corner_far_east_of_the_river_is_cut(browser, server
     g.wait("HdLook.win.a === 1 && !HdLook.busy", timeout=8000)
     quiet(g)
     W, H = g.js("[innerWidth, innerHeight]")
-    bad = []
+    bad, gone, pts, clear = [], [], [], 0
     for dy in (-1, 0):
         for dx in range(-12, 0):
             for i in range(3):
@@ -257,7 +269,17 @@ def test_in_a_gorge_a_bank_s_corner_far_east_of_the_river_is_cut(browser, server
                 a = g.js(SCR, p)
                 if not (8 < a[0] < W - 8 and 8 < a[1] < H - 60):
                     continue
+                lens = g.js(f"HdLook.lens({p[0] - .5}, {p[1] - .5}, {p[2]})")                    # (at the px's own point: the circle's edge crosses a tile)
                 c = g.js(PX, p)
-                if c[2] < c[0] + 8:                                           # (the bank's stone, grey or pale; the river and its shallows are blue, blue-green)
-                    bad.append(((dx, dy), i, c))
-    assert not bad, (len(bad), bad[:8])
+                if lens < .02:
+                    clear += 1
+                    if c[2] < c[0] + 8:                                       # (the bank's stone, grey or pale; the river and its shallows are blue, blue-green)
+                        bad.append(((dx, dy), i, c))
+                elif lens == 1:
+                    gone.append(((dx, dy), i, c)); pts.append(p)
+    shut = g.js(SHUT, pts)
+    land = [(t, i, c) for (t, i, c), w in zip(gone, shut) if far(c, w) > 12]
+    stone = [t for t, i, c in gone if c[2] < c[0] + 8]
+    assert clear >= 3 and len(stone) >= 3, f"{clear} px where the circle is clear, {len(gone)} where it is gone, {len(stone)} of them the bank's stone: {stone[:5]}"
+    assert not bad, f"where the circle is clear {len(bad)} px are the bank's stone: {bad[:8]}"
+    assert not land, f"where the circle is gone (lens 1) {len(land)} px are not the land's own, as with the window shut: {land[:8]}"
