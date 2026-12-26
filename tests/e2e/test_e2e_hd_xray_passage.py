@@ -101,15 +101,15 @@ def test_the_circle_opens_the_same_to_the_left_and_to_the_right_of_a_symmetric_p
     assert not odd, f"tiles (dx, dy from you) in your space on one side and not the mirror one: {odd}; your space: {sorted(seen)}"
 
 
-def _land_with_open_tiles(g, open_tiles, passage_to=-2, level_of=None, meadow=None):
+def _land_with_open_tiles(g, open_tiles, passage_to=-2, level_of=None, meadow=None, water=()):
     """A four-high hill with a passage north from a corridor, roofed up to dy -4, and `open_tiles` (dx, dy): floor at your level, no roof, under the sky
-    (`level_of`: a level of its own for some of them; `meadow`: a level for all the open ground north of the passage's end, dy -7 to -5, the rest of the row)."""
+    (`level_of`: a level of its own for some of them; `water`: some of them water, not land; `meadow`: a level for all the open ground north of the passage's end, dy -7 to -5, the rest of the row)."""
     x, y = g.pos()
     lv = {(dx, -1): "0" for dx in range(-6, 7)} | {(0, dy): "0" for dy in range(-4, -1)} | {t: "0" for t in open_tiles}
     lv |= level_of or {}
     open_tiles = list(open_tiles) + [(dx, dy) for dx in range(-8, 9) for dy in range(-7, -4) if meadow and (dx, dy) not in lv]
     lv |= {t: meadow for t in open_tiles if t not in lv}
-    rows = ["".join("-" if (dx, dy) in lv else "." for dx in range(-8, 9)) for dy in range(-7, 2)]
+    rows = ["".join(("~" if (dx, dy) in water else "-") if (dx, dy) in lv else "." for dx in range(-8, 9)) for dy in range(-7, 2)]
     covered = lambda dx, dy: (dx, dy) in lv and (dx, dy) not in open_tiles
     g.stamp(-8, -7, ["." * 17] * 9, levels=["4" * 17] * 9)
     g.stamp(-8, -7, rows, levels=["".join(lv.get((dx, dy), "4") for dx in range(-8, 9)) for dy in range(-7, 2)],
@@ -165,14 +165,47 @@ def test_a_hollow_one_block_deep_in_the_meadow_outside_a_tunnel_s_mouth_is_not_y
     assert not inside, f"tiles of the hollow in your space: {inside}"
 
 
-def test_a_ledge_over_a_lake_at_a_tunnel_s_end_is_not_your_space(browser, server):
+def _ledge_at_a_tunnel_s_end(g, far, water):
+    """A tunnel ending on a ledge one level up, and `far` north of it, 11 levels under the ledge, bare ground or (`water`) a lake: the tiles of both in your space."""
+    x, y = _land_with_open_tiles(g, [(0, -5), (0, -6)], passage_to=-2, level_of={(0, -5): "1", (0, -6): far}, water={(0, -6)} if water else ())
+    return [(dx, dy) for dx, dy in ((0, -5), (0, -6)) if g.js(f"HdLook.spaceAt({x + dx}, {y + dy})") is not None], [(dy, g.js(f"HdLook.spaceAt({x}, {y + dy})")) for dy in range(-8, 0)]
+
+
+def test_a_ledge_over_a_drop_at_a_tunnel_s_end_is_not_your_space(browser, server):
     """#729, one logic: only land higher than you can step onto closes a patch of open air; a drop (or water far under the ledge) is air, outdoors. A tunnel ends
-    on a ledge one level up, with a lake far under it (11 levels) to the north in the hill: the ledge is outdoors, not the cave's (the drop read as a wall)."""
+    on a ledge one level up, with a drop of 11 levels north of it, to bare ground: the ledge is outdoors, not the cave's (the drop read as a wall)."""
     g = hd(browser, server)
     calm(g)
-    x, y = _land_with_open_tiles(g, [(0, -5), (0, -6)], passage_to=-2, level_of={(0, -5): "1", (0, -6): "j"})
-    inside = [(dx, dy) for dx, dy in ((0, -5), (0, -6)) if g.js(f"HdLook.spaceAt({x + dx}, {y + dy})") is not None]
-    assert not inside, f"tiles of the ledge and the lake (dx, dy from you) in your space: {inside}; your space north of you: {[(dy, g.js(f'HdLook.spaceAt({x}, {y + dy})')) for dy in range(-8, 0)]}"
+    inside, col = _ledge_at_a_tunnel_s_end(g, "j", False)
+    assert not inside, f"tiles of the ledge and the drop (dx, dy from you) in your space: {inside}; your space north of you: {col}"
+
+
+def test_a_ledge_over_a_lake_at_a_tunnel_s_end_is_not_your_space(browser, server):
+    """#729, the same with water: the lake lies 11 levels under the ledge, more than one level from you, which floorOf answers null for as for a wall."""
+    g = hd(browser, server)
+    calm(g)
+    inside, col = _ledge_at_a_tunnel_s_end(g, "j", True)
+    assert not inside, f"tiles of the ledge and the lake (dx, dy from you) in your space: {inside}; your space north of you: {col}"
+
+
+def test_a_level_passage_that_winds_back_is_walk_joined_to_its_far_arm_as_main_s_flood_is(browser, server):
+    """#729: your floor's light is the walk's (as far as the land goes, not the sight's seven steps): a U of level passage under a hill, you at one end, the other arm two
+    tiles from you on the screen and twelve steps along the walk. Its floor is walked to (class 1: lit as yours), not dropped to (2: the dimmer light of a drop). A hollow shut in by rock
+    beside them, a cave not joined to you, has no walk class at all (it stays cold, as on main)."""
+    g = hd(browser, server)
+    calm(g)
+    x, y = g.pos()
+    lv = {(0, dy) for dy in range(-6, 0)} | {(dx, -6) for dx in range(0, 3)} | {(2, dy) for dy in range(-6, 0)} | {(5, -3)}   # (and a hollow of its own, shut in by rock: a cave not joined to you)
+    rows = ["".join("-" if (dx, dy) in lv else "." for dx in range(-8, 9)) for dy in range(-7, 2)]
+    g.stamp(-8, -7, ["." * 17] * 9, levels=["4" * 17] * 9)
+    g.stamp(-8, -7, rows, levels=["".join("0" if (dx, dy) in lv else "4" for dx in range(-8, 9)) for dy in range(-7, 2)],
+            roofs=[r.replace("-", "4").replace(".", "0") for r in rows], heads=[r.replace("-", "2").replace(".", "0") for r in rows])
+    g.rpc("dev_teleport", x=x, y=y - 1, z=0)
+    g.wait("HdLook.win.a === 1 && HdLook.win.ce >= .999 && !HdLook.busy", timeout=8000)
+    quiet(g)
+    got = {(2, dy): g.js(f"HdLook.walkAt({x + 2}, {y + dy})") for dy in range(-5, 0)}
+    assert g.js(f"HdLook.walkAt({x + 5}, {y - 3})") is None, f"the hollow not joined to you has a walk class: {g.js(f'HdLook.walkAt({x + 5}, {y - 3})')}"
+    assert all(v == [0, 1] for v in got.values()), f"the far arm's floors by the walk (dx 2, dy from you: [level, 1 walked to | 2 dropped to]): {got}; the near arm's: {[(0, dy, g.js(f'HdLook.walkAt({x}, {y + dy})')) for dy in range(-6, 0)]}"
 
 
 def test_the_circle_s_rim_shows_the_back_wall_to_its_top_not_the_meadow_behind_the_hill(browser, server):

@@ -30,6 +30,16 @@ const VoxLandReach = ({host, real, topOf, inBox, at, cx, cy, r, pt, D, NO, DIR, 
                        sx, sy, sL, reachA, farA, clsA, walkA, walkC, lowA, reached, win, floorOf, hollow, upsOf}) => {
   let sky0 = false;
   const SIGHT = 7;   // (tiles from yours a box of your space is made: the circle's reach on the screen is three, the north-south slant of the eye makes a tile of ground fewer rows than that: ground seen through the circle is at most this far)
+  function joined(L0) {
+  // (THE FLOORS JOINED TO YOU BY THE WALK, within the reach: where you can walk to and back, from your floor, a step up or down included. Not your space (it is the air you see: spaceAt, the boxes): only their LIGHT, a cave
+  // joined to yours is lit as yours whether or not a line of air shows it to you; a cave not joined to you stays cold. From the open sky the land over a floor stops the walk past two tiles: its caves are not entered)
+  { walkA[at(sx, sy)] = L0; walkC[at(sx, sy)] = 1; const wlim = pt.reach ?? Infinity, nodes = [[sx, sy, L0, 0]], gone = new Set([at(sx, sy) * 2048 + L0 + 1024]);
+    for (const pass of [1, 2]) { let fr = nodes.slice();   // (1 where you can walk, there and back; 2 from there where you can only drop to and on from there: the light of the drops is dimmer)
+      for (let d = 1; d <= wlim && fr.length; d++) { const nx = [];   // (the walk's own reach, not the sight's: as far as the land made goes, and stops five steps out under the open sky (o: the steps since the last floor under land: on a meadow it ran over the whole surface, 8 ms of a frame, for nothing: only what is under land is looked into)
+        for (const [x, y, f0, o] of fr) { if (o > 4) continue; for (const [ox, oy] of DIR) { const X = x + ox, Y = y + oy, i = at(X, Y); if (i < 0) continue; const g = floorOf(x, y, X, Y, f0); if (g === null || (pass < 2 && g % 1)) continue;
+          const f = Math.floor(g), k = i * 2048 + f + 1024; if (gone.has(k) || (sky0 && topOf(X, Y) > f && Math.abs(X - sx) + Math.abs(Y - sy) > 2)) continue; gone.add(k); const q = [X, Y, f, topOf(X, Y) <= f && !(host.sunk && hollow(X, Y, f) && host.sunk(X, Y, f)) ? o + 1 : 0]; nx.push(q); nodes.push(q); if (walkA[i] === NO) { walkA[i] = f; walkC[i] = pass; } } }
+        fr = nx; } } }
+  }
   function flood() {
     // YOUR SPACE (#716, the circle of sight): the air your character can SEE, not the air it could walk to: a tile within SIGHT with a straight line of air to you at your level, a step up or down on the way included (the game's own
     // floorOf, tile to tile along the line), of ONE kind, the kind you stand in: with a block over your head only the covered air, under the open sky only the open air (the room's floor is not seen from behind the house, the meadow
@@ -71,14 +81,7 @@ const VoxLandReach = ({host, real, topOf, inBox, at, cx, cy, r, pt, D, NO, DIR, 
     for (const [i, f, open, far, dy, X, Y] of seen) if ((open === sky0 || (open && !sky0 && hole(X, Y, f))) && !(sky0 && dy > 0 && f > L0)) {   // (under the open sky, ground a step higher than you and nearer the eye than you is a block in front of your space, not a floor of it: the circle takes it away like any other block)
       reachA[i] = f; clsA[i] = 1; farA[i] = far; reached.push(i); }
     for (const [x, y] of body) { const i = at(x, y); if (i >= 0 && !reached.includes(i)) { reachA[i] = L0; clsA[i] = 1; farA[i] = 0; reached.push(i); } }   // (every tile your body is on is in your space)
-    // (THE FLOORS JOINED TO YOU BY THE WALK, within the reach: where you can walk to and back, from your floor, a step up or down included. Not your space (it is the air you see: spaceAt, the boxes): only their LIGHT, a cave
-    // joined to yours is lit as yours whether or not a line of air shows it to you; a cave not joined to you stays cold. From the open sky the land over a floor stops the walk past two tiles: its caves are not entered)
-    { walkA[at(sx, sy)] = L0; walkC[at(sx, sy)] = 1; const nodes = [[sx, sy, L0]], gone = new Set([at(sx, sy) * 2048 + L0 + 1024]);
-      for (const pass of [1, 2]) { let fr = nodes.slice();   // (1 where you can walk, there and back; 2 from there where you can only drop to and on from there: the light of the drops is dimmer)
-        for (let d = 1; d <= lim && fr.length; d++) { const nx = [];
-          for (const [x, y, f0] of fr) for (const [ox, oy] of DIR) { const X = x + ox, Y = y + oy, i = at(X, Y); if (i < 0) continue; const g = floorOf(x, y, X, Y, f0); if (g === null || (pass < 2 && g % 1)) continue;
-            const f = Math.floor(g), k = i * 2048 + f + 1024; if (gone.has(k) || (sky0 && topOf(X, Y) > f && Math.abs(X - sx) + Math.abs(Y - sy) > 2)) continue; gone.add(k); nx.push([X, Y, f]); nodes.push([X, Y, f]); if (walkA[i] === NO) { walkA[i] = f; walkC[i] = pass; } }
-          fr = nx; } } }
+    joined(L0);
   }
   function boxes() {
     // THE BOXES OF YOUR SPACE, one rule for every place (#716, the circle of sight): each floor of your space within SIGHT tiles of you: under the land from the floor (the lower of two near each other) up to its ceiling, six levels at most; under the open sky
