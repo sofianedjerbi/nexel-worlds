@@ -89,7 +89,6 @@ def test_the_circle_shows_the_cave_floor_where_it_is_clear_and_the_stone_where_i
     wrong = [(t, info[t][1]) for t in clear if far(info[t][1], stone) <= 40 or far(info[t][1], floor) > 50]
     assert not wrong, f"where the circle is clear (lens under .02) the px is not the cave floor's colour {floor} (stone {stone}): {wrong}; all: {report}"
     land = [(t, info[t][1], shut[t]) for t in gone if far(info[t][1], shut[t]) > 12]
-    assert len(clear) >= 20, f"only {len(clear)} px where the circle is clear: 'nothing of the plateau over it' needs some to hold on"
     assert not land, f"where the circle is gone (lens 1) the px is not the land's own, as with the window shut: {land}; all: {report}"
     floors = [(t, info[t][1]) for t in gone if t in CAVE and far(info[t][1], floor) <= 40]               # (the shut look moves with the shader too: the land over the cave is not the cave floor's colour, whatever is forced)
     assert not floors, f"where the circle is gone (lens 1) a floor of the cave shows its own colour {floor}: {floors}; all: {report}"
@@ -203,6 +202,7 @@ def test_a_strip_under_a_plateau_is_clear_of_the_corners_where_the_circle_is_cle
     land = [(t, c, w) for (t, i, j, c), w in zip(outer, shut) if far(c, w) > 12]
     stands = [(t, c) for t, i, j, c in outer if max(c) - min(c) < 35 or c[0] > c[1] + 15]                  # (the plateau's own px over the strip's far ends: the shut look moves with the shader too, this does not)
     assert len({t for t, *_ in outer}) >= 10 and len(stands) >= 3, f"{len(outer)} px where the circle is gone, {len(stands)} of the plateau's: {stands[:5]}"
+    assert len(clear) >= 20, f"only {len(clear)} px where the circle is clear: 'nothing of the plateau over it' needs some to hold on"
     assert not land, f"where the circle is gone (lens 1) {len(land)} px are not the land's own, as with the window shut: {land[:8]}"
     # (a tile is the plateau's when 3 of its 16 px are: one px is not the ground (the meadow's own specks by the tile's place:
     #  one at [153, 153, 124], one run in six); a corner over the strip covers most of a tile)
@@ -239,6 +239,7 @@ def test_under_the_open_sky_the_opened_strip_keeps_the_cut_land_s_sun_shade(brow
     (s1, m1), (s0, m0) = out
     assert m1 < m0 * .9, out                                                 # (the meadow is in the plateau's shade)
     assert abs(s1 / s0 - m1 / m0) < .04, out                                 # the strip as shaded as the meadow (it was lit: no shade in the window)
+
 
 
 def test_in_a_gorge_a_bank_s_corner_far_east_of_the_river_is_cut(browser, server):

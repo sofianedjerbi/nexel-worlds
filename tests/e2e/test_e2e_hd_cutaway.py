@@ -128,6 +128,7 @@ def test_what_stands_on_the_land_round_your_room_stays_on_it_and_a_hen_over_it_i
     assert all(r[2] for r in first), "on the meadow, not all of it drawn: " + json.dumps(first)
     g.js("([a]) => { window._oc = []; const f0 = window._f0 = frame; frame = function (now) { f0(now); if (HdLook.live) window._oc.push([HdLook.level[1], HdLook.win.a, (" + ROUND + ")(a)]); }; return 1; }", [[things, hens]])
     inside(g, x, y)                                                               # (down into the room: the window open on it)
+    n_in = g.js("window._oc.length")                                              # (the frames of the way in: the claim on the hen over the room is read on them)
     g.rpc("dev_teleport", x=x, y=y + 4, z=4)                                      # (out onto the meadow again)
     g.arrive()
     g.until("HdLook.win.a === 0 && !HdLook.busy", 600)
@@ -136,6 +137,8 @@ def test_what_stands_on_the_land_round_your_room_stays_on_it_and_a_hen_over_it_i
     g.rpc("dev_creatures", clear=40)                                            # (its hens stood still: no later test's page is told of them)
     under = [f for f in rec if f[0] == 1 and f[1] == 1]
     assert under, f"the window never open on the room: {len(rec)} frames, last {json.dumps(rec[-1:])}"
+    held = [f for f in rec[:n_in] if f[1] > 0 and any(r[0] == "over" and r[1] for r in f[2])]
+    assert len(held) >= 5, f"on the way in only {len(held)} of {n_in} frames with the room's window over the hen (a window that never opens would pass): {json.dumps(rec[:n_in][-3:])}"
     bad = [f for f in rec if any((r[0] != "over" and (r[1] or not r[2])) or (r[0] == "over" and f[1] > 0 and r[1] and r[2]) for r in f[2])]   # (every frame, in and out: what is round the room is drawn and not in the room's window; the hen over the room is not drawn on any frame the room's window is over it: the mask is whole from its first)
     assert not bad, f"{len(bad)} of {len(rec)} frames with what is round the room in the window or not drawn, or the hen over it drawn from under it ([your level, window, [[what, in it, drawn]...]]): " + json.dumps(bad[:8])
     assert not g.errors
@@ -161,6 +164,7 @@ def test_a_tree_and_a_hen_on_the_land_over_your_room_are_not_in_its_window(brows
     assert all(r[2] for r in first), "on the meadow, not all of it drawn: " + json.dumps(first)
     g.js("([a]) => { window._oc = []; const f0 = window._f0 = frame; frame = function (now) { f0(now); if (HdLook.live) window._oc.push([HdLook.level[1], HdLook.win.a, (" + ROUND + ")(a)]); }; return 1; }", [a])
     inside(g, x, y)                                                               # (down into the room: the window opens on the meadow)
+    n_in = g.js("window._oc.length")                                              # (the frames of the way in)
     now = g.js(ROUND, a)
     g.rpc("dev_teleport", x=x, y=y + 4, z=4)                                      # (out again: the window shuts, both drawn)
     g.arrive()
@@ -171,6 +175,8 @@ def test_a_tree_and_a_hen_on_the_land_over_your_room_are_not_in_its_window(brows
     g.rpc("dev_creatures", clear=40)
     assert all(r[1] for r in now), "in the room, the window not open on the meadow they stand on: " + json.dumps(now)
     bad = [f for f in rec if f[1] > 0 and any(r[1] and r[2] for r in f[2])]       # (every frame the room's window is over them, from its first to its last: the mask is whole from its first, and so is what it hides. Going out, the window turns to the meadow's own air at once and they are in your space with you: #729)
+    held = [f for f in rec[:n_in] if f[1] > 0 and any(r[1] for r in f[2])]
+    assert len(held) >= 5, f"on the way in only {len(held)} of {n_in} frames with the room's window over the hen: {json.dumps(rec[:n_in][-3:])}"
     assert any(f[1] > 0 for f in rec) and not bad, f"{len(bad)} of {len(rec)} frames with the window open and the tree or the hen over it drawn ([your level, window, [[what, in it, drawn]...]]): " + json.dumps(bad[:4])
     assert all(r[2] for r in after), "out again, not all of it drawn: " + json.dumps(after)
     assert not g.errors
