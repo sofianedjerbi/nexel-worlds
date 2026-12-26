@@ -1,7 +1,6 @@
-"""The x-ray window's shape and its cut edges in the HD look (vox_style_glsl.js PORT and the window's section, vox_style_land.js):
-the window is your WHOLE space, a cave's every branch as far as the screen goes (a separate cave stays under the stone), its sides
-in whole art px, no checker (the circle's fade is one value a px, vox_style_glsl.js lens); under the open sky no dark arc at its top (a gorge's far cliff); a pit's floor shaded by its own walls, no
-flat squares of corner shade; down a passage a level floor has no band across it, a step up shows its riser, a step down its lip."""
+"""The circle of sight's look in the HD view (vox_style_glsl.js lens, vox_style_win.js, vox_style_land.js): one circle round you, the land clear to 24 art px from it and
+gone at 48, the cave floor in it and the land's own outside it (the window's data, HdLook.winAt, is your space within SIGHT tiles); its fading edge in whole art px, no checker; under the open sky no dark arc at its top (a gorge's far cliff); a pit's floor shaded by its own walls, no
+flat squares of corner shade; down a passage a level floor has no band across it, a step up shows its riser, a step down its lip. (Before #729 the window was your WHOLE space, a cave's every branch as far as the screen goes.)"""
 
 import pages
 from test_e2e_hd_sun import LIGHT, hd
@@ -91,6 +90,8 @@ def test_the_circle_shows_the_cave_floor_where_it_is_clear_and_the_stone_where_i
     assert not wrong, f"where the circle is clear (lens under .02) the px is not the cave floor's colour {floor} (stone {stone}): {wrong}; all: {report}"
     land = [(t, info[t][1], shut[t]) for t in gone if far(info[t][1], shut[t]) > 12]
     assert not land, f"where the circle is gone (lens 1) the px is not the land's own, as with the window shut: {land}; all: {report}"
+    floors = [(t, info[t][1]) for t in gone if t in CAVE and far(info[t][1], floor) <= 40]               # (the shut look moves with the shader too: the land over the cave is not the cave floor's colour, whatever is forced)
+    assert not floors, f"where the circle is gone (lens 1) a floor of the cave shows its own colour {floor}: {floors}; all: {report}"
     inside = [t for t in CAVE if t in info and (t[0] == 0 or t[1] == -2) and max(abs(t[0]), abs(t[1] + 2)) <= SIGHT and info[t][2] is None]
     leak = [(t, info[t][2]) for t in CAVE if t in info and max(abs(t[0]), abs(t[1] + 2)) > SIGHT + 1 and info[t][2] is not None]
     other = [(t, info[t][2]) for t in APART if t in info and info[t][2] is not None]
@@ -100,11 +101,14 @@ def test_the_circle_shows_the_cave_floor_where_it_is_clear_and_the_stone_where_i
     # the side: the circle's fading edge, 24 to 48 art px from it, west of you along your floor and above you along the branch north, art px by art px
     me = g.js(SCR, [x + .5, y - 2 + .5, 0])
     z = g.js("zoom")
+    checker = {}
     for name, box in {"west": [me[0] - 52 * z, me[1] - 10 * z, me[0] - 20 * z, me[1] + 10 * z], "north": [me[0] - 16 * z, me[1] - 56 * z, me[0] + 16 * z, me[1] - 20 * z]}.items():
         rs = g.js(ROWS, box)
         bad = [(j, i) for j, r in enumerate(rs) for i in range(len(r) - 3)
                if far(r[i], r[i + 2]) < 12 and far(r[i + 1], r[i + 3]) < 12 and far(r[i], r[i + 1]) > 40]
-        assert not bad, (name, bad[:5], [r[max(0, bad[0][1] - 3):bad[0][1] + 6] for r in rs] if bad else None, f"over {len(rs)} rows of {len(rs[0])}")        # no checker: no px alternating with another along a row (the dither did, a px each)
+        if bad:
+            checker[name] = (bad[:5], [r[max(0, bad[0][1] - 3):bad[0][1] + 6] for r in rs], f"over {len(rs)} rows of {len(rs[0])}")
+    assert not checker, f"a checker (px alternating with another along a row, the dither did, a px each) in the circle's fading edge: {checker}"
 
 
 # the owner's gorge (doben8, caves -11,-40): cliffs 12 high, a river in two depths and a cliff's corner in it
@@ -157,11 +161,15 @@ def test_a_pit_s_floor_is_shaded_by_its_walls_not_in_tile_squares(browser, serve
     assert foot < mid * .9, (foot, mid)                                       # at the north wall's foot: its shade
 
 
-def test_a_strip_under_a_plateau_is_open_to_its_back_corners(browser, server):
+def test_a_strip_under_a_plateau_is_clear_of_the_corners_where_the_circle_is_clear(browser, server):
     """doben1 on a strip of meadow at the foot of a stone plateau south of him: the window showed his strip through the plateau, but
     the plateau's top-left corner block still stood over the strip's west end ("x-ray should also apply to left/right back corners"):
     a corner leans over the floor beside it as the eye sees it, and only land straight south counted. No px of the plateau (cobble,
-    its sides) over any px of the strip's floor, from one end past its corners to the other."""
+    its sides) over any px of the strip's floor, from one end past its corners to the other.
+
+    #729, the owner's one rule: the strip is no longer opened whole, the circle of sight round you is. Where it is clear (HdLook.lens of the tile's floor under .02) no px of the
+    plateau is over the strip's floor, the corners included: the old claim, kept where the circle is. Where it is gone (lens 1) the px is the land's own, as with the window shut:
+    the plateau's corners stand over the strip's far ends again, the old claim "from one end to the other" gone by the rule. In between nothing."""
     g = hd(browser, server)
     calm(g)
     x, y = g.pos()
@@ -171,7 +179,7 @@ def test_a_strip_under_a_plateau_is_open_to_its_back_corners(browser, server):
     g.wait("HdLook.win.a === 1 && !HdLook.busy", timeout=8000)
     quiet(g)
     W, H = g.js("[innerWidth, innerHeight]")
-    bad = []
+    bad, outer, pts = [], [], []
     for dy in (0, -1):
         for dx in range(-8, 9):
             if dx == 0:
@@ -179,18 +187,26 @@ def test_a_strip_under_a_plateau_is_open_to_its_back_corners(browser, server):
             for i in range(4):
                 for j in range(4):
                     p = [x + dx + .15 + .23 * i, y + dy + .15 + .23 * j, 0]
+                    lens = g.js(f"HdLook.lens({p[0] - .5}, {p[1] - .5}, 0)")                       # (at the px's own point: the circle's edge crosses a tile)
                     a = g.js(SCR, p)
                     if not (8 < a[0] < W - 8 and 8 < a[1] < H - 60):
                         continue
                     c = g.js(PX, p)
-                    if max(c) - min(c) < 35 or c[0] > c[1] + 15:                  # (grey cobble, its brown and grey sides; grass and its flowers are neither)
+                    if lens < .02 and (max(c) - min(c) < 35 or c[0] > c[1] + 15):      # (grey cobble, its brown and grey sides; grass and its flowers are neither)
                         bad.append(((dx, dy), i, j, c))
+                    elif lens == 1:
+                        outer.append(((dx, dy), i, j, c)); pts.append(p)
+    shut = g.js(SHUT, pts)
+    land = [(t, c, w) for (t, i, j, c), w in zip(outer, shut) if far(c, w) > 12]
+    stands = [(t, c) for t, i, j, c in outer if max(c) - min(c) < 35 or c[0] > c[1] + 15]                  # (the plateau's own px over the strip's far ends: the shut look moves with the shader too, this does not)
+    assert len({t for t, *_ in outer}) >= 10 and len(stands) >= 3, f"{len(outer)} px where the circle is gone, {len(stands)} of the plateau's: {stands[:5]}"
+    assert not land, f"where the circle is gone (lens 1) {len(land)} px are not the land's own, as with the window shut: {land[:8]}"
     # (a tile is the plateau's when 3 of its 16 px are: one px is not the ground (the meadow's own specks by the tile's place:
     #  one at [153, 153, 124], one run in six); a corner over the strip covers most of a tile)
     tiles = {}
     for t, *_ in bad:
         tiles[t] = tiles.get(t, 0) + 1
-    assert not [t for t, n in tiles.items() if n >= 3], (len(bad), bad[:8])   # the strip is grass edge to edge: nothing of the plateau's corners over it
+    assert not [t for t, n in tiles.items() if n >= 3], (len(bad), bad[:8])   # the strip is grass where the circle is clear: nothing of the plateau's corners over it
     g.stamp(-10, -5, ["." * 21] * 12, levels=["0" * 21] * 12)                     # (the meadow again: the cliff left standing shaded the next test's cave)
 
 
