@@ -108,11 +108,13 @@ STEP = """(() => { if (window.__step) return; window.__step = 1;
   // (drive.re: the times the page re-anchored to a world ahead)
   window.__lockstep = (tick0, hz) => { window.__jumpTo = null; drive = {tick0, hz, T0: T, asked: tick0 + 1, ok: false, sent: 0, tries: 0, re: 0}; ask(); window.__lockstepState = () => ({...drive, T, n, frames: frames.size, timers: timers.size}); return 1; };
   // A world ahead of what was asked was sent on by a dev op (dev_time, dev_skip: a day is 12000 ticks): counted from
-  // there, or the page would wait out the jump in frames, the world making nothing meanwhile
+  // there, or the page would wait out the jump in frames, the world making nothing meanwhile. It asks for the tick it is
+  // at, which the world answers at once, making nothing: a world that let it go refuses it (#747: a page that only
+  // re-anchored heard the wall's next tick before its own next ask, six frames on, and was never refused)
   // (window.__lockHold, a test's: no frame runs and nothing is asked while it is set, so the test orders what the page
   // hears, test_e2e_lockstep.py)
   const owed = (t) => { if (!drive) return false; if (window.__lockHold) return true;
-    if (typeof clock === "object" && clock.tick > drive.asked) { ahead(clock.tick, {tick: clock.tick}); Object.assign(drive, {tick0: clock.tick, T0: t, asked: clock.tick, ok: true, re: drive.re + 1}); }
+    if (typeof clock === "object" && clock.tick > drive.asked) { ahead(clock.tick, {tick: clock.tick}); Object.assign(drive, {tick0: clock.tick, T0: t, asked: clock.tick, ok: true, re: drive.re + 1}); ask(); }
     const want = drive.tick0 + Math.floor((t - drive.T0) * drive.hz / 1000);
     if (want > drive.asked) { drive.asked = want; drive.ok = false; drive.tries = 0; ask(); }
     if (drive.ok && typeof clock === "object" && clock.tick >= drive.asked) return false;
