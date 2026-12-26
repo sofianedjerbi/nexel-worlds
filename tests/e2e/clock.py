@@ -109,7 +109,9 @@ STEP = """(() => { if (window.__step) return; window.__step = 1;
   window.__lockstep = (tick0, hz) => { window.__jumpTo = null; drive = {tick0, hz, T0: T, asked: tick0 + 1, ok: false, sent: 0, tries: 0, re: 0}; ask(); window.__lockstepState = () => ({...drive, T, n, frames: frames.size, timers: timers.size}); return 1; };
   // A world ahead of what was asked was sent on by a dev op (dev_time, dev_skip: a day is 12000 ticks): counted from
   // there, or the page would wait out the jump in frames, the world making nothing meanwhile
-  const owed = (t) => { if (!drive) return false;
+  // (window.__lockHold, a test's: no frame runs and nothing is asked while it is set, so the test orders what the page
+  // hears, test_e2e_lockstep.py)
+  const owed = (t) => { if (!drive) return false; if (window.__lockHold) return true;
     if (typeof clock === "object" && clock.tick > drive.asked) { ahead(clock.tick, {tick: clock.tick}); Object.assign(drive, {tick0: clock.tick, T0: t, asked: clock.tick, ok: true, re: drive.re + 1}); }
     const want = drive.tick0 + Math.floor((t - drive.T0) * drive.hz / 1000);
     if (want > drive.asked) { drive.asked = want; drive.ok = false; drive.tries = 0; ask(); }
