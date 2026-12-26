@@ -52,17 +52,21 @@ const VoxLandReach = ({host, real, topOf, inBox, at, cx, cy, r, pt, D, NO, DIR, 
     // (the one open air a cave's space keeps: a hole in its roof. The patch of joined open air at that floor (the game's own walk, tile to tile, a step up or down included) that land you cannot step onto closes on every side is the cave's, whatever its width: the end of a
     // shaft, a pit in the ceiling. A patch that goes on past the reach is outdoors, and stays the outside's light: the notch of a cutting a tunnel's mouth comes out into, the meadow behind it)
     const SPAN = lim + 1, holes = new Map();
+    // (a null of floorOf is a wall only when land lies higher than a step: a drop past the walk's reach, water far from you, is open air)
+    const wallAt = (x, y, h) => { const c = real(x, y); if (!c.length) return true; if (host.water && host.water(x, y) && host.waterTop && host.waterTop(x, y) >= c[c.length - 1]) return false; return solidC(c, h + 1); };
     const hole = (X, Y, f) => {
       const k = (X * 4099 + Y) * 64 + f, got = holes.get(k); if (got !== undefined) return got;
-      const seenAt = new Set([X * 4099 + Y]), todo = [[X, Y, f]];
+      const seenAt = new Map([[X * 4099 + Y, f]]), todo = [[X, Y, f]];
       while (todo.length) { const [x, y, h] = todo.pop();
         if (Math.max(Math.abs(x - sx), Math.abs(y - sy)) > SPAN) { holes.set(k, false); return false; }
         for (const [ox, oy] of DIR) { const nx = x + ox, ny = y + oy, nk = nx * 4099 + ny; if (seenAt.has(nk)) continue;
           if (!real(nx, ny)) { holes.set(k, false); return false; }
-          const g = floorOf(x, y, nx, ny, h); if (g === null) continue;   // (a wall: only land you cannot step onto closes the patch)
+          const g = floorOf(x, y, nx, ny, h);
+          if (g === null) { if (wallAt(nx, ny, h)) continue; holes.set(k, false); return false; }   // (land higher than a step closes the patch; a drop or water is air: outdoors)
           if (topOf(nx, ny) > Math.floor(g)) continue;                      // (a step onto covered air: your cave's own space, the patch ends there)
-          seenAt.add(nk); todo.push([nx, ny, Math.floor(g)]); } }
-      holes.set(k, true); return true;
+          seenAt.set(nk, Math.floor(g)); todo.push([nx, ny, Math.floor(g)]); } }
+      for (const [tk, tf] of seenAt) holes.set(tk * 64 + tf, true);   // (every tile of a closed patch: what it reaches is inside the same patch, closed too)
+      return true;
     };
     for (const [i, f, open, far, dy, X, Y] of seen) if ((open === sky0 || (open && !sky0 && hole(X, Y, f))) && !(sky0 && dy > 0 && f > L0)) {   // (under the open sky, ground a step higher than you and nearer the eye than you is a block in front of your space, not a floor of it: the circle takes it away like any other block)
       reachA[i] = f; clsA[i] = 1; farA[i] = far; reached.push(i); }

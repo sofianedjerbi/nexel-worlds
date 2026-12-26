@@ -165,6 +165,16 @@ def test_a_hollow_one_block_deep_in_the_meadow_outside_a_tunnel_s_mouth_is_not_y
     assert not inside, f"tiles of the hollow in your space: {inside}"
 
 
+def test_a_ledge_over_a_lake_at_a_tunnel_s_end_is_not_your_space(browser, server):
+    """#729, one logic: only land higher than you can step onto closes a patch of open air; a drop (or water far under the ledge) is air, outdoors. A tunnel ends
+    on a ledge one level up, with a lake far under it (11 levels) to the north in the hill: the ledge is outdoors, not the cave's (the drop read as a wall)."""
+    g = hd(browser, server)
+    calm(g)
+    x, y = _land_with_open_tiles(g, [(0, -5), (0, -6)], passage_to=-2, level_of={(0, -5): "1", (0, -6): "j"})
+    inside = [(dx, dy) for dx, dy in ((0, -5), (0, -6)) if g.js(f"HdLook.spaceAt({x + dx}, {y + dy})") is not None]
+    assert not inside, f"tiles of the ledge and the lake (dx, dy from you) in your space: {inside}; your space north of you: {[(dy, g.js(f'HdLook.spaceAt({x}, {y + dy})')) for dy in range(-8, 0)]}"
+
+
 def test_the_circle_s_rim_shows_the_back_wall_to_its_top_not_the_meadow_behind_the_hill(browser, server):
     """#729: a 3 px line of the far meadow, 23 tiles north, ran along the circle's top rim over a passage's back wall (the wall's top rows were taken out
     with the ceiling in front of them). In every column across the circle, once the hill's top is left behind, no px of meadow green comes again."""
