@@ -163,3 +163,25 @@ def test_a_hollow_one_block_deep_in_the_meadow_outside_a_tunnel_s_mouth_is_not_y
     x, y = _land_with_open_tiles(g, [(0, -5)], passage_to=-2, meadow="1")
     inside = [(dx, dy) for dx, dy in ((0, -5),) if g.js(f"HdLook.spaceAt({x + dx}, {y + dy})") is not None]
     assert not inside, f"tiles of the hollow in your space: {inside}"
+
+
+def test_the_circle_s_rim_shows_the_back_wall_to_its_top_not_the_meadow_behind_the_hill(browser, server):
+    """#729: a 3 px line of the far meadow, 23 tiles north, ran along the circle's top rim over a passage's back wall (the wall's top rows were taken out
+    with the ceiling in front of them). In every column across the circle, once the hill's top is left behind, no px of meadow green comes again."""
+    g = hd(browser, server)
+    calm(g)
+    x, y = g.pos()
+    lv = {(dx, -1): "0" for dx in range(-6, 7)} | {(-4, dy): "0" for dy in range(-6, -1)}
+    rows = ["".join("-" if (dx, dy) in lv else "." for dx in range(-8, 9)) for dy in range(-7, 2)]
+    g.stamp(-8, -7, ["." * 17] * 9, levels=["4" * 17] * 9)
+    g.stamp(-8, -7, rows, levels=["".join(lv.get((dx, dy), "4") for dx in range(-8, 9)) for dy in range(-7, 2)],
+            roofs=[r.replace("-", "4").replace(".", "0") for r in rows], heads=[r.replace("-", "2").replace(".", "0") for r in rows])
+    g.rpc("dev_teleport", x=x - 4, y=y - 2, z=0)
+    g.wait("HdLook.win.a === 1 && HdLook.win.ce >= .999 && !HdLook.busy", timeout=8000)
+    quiet(g)
+    scan = """([cx, y0, y1]) => { const k = devicePixelRatio, d = HdLook.read(Math.round(cx * k), Math.round(y0 * k), 1, Math.round((y1 - y0) * k)).data, r = [];
+      for (let i = 0; i < d.length; i += 4) r.push(d[i + 1] > d[i] + 15 && d[i + 1] > d[i + 2] + 30 ? "g" : "."); return r.join(""); }"""   # (g: meadow green; . anything else)
+    mid = g.js(SCR, [x - 3.5, y - 4, 0])
+    cols = {dx: g.js(scan, [mid[0] + dx, mid[1] - 130, mid[1] + 130]) for dx in (0, 12, 24, 36, 48)}
+    bad = {dx: c for dx, c in cols.items() if "g" in c.lstrip("g")}
+    assert not bad, "columns (px right of the passage's middle) where meadow green comes back after the hill's top: " + " | ".join(f"{dx}: {c}" for dx, c in bad.items())
