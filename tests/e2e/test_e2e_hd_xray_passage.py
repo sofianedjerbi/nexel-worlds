@@ -75,3 +75,26 @@ def test_a_shaft_at_a_passage_s_end_is_a_level_floor_not_a_band(browser, server)
     med = sorted(passage)[len(passage) // 2]
     assert min(shaft) > med * .7 and max(shaft) - min(shaft) < .05 * med, f"{med} {' '.join(str(round(v)) for v in way)}"   # no band: one tone across the shaft's floor, lit by your lantern as the passage is (it was 51 against 173, darkest at the passage's end: the walls' corner shade, the sun's, a mouth's).
     # (.7: the shaft's floor is its own tile's paint under the sky, the passage's the soil under the land: a little darker, the same light)
+
+
+def test_the_circle_opens_the_same_to_the_left_and_to_the_right_of_a_symmetric_place(browser, server):
+    """#729: the space seen round you is the same on both sides of a place that is the same on both sides. From the middle of a passage into a corridor
+    across it, the corridor's tiles at dx and at -dx are both in your space or both out of it (a line to a tile half a tile off the middle was rounded
+    toward one side only: the corridor was open on its west and solid earth on its east)."""
+    g = hd(browser, server)
+    calm(g)
+    x, y = g.pos()
+    lv = {(dx, -1): "0" for dx in range(-6, 7)} | {(0, dy): "0" for dy in range(-5, -1)}
+    rows = ["".join("-" if (dx, dy) in lv else "." for dx in range(-8, 9)) for dy in range(-7, 2)]
+    covered = lambda dx, dy: (dx, dy) in lv and dy > -5
+    g.stamp(-8, -7, ["." * 17] * 9, levels=["4" * 17] * 9)
+    g.stamp(-8, -7, rows, levels=["".join(lv.get((dx, dy), "4") for dx in range(-8, 9)) for dy in range(-7, 2)],
+            roofs=["".join("4" if covered(dx, dy) else "0" for dx in range(-8, 9)) for dy in range(-7, 2)],
+            heads=["".join("2" if covered(dx, dy) else "0" for dx in range(-8, 9)) for dy in range(-7, 2)])
+    g.rpc("dev_teleport", x=x, y=y - 3, z=0)
+    g.wait("HdLook.win.a === 1 && !HdLook.busy && (HdLook.win.ce === undefined || HdLook.win.ce >= .999)", timeout=8000)
+    quiet(g)
+    sp = {(dx, dy): g.js(f"HdLook.spaceAt({x + dx}, {y - 3 + dy})") is not None for dx in range(-7, 8) for dy in range(-7, 8)}
+    odd = [(dx, dy) for dx in range(1, 8) for dy in range(-7, 8) if sp[(dx, dy)] != sp[(-dx, dy)]]
+    seen = {k: v for k, v in sp.items() if v}
+    assert not odd, f"tiles (dx, dy from you) in your space on one side and not the mirror one: {odd}; your space: {sorted(seen)}"

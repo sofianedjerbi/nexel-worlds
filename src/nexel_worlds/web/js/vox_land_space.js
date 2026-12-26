@@ -39,11 +39,12 @@ const VoxLandReach = ({host, real, topOf, inBox, at, cx, cy, r, pt, D, NO, DIR, 
     const body = pt.body && pt.body.length ? pt.body : [[sx, sy]];   // (the tiles your body is on: a block over ANY part of you is a block over you)
     sky0 = topOf(sx, sy) <= L0 && body.every(([x, y]) => topOf(x, y) <= L0); const i0 = at(sx, sy); reachA[i0] = L0; clsA[i0] = 1; reached.push(i0);
     const lim = Math.min(SIGHT, pt.reach ?? SIGHT), seen = [];
+    const half = (v) => Math.sign(v) * Math.round(Math.abs(v));   // (a half tile off the line is rounded away from your middle, on both sides alike: Math.round took -.5 to 0 and .5 to 1, a place was open on its west and shut on its east)
     for (let dy = -lim; dy <= lim; dy++) for (let dx = -lim; dx <= lim; dx++) {
       if ((!dx && !dy) || dx * dx + dy * dy > lim * lim) continue;
       const X = sx + dx, Y = sy + dy, i = at(X, Y); if (i < 0) continue;
       const n = Math.max(Math.abs(dx), Math.abs(dy)); let px = sx, py = sy, f = L0, ok = true;
-      for (let k = 1; k <= n && ok; k++) { const x = sx + Math.round(dx * k / n), y = sy + Math.round(dy * k / n); if (x === px && y === py) continue; const g = floorOf(px, py, x, y, f); if (g === null) ok = false; else { f = Math.floor(g); px = x; py = y; } }
+      for (let k = 1; k <= n && ok; k++) { const x = sx + half(dx * k / n), y = sy + half(dy * k / n); if (x === px && y === py) continue; const g = floorOf(px, py, x, y, f); if (g === null) ok = false; else { f = Math.floor(g); px = x; py = y; } }
       if (ok) seen.push([i, f, topOf(X, Y) <= f, Math.abs(dx) + Math.abs(dy) > 2 ? 1 : 0, dy, X, Y]);
     }
     // (the kind you stand in: OUTDOORS when the sky is over you and most of the air you see is under the sky, else under cover: a lit tile in a cave is a hole in its roof, the cave stays round you. Your own tile is always in.)
