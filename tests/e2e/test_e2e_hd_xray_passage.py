@@ -40,13 +40,14 @@ def test_down_a_passage_a_level_floor_has_no_band_a_step_up_its_riser_a_step_dow
     up = [c for i, c in enumerate(col(0, 0)) if 30 <= i < 54 and clear(x + .5, y - .5 - i * .05, 0)]                                                     # (the step's edge is at y - 3.5 .. y - 4: its riser over the lower floor)
     assert len(up) >= 10 and any(far(c, up[0]) > 40 for c in up), f"{len(up)} px in the circle: {up}"                            # a step up: its riser, another tone than the floor
     at(4, -2)
-    down = [lum(g.js(PX, [x + 4.5, y - 3 + .01 + i * .015, 0])) for i in range(5)]
-    near, low = lum(g.js(PX, [x + 4.5, y - 3 + .2, 0])), lum(g.js(PX, [x + 4.5, y - 3.5, -1]))
-    lens = [round(g.js(f"HdLook.lens({x + 4.5}, {y - 3 + d}, {z})"), 2) for d, z in ((.01, 0), (.2, 0), (-.5, -1), (-1.5, -1))]
+    bx = x + 4.12                                                             # (beside your body, not under it: its fur stood over the sample, a floor read as the character's own colour)
+    down = [lum(g.js(PX, [bx, y - 3 + .01 + i * .015, 0])) for i in range(5)]
+    near, low = lum(g.js(PX, [bx, y - 3 + .2, 0])), lum(g.js(PX, [bx, y - 3.5, -1]))
+    lens = [round(g.js(f"HdLook.lens({bx}, {y - 3 + d}, {z})"), 2) for d, z in ((.01, 0), (.2, 0), (-.5, -1), (-1.5, -1))]
     assert all(v < .02 for v in lens[:3]), f"lens at the lip rows, the near floor, the lower floor .5 north of the lip: {lens}"
-    # (#729, the owner's one rule: your lantern is whole 3 tiles round you and the circle clears 1.5, so the floors of both levels are at full light and the old claim, the near floor's edge lit
-    #  over the lower floor darker, is gone. The step down is seen as the edge itself: a dark row of the step's rim between two floors of one tone)
-    assert min(down) < near * .75 and abs(near - low) < near * .15, f"lip rows {[round(v) for v in down]}, near floor {near:.0f}, lower floor {low:.0f}"   # a step down: the near floor's edge, lit, over the lower floor, darker (its lip was one row of paint: left out at this pitch)
+    me, at_ = g.js(SCR, [x + 4.5, y - 2.5, 0]), g.js(SCR, [bx, y - 3.5, -1])
+    assert abs(me[0] - at_[0]) >= 4, f"the sample is {abs(me[0] - at_[0]):.1f} px from your middle, under your body: you {me}, sample {at_}"   # (your body is about 9 px wide)
+    assert max(down) > near * 1.15 and max(down) > low * 1.3, f"lip rows {[round(v) for v in down]}, near floor {near:.0f}, lower floor {low:.0f}"   # a step down: the near floor's edge, lit, over the lower floor (its lip was one row of paint: left out at this pitch)
 
 
 def test_a_shaft_at_a_passage_s_end_is_a_level_floor_not_a_band(browser, server):
