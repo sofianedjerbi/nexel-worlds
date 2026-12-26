@@ -1,6 +1,6 @@
 """The x-ray window's shape and its cut edges in the HD look (vox_style_glsl.js PORT and the window's section, vox_style_land.js):
 the window is your WHOLE space, a cave's every branch as far as the screen goes (a separate cave stays under the stone), its sides
-in whole art px, no checker (HdLook.edge "B": the kept land's last 3 px over your space in solid steps of opacity); under the open sky no dark arc at its top (a gorge's far cliff); a pit's floor shaded by its own walls, no
+in whole art px, no checker (the circle's fade is one value a px, vox_style_glsl.js lens); under the open sky no dark arc at its top (a gorge's far cliff); a pit's floor shaded by its own walls, no
 flat squares of corner shade; down a passage a level floor has no band across it, a step up shows its riser, a step down its lip."""
 
 import pages
@@ -17,10 +17,14 @@ CHANGED = """async ([x0, y0, x1, y1]) => { const k = devicePixelRatio, X0 = Math
   for (let y = 0; y < H; y++) { let r = ""; for (let x = 0; x < W; x++) { const i = 4 * (y * W + x); r += diff(a, b, i) && !diff(a, c, i) ? "1" : "0"; } rows.push(r); }
   return rows; }"""
 SCR = "(([x, y, z]) => HdLook.screenOf(x, y, z))"
-# the picture in the look `e` (HdLook.edge), a colour an art px, rows of the box of CSS px [x0, y0, x1, y1] an art px apart
-ROWS = """async ([e, x0, y0, x1, y1]) => { HdLook.edge = e; const frame = () => new Promise(requestAnimationFrame); for (let i = 0; i < 4; i++) await frame();
-  const k = devicePixelRatio, z = zoom, out = []; for (let y = Math.round(y0 / z) * z + z / 2; y < y1; y += z) { const r = []; for (let x = Math.round(x0 / z) * z + z / 2; x < x1; x += z) r.push([...HdLook.read(Math.round(x * k), Math.round(y * k), 1, 1).data.slice(0, 3)]); out.push(r); }
-  HdLook.edge = "B"; for (let i = 0; i < 3; i++) await frame(); return out; }"""
+# the picture over a box of CSS px [x0, y0, x1, y1]: a colour an art px, rows an art px apart
+ROWS = """([x0, y0, x1, y1]) => { const k = devicePixelRatio, z = zoom, out = [];
+  for (let y = Math.round(y0 / z) * z + z / 2; y < y1; y += z) { const r = []; for (let x = Math.round(x0 / z) * z + z / 2; x < x1; x += z) r.push([...HdLook.read(Math.round(x * k), Math.round(y * k), 1, 1).data.slice(0, 3)]); out.push(r); }
+  return out; }"""
+# the same tiles' px with your window shut (HdLook.nowin): [[x, y, z]...] -> [colour...]
+SHUT = """async (pts) => { const frame = () => new Promise(requestAnimationFrame); HdLook.nowin = true; for (let i = 0; i < 90 && (HdLook.win.a !== 0 || HdLook.busy); i++) await frame(); for (let i = 0; i < 4; i++) await frame();
+  const k = devicePixelRatio, out = pts.map(([x, y, z]) => { const [sx, sy] = HdLook.screenOf(x, y, z); return [...HdLook.read(Math.round(sx * k), Math.round(sy * k), 1, 1).data.slice(0, 3)]; });
+  HdLook.nowin = false; for (let i = 0; i < 90 && (HdLook.win.a !== 1 || HdLook.busy); i++) await frame(); for (let i = 0; i < 4; i++) await frame(); return out; }"""
 # the whole picture with the window and without it, as PNG data URLs (kept in the run's shots when the gorge's arc is
 # seen: #138, an arc drawn on some runs only, not by land changing between the pictures)
 PICS = """async () => { const frame = () => new Promise(requestAnimationFrame), W = cv.width, H = cv.height, out = [];
@@ -48,16 +52,18 @@ SIGHT = 7                                                                   # (v
 APART = {(dx, dy) for dx in (-9, -8) for dy in (2, 3)}
 
 
-def test_the_window_opens_the_whole_cave_you_are_in_and_not_another(browser, server):
+def test_the_circle_shows_the_cave_floor_where_it_is_clear_and_the_stone_where_it_is_gone(browser, server):
     """The owner in a cave under a stone plateau, the porthole round him: "the whole point of x-ray is to unlock the whole view
-    of a cave entirely, not a little circle. I'm blind in that cave!" Every floor of the cave you are in, its branches and its
-    room, is seen where the screen shows it; a cave no way joins stays under the stone; its sides are cut in whole art px, no checker
-    (owner: "that x-ray you did created awful borders": a 4x4 dither down every side).
+    of a cave entirely, not a little circle. I'm blind in that cave!" Its sides cut in whole art px, no checker (owner: "that x-ray you
+    did created awful borders": a 4x4 dither down every side).
 
-    #729, the owner's one rule (circle-spec.md point 3, "the window in your space's whole shape ... delete them"): the window is no longer the cave's whole shape. The floors of
-    your cave in a straight line of air within SIGHT tiles of you are in it and seen, what is past SIGHT + 1 tiles (the far end of the corridor, the room) is not; the other
-    cave still has no window. Gone with the whole shape: every floor of the cave seen from one end,
-    and the edge looks B and C (HdLook.edge, read nowhere since 46a58c91: B and C were the same picture); the side's no-checker check stays."""
+    #729, the owner's one rule (circle-spec.md point 3, "the window in your space's whole shape ... delete them"): the cave is no longer seen whole,
+    one circle of sight round you is: the land is clear to 24 art px from it, gone at 48 (about 1.5 and 3 tiles), stone beyond. Three claims on the picture, tile by tile
+    (HdLook.lens of the tile's floor point): where the lens is under .02 the px is the cave floor's own colour, not the stone's; where it is 1 the px is the land's own,
+    the same as with the window shut (the other cave too); in between nothing is claimed. And one on the window's data alone (HdLook.winAt): the floors of your cave in a straight line
+    of air within SIGHT tiles of you are in it, the far ones past SIGHT + 1 tiles (the far end of the corridor, the room) and the other cave are not. Gone with the whole shape: every
+    floor of the cave seen from one end; the edge looks B and C (HdLook.edge, nothing reads it since 46a58c91: B and C were one picture, A the checker's). The side's no-checker check
+    now reads the circle's own fading edge, west of you and above you."""
     g = hd(browser, server)
     calm(g)
     x, y = g.pos()
@@ -69,31 +75,36 @@ def test_the_window_opens_the_whole_cave_you_are_in_and_not_another(browser, ser
     g.wait("HdLook.win.a === 1 && !HdLook.busy", timeout=8000)
     quiet(g)
     W, H = g.js("[innerWidth, innerHeight]")
-    stone = g.js(PX, [x - 8.5, y + 2.5, 5])                                 # (the plateau's top, far from the caves and past the land's cut round you)
     on = lambda p: 8 < p[0] < W - 8 and 8 < p[1] < H - 60
-    shut, opened, leak = [], [], []
-    for dx, dy in sorted(CAVE | APART):
-        if not on(g.js(SCR, [x + dx + .5, y + dy + .5, 0])):
-            continue
-        c, w = g.js(PX, [x + dx + .5, y + dy + .5, 0]), g.js(f"HdLook.winAt({x + dx}, {y + dy})")
-        if (dx, dy) in APART and (w is not None or not (max(c) - min(c) < 20 and lum(c) > 50)):     # (opened: in the window, or not stone's grey. It was within 40 of one px of the top's stone: the plateau's top has its darker px, [142, 150, 143] against [159, 165, 157])
-            opened.append(((dx, dy), c, w))
-        elif (dx, dy) in CAVE and (dx == 0 or dy == -2) and max(abs(dx), abs(dy + 2)) <= SIGHT and (w is None or far(c, stone) <= 40):
-            shut.append(((dx, dy), c, w))
-        elif (dx, dy) in CAVE and max(abs(dx), abs(dy + 2)) > SIGHT + 1 and w is not None:
-            leak.append(((dx, dy), w))
-    seen = [t for t in CAVE if on(g.js(SCR, [x + t[0] + .5, y + t[1] + .5, 0]))]
-    assert len(seen) >= 30, seen                                             # (most of the cave is on the screen)
-    assert not shut, f"a floor of your cave in a straight line of air within {SIGHT} tiles is shut: {shut}; stone {stone}"     # (#729) the floors the circle reaches are in the window and seen
-    assert not leak, f"a floor of your cave past {SIGHT + 1} tiles is in the window: {leak}"                                 # (#729) the cave's far branches and room are not looked through
-    assert not opened, (opened, stone)                                        # the other cave: no window on it, the plateau's top over it
-    # the side: across the window's west end (the corridor's floor at dx -SIGHT, #729), art px by art px, in each look
-    a, b = g.js(SCR, [x - SIGHT - 2, y - 2, 0]), g.js(SCR, [x - SIGHT + 2, y - 1.4, 0])
-    rows = {e: g.js(ROWS, [e, a[0], a[1], b[0], b[1]]) for e in ("B", "C", "A")}
-    for e, rs in rows.items():
+    stone = g.js(PX, [x + 2.5, y + 4.5, 5])                                 # (the plateau's top south of you, in the land's own colour: far from the cave and from the circle)
+    body = {(0, -2), (0, -3)}                                               # (your sprite stands over them)
+    tiles = [t for t in sorted(CAVE | APART) if t not in body and on(g.js(SCR, [x + t[0] + .5, y + t[1] + .5, 0]))]
+    assert len([t for t in tiles if t in CAVE]) >= 30, tiles                # (most of the cave is on the screen)
+    info = {t: (g.js(f"HdLook.lens({x + t[0]}, {y + t[1]}, 0)"), g.js(PX, [x + t[0] + .5, y + t[1] + .5, 0]), g.js(f"HdLook.winAt({x + t[0]}, {y + t[1]})")) for t in tiles}
+    shut = dict(zip(tiles, g.js(SHUT, [[x + t[0] + .5, y + t[1] + .5, 0] for t in tiles])))
+    report = "; ".join(f"{t}: lens {l:.2f} px {c} win {w is not None} shut {shut[t]}" for t, (l, c, w) in info.items()) + f"; stone {stone}"
+    clear = [t for t, (l, c, w) in info.items() if l < .02]
+    gone = [t for t, (l, c, w) in info.items() if l == 1]
+    assert clear and gone, report
+    floor = g.js(PX, [x + .5, y - 6 + .5, 0])                               # (the north branch's floor, in the middle of the circle's clear part: the cave floor's own colour)
+    wrong = [(t, info[t][1]) for t in clear if far(info[t][1], stone) <= 40 or far(info[t][1], floor) > 50]
+    assert not wrong, f"where the circle is clear (lens under .02) the px is not the cave floor's colour {floor} (stone {stone}): {wrong}; all: {report}"
+    land = [(t, info[t][1], shut[t]) for t in gone if far(info[t][1], shut[t]) > 12]
+    assert not land, f"where the circle is gone (lens 1) the px is not the land's own, as with the window shut: {land}; all: {report}"
+    inside = [t for t in CAVE if t in info and (t[0] == 0 or t[1] == -2) and max(abs(t[0]), abs(t[1] + 2)) <= SIGHT and info[t][2] is None]
+    leak = [(t, info[t][2]) for t in CAVE if t in info and max(abs(t[0]), abs(t[1] + 2)) > SIGHT + 1 and info[t][2] is not None]
+    other = [(t, info[t][2]) for t in APART if t in info and info[t][2] is not None]
+    assert not inside, f"a floor of your cave in a straight line of air within {SIGHT} tiles is not in the window: {inside}; {report}"     # (#729) the window's data
+    assert not leak, f"a floor of your cave past {SIGHT + 1} tiles is in the window: {leak}"                                                 # (#729) the cave's far branches and room are not looked through
+    assert not other, f"the other cave is in the window: {other}"                                                                            # the other cave: no window on it
+    # the side: the circle's fading edge, 24 to 48 art px from it, west of you along your floor and above you along the branch north, art px by art px
+    me = g.js(SCR, [x + .5, y - 2 + .5, 0])
+    z = g.js("zoom")
+    for name, box in {"west": [me[0] - 52 * z, me[1] - 10 * z, me[0] - 20 * z, me[1] + 10 * z], "north": [me[0] - 16 * z, me[1] - 56 * z, me[0] + 16 * z, me[1] - 20 * z]}.items():
+        rs = g.js(ROWS, box)
         bad = [(j, i) for j, r in enumerate(rs) for i in range(len(r) - 3)
                if far(r[i], r[i + 2]) < 12 and far(r[i + 1], r[i + 3]) < 12 and far(r[i], r[i + 1]) > 40]
-        assert not bad, (e, bad[:5], [r[max(0, bad[0][1] - 3):bad[0][1] + 6] for r in rs] if bad else None)        # no checker: no px alternating with another along a row (the dither did, a px each)
+        assert not bad, (name, bad[:5], [r[max(0, bad[0][1] - 3):bad[0][1] + 6] for r in rs] if bad else None, f"over {len(rs)} rows of {len(rs[0])}")        # no checker: no px alternating with another along a row (the dither did, a px each)
 
 
 # the owner's gorge (doben8, caves -11,-40): cliffs 12 high, a river in two depths and a cliff's corner in it
