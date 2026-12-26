@@ -245,7 +245,7 @@ def test_the_circle_s_rim_shows_the_back_wall_to_its_top_not_the_meadow_behind_t
       for (let i = 0; i < d.length; i += 4) r.push(d[i + 1] > d[i] + 15 && d[i + 1] > d[i + 2] + 30 ? "g" : "."); return r.join(""); }"""   # (g: meadow green; . anything else)
     mid = g.js(SCR, [x - 3.5, y - 4, 0])
     head = g.js(SCR, [x - 3.5, y - 3.5, 0])[1]                                  # (one tile north of your tile's middle: your head's top, your body is under it)
-    cols = {dx: g.js(scan, [mid[0] + dx, mid[1] - 130, head]) for dx in (0, 12, 24, 36, 48)}   # (down to your head, not past it: your colour is a cat's, green for one in ten, and the first columns are over your body; the second scan leaves your body's columns out)
+    cols = {dx: g.js(scan, [mid[0] + dx, mid[1] - 130, head if dx < 24 else mid[1] + 130]) for dx in (0, 12, 24, 36, 48)}   # (the two columns over your body end at your head, not past it: your colour is a cat's, green for one in ten; the others, beside the body, to the old end, 130 px below the middle; the second scan leaves your body's columns out)
     bad = {dx: c for dx, c in cols.items() if "g" in c.lstrip("g")}
     assert not bad, "columns (px right of the passage's middle) where meadow green comes back after the hill's top: " + " | ".join(f"{dx}: {c}" for dx, c in bad.items())
     scan = """([cx0, y0, y1, n, me]) => { const k = devicePixelRatio, bad = [], D = (d, a, b) => Math.abs(d[a] - d[b]) + Math.abs(d[a + 1] - d[b + 1]) + Math.abs(d[a + 2] - d[b + 2]);
