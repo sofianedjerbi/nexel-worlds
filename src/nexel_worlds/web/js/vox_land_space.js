@@ -49,9 +49,22 @@ const VoxLandReach = ({host, real, topOf, inBox, at, cx, cy, r, pt, D, NO, DIR, 
     }
     // (the kind you stand in: OUTDOORS when the sky is over you and most of the air you see is under the sky, else under cover: a lit tile in a cave is a hole in its roof, the cave stays round you. Your own tile is always in.)
     const nSky = seen.filter((t) => t[2]).length; sky0 = sky0 && nSky * 2 > seen.length;
-    // (the one open air a cave's space keeps: the end of a shaft, a 1-wide opening with a wall on each side: the passage's own light reaches it, as the shaft's floor at a passage's end is lit as the passage's, not as the sky's: vox_style_fs.js sk)
-    const shaft = (x, y, f) => (solidC(real(x - 1, y), f + 1) && solidC(real(x + 1, y), f + 1)) || (solidC(real(x, y - 1), f + 1) && solidC(real(x, y + 1), f + 1));
-    for (const [i, f, open, far, dy, X, Y] of seen) if ((open === sky0 || (open && !sky0 && shaft(X, Y, f))) && !(sky0 && dy > 0 && f > L0)) {   // (under the open sky, ground a step higher than you and nearer the eye than you is a block in front of your space, not a floor of it: the circle takes it away like any other block)
+    // (the one open air a cave's space keeps: a hole in its roof. The patch of joined open air at that floor (the game's own walk, tile to tile, on the same level) that blocks close on every side is the cave's, whatever its width: the end of a
+    // shaft, a pit in the ceiling. A patch that goes on past the reach, or drops away, is outdoors, and stays the outside's light: the notch of a cutting a tunnel's mouth comes out into, the meadow behind it)
+    const SPAN = lim + 1, holes = new Map();
+    const hole = (X, Y, f) => {
+      const k = (X * 4099 + Y) * 64 + f, got = holes.get(k); if (got !== undefined) return got;
+      const seenAt = new Set([X * 4099 + Y]), todo = [[X, Y]]; let closed = true;
+      while (todo.length && closed) { const [x, y] = todo.pop();
+        if (Math.max(Math.abs(x - sx), Math.abs(y - sy)) > SPAN) { closed = false; break; }
+        for (const [ox, oy] of DIR) { const nx = x + ox, ny = y + oy, nk = nx * 4099 + ny; if (seenAt.has(nk)) continue;
+          if (!real(nx, ny)) { closed = false; break; }
+          if (topOf(nx, ny) > f) continue;
+          if (floorOf(x, y, nx, ny, f) !== f) { closed = false; break; }
+          seenAt.add(nk); todo.push([nx, ny]); } }
+      holes.set(k, closed); return closed;
+    };
+    for (const [i, f, open, far, dy, X, Y] of seen) if ((open === sky0 || (open && !sky0 && hole(X, Y, f))) && !(sky0 && dy > 0 && f > L0)) {   // (under the open sky, ground a step higher than you and nearer the eye than you is a block in front of your space, not a floor of it: the circle takes it away like any other block)
       reachA[i] = f; clsA[i] = 1; farA[i] = far; reached.push(i); }
     for (const [x, y] of body) { const i = at(x, y); if (i >= 0 && !reached.includes(i)) { reachA[i] = L0; clsA[i] = 1; farA[i] = 0; reached.push(i); } }   // (every tile your body is on is in your space)
   }

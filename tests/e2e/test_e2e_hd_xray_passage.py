@@ -31,7 +31,7 @@ def test_down_a_passage_a_level_floor_has_no_band_a_step_up_its_riser_a_step_dow
     # (a band is a row of the floor darker ACROSS the passage: each row's median of three px across the floor's middle, .35 to .65
     #  of the tile. Not out to its sides: seen aslant, the passage's walls stand over the floor's edges there, more in some rows
     #  than others, and a median out to .2 and .8 went from the floor's grey to the walls' at one row: a "band" that was the walls)
-    across = [[g.js(PX, [x - 4 + k, y - 1 + .5 - i * .05, 0]) for k in (.35, .5, .65)] for i in range(70) if clear(x - 3.5, y - .5 - i * .05, 0)]
+    across = [[g.js(PX, [x - 4 + k, y - 1 + .5 - i * .05, 0]) for k in (.35, .5, .65)] for i in range(70) if clear(x - 3.5, y - .5 - i * .05, 0) and all(g.js(f"HdLook.spaceAt({x - 4}, Math.floor({y - .5 - i * .05 + e}))") is not None for e in (-.02, .02))]   # (the floor of YOUR space: past its end the floor is the land's own, cold, a step in light that is the edge of what you see, not a band across the way)
     assert len(across) >= 12, f"only {len(across)} rows of the level passage are in the circle (nothing to prove)"
     level = [sorted(lum(c) for c in row)[1] for row in across]
     med = sorted(level)[len(level) // 2]
@@ -45,8 +45,9 @@ def test_down_a_passage_a_level_floor_has_no_band_a_step_up_its_riser_a_step_dow
     near, low = lum(g.js(PX, [bx, y - 3 + .2, 0])), lum(g.js(PX, [bx, y - 3.5, -1]))
     lens = [round(g.js(f"HdLook.lens({bx}, {y - 3 + d}, {z})"), 2) for d, z in ((.01, 0), (.2, 0), (-.5, -1), (-1.5, -1))]
     assert all(v < .02 for v in lens[:3]), f"lens at the lip rows, the near floor, the lower floor .5 north of the lip: {lens}"
-    me, at_ = g.js(SCR, [x + 4.5, y - 2.5, 0]), g.js(SCR, [bx, y - 3.5, -1])
-    assert abs(me[0] - at_[0]) >= 4, f"the sample is {abs(me[0] - at_[0]):.1f} px from your middle, under your body: you {me}, sample {at_}"   # (your body is about 9 px wide)
+    me, at_, nx = g.js(SCR, [x + 4.5, y - 2.5, 0]), g.js(SCR, [bx, y - 3.5, -1]), g.js(SCR, [x + 5.5, y - 2.5, 0])
+    half = 9 / 2 * abs(nx[0] - me[0]) / 16                                    # (your body is 9 art px wide, a tile 16: half its drawn width, in the screen px SCR gives)
+    assert abs(me[0] - at_[0]) >= half, f"the sample is {abs(me[0] - at_[0]):.1f} screen px from your middle, your body's half width is {half:.1f}: you {me}, sample {at_}"
     assert max(down) > near * 1.15 and max(down) > low * 1.3, f"lip rows {[round(v) for v in down]}, near floor {near:.0f}, lower floor {low:.0f}"   # a step down: the near floor's edge, lit, over the lower floor (its lip was one row of paint: left out at this pitch)
 
 
@@ -98,3 +99,43 @@ def test_the_circle_opens_the_same_to_the_left_and_to_the_right_of_a_symmetric_p
     odd = [(dx, dy) for dx in range(1, 8) for dy in range(-7, 8) if sp[(dx, dy)] != sp[(-dx, dy)]]
     seen = {k: v for k, v in sp.items() if v}
     assert not odd, f"tiles (dx, dy from you) in your space on one side and not the mirror one: {odd}; your space: {sorted(seen)}"
+
+
+def _land_with_open_tiles(g, open_tiles, passage_to=-2):
+    """A four-high hill with a passage north from a corridor, roofed up to dy -4, and `open_tiles` (dx, dy): floor at your level, no roof, under the sky."""
+    x, y = g.pos()
+    lv = {(dx, -1): "0" for dx in range(-6, 7)} | {(0, dy): "0" for dy in range(-4, -1)} | {t: "0" for t in open_tiles}
+    rows = ["".join("-" if (dx, dy) in lv else "." for dx in range(-8, 9)) for dy in range(-7, 2)]
+    covered = lambda dx, dy: (dx, dy) in lv and (dx, dy) not in open_tiles
+    g.stamp(-8, -7, ["." * 17] * 9, levels=["4" * 17] * 9)
+    g.stamp(-8, -7, rows, levels=["".join(lv.get((dx, dy), "4") for dx in range(-8, 9)) for dy in range(-7, 2)],
+            roofs=["".join("4" if covered(dx, dy) else "0" for dx in range(-8, 9)) for dy in range(-7, 2)],
+            heads=["".join("2" if covered(dx, dy) else "0" for dx in range(-8, 9)) for dy in range(-7, 2)])
+    g.rpc("dev_teleport", x=x, y=y + passage_to, z=0)
+    g.wait("HdLook.win.a === 1 && !HdLook.busy && (HdLook.win.ce === undefined || HdLook.win.ce >= .999)", timeout=8000)
+    quiet(g)
+    return x, y
+
+
+def test_a_shaft_two_tiles_wide_at_a_passage_s_end_is_lit_like_the_passage(browser, server):
+    """#729, one logic: a lit tile in a cave is a hole in its roof, whatever its width. A shaft 2 x 2 at the passage's end, shut in by land on every side,
+    is the cave's: in your space, its floor lit as the passage's (a rule for a shaft one tile wide left a wider one dark, the sky's light on its floor)."""
+    g = hd(browser, server)
+    calm(g)
+    x, y = _land_with_open_tiles(g, [(0, -5), (1, -5), (0, -6), (1, -6)], passage_to=-2)
+    out = [(dx, dy) for dx, dy in ((0, -5), (0, -6)) if g.js(f"HdLook.spaceAt({x + dx}, {y + dy})") is None]
+    assert not out, f"tiles of the 2 x 2 shaft in your line (the two north of you) not in your space: {out}"
+    way = [lum(g.js(PX, [x + .5, y - 1.1 - i * .05, 0])) for i in range(90)]                       # (to y - 5.55: short of the shaft's north wall's foot shade, as the one tile wide shaft's)
+    passage, shaft = way[:36], way[56:]
+    med = sorted(passage)[len(passage) // 2]
+    assert min(shaft) > med * .7 and max(shaft) - min(shaft) < .25 * med, f"{med} {' '.join(str(round(v)) for v in way)}"   # (.25: your lantern's light falls in steps with distance, 186 then 157 two tiles on; the sky's light on this floor was 51 against 173)
+
+
+def test_a_tunnel_s_mouth_into_a_one_wide_cutting_to_the_meadow_is_not_your_space(browser, server):
+    """#729, one logic: ground outside, seen through a mouth, keeps the light of outside. A passage that comes out into a cutting one tile wide with a wall on
+    each side, leading on to the meadow, is outdoors: it goes on past the reach (a rule for a tile with walls on two sides took the cutting into the cave's space)."""
+    g = hd(browser, server)
+    calm(g)
+    x, y = _land_with_open_tiles(g, [(0, -5), (0, -6), (0, -7)], passage_to=-2)
+    inside = [(dx, dy) for dx, dy in ((0, -5), (0, -6), (0, -7)) if g.js(f"HdLook.spaceAt({x + dx}, {y + dy})") is not None]
+    assert not inside, f"tiles of the cutting in your space: {inside}"
