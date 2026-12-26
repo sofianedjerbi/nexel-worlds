@@ -42,6 +42,16 @@ function surfacesAt(x, y) {                 // every height you can stand at, lo
   return out;
 }
 // as Movement.height: the ground at or under z here (the lowest ground, if none is)
+// A tile's column with what is built on it merged in (floors.js: a block built is one more solid cell): the land's cells and the built ones,
+// as one column. For where you can walk and what hides you (vox_land_space.js); the land as it is drawn stays colAt.
+function spaceAt(x, y, c = colAt(x, y)) {
+  const over = Floors.cells(x, y); if (!over || !over.size) return c;
+  const r = []; for (let i = 0; i < c.length; i += 2) r.push([i ? c[i - 1] + 1 : -Infinity, c[i]]);
+  for (const z of over.keys()) r.push([z, z]);
+  r.sort((p, q) => p[0] - q[0]); const m = [];
+  for (const g of r) { const e = m[m.length - 1]; if (e && g[0] <= e[1] + 1) e[1] = Math.max(e[1], g[1]); else m.push(g.slice()); }
+  const out = []; m.forEach((g, i) => { if (i) out.push(g[0] - 1); out.push(g[1]); }); return out;
+}
 function settleAt(x, y, z) { const s = surfacesAt(x, y), under = s.filter((v) => v <= z); return under.length ? under[under.length - 1] : s[0]; }
 // as Movement.landing: the height a step from height h onto (x, y) lands at, or null (a wall). A body is one cell
 // (h + 1). Where that cell is solid there it is a step: you jump up onto it if you jump (`jump`: false, a walk that

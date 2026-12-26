@@ -6,7 +6,7 @@
 //   of(p, now, cl) -> [L, Lf]: the level you stand at (your tile's), and the same between two tiles: on the straight line between their heights (the game's own line, relief.js liftOf: a hop is an arc over it).
 //   over(x, y, L, k) -> LEVELS OF LAND OVER THE EYE'S LINE to the feet of somebody on (x, y) at L (k: levels the line climbs a tile south, relief.js eyeRise): 0: seen through the open air (or a cave's mouth);
 //     .5: half a body hidden; 1 or more: all of it (a level is a body's height) (99: the line runs into a ceiling, or into anything when a roof is over the feet: nothing of a body shows). A block somebody put (a wall you built) is not land. EVERY question of "does land hide this" is asked here (hd.js `hidden`, the land search's own, the tilt's walls all ask it).
-//   hides(tx, ty, L, k, px) -> land under the open sky between the eye and you hides you whole: the x-ray window opens on your space as under a roof (hd.js). (you are not drawn up at the rim south of you)
+//   headHid(tx, ty, L, k, me, px) -> the share of your head's px land under the open sky between the eye and you hides: the x-ray window opens on your space as under a roof (hd.js). (you are not drawn up at the rim south of you)
 //   own(place, roof, cov) -> the boxes of the x-ray window that are yours whatever the search for your space has found yet: your tile, floor to ceiling, and the covered tiles you just came from (vox_style.js adds the ones its window lacks)
 // what of the land is drawn over a place (HdLevel's): what veils a floor, the wall a cell is drawn on, given HdLevel's topAt
 const HdLevelWall = ({topAt}) => {
@@ -40,7 +40,7 @@ const HdLevelWall = ({topAt}) => {
 };
 
 // the land south of a place (HdLevel's): the rows of it shown, what of it hides a body, given HdLevel's topAt
-const HdLevelSouth = ({topAt}) => {
+const HdLevelSouth = ({topAt, col}) => {
   // SOUTH: the rows south of you the screen shows. On flat land `flat` (the screen's foot over a row's height); land south of you higher than you is nearer the eye, a row of it
   // shows as one ks of its levels nearer you (ks: levels the eye's line climbs a tile): a hill climbed south shows more rows, and the land made round you reaches them. Every other column
   // of the screen's width (a ridge two columns wide is still met); kept till where you are or what is asked changes (once a step, not once a frame)
@@ -60,7 +60,21 @@ const HdLevelSouth = ({topAt}) => {
     for (let d = 1; d <= 8; d++) if (standing(x0, y0 + d) > z + (y0 + d - y) * k) return true;
     return false;
   }
-  return {south, behind};
+
+  // (the column of ONE answer: the land, what is built on it and what stands as boxes (a wall, a fence, a roof), merged as one: do these hide you from the eye that draws the picture)
+  const blockCol = (x, y) => {
+    const c = (Voxels.host.space ? Voxels.host.space(x, y) : null) || col(x, y); if (!Structures.WALLS.includes(combAt(x, y) || "-")) return c; const bs = HdThings.at(x, y); if (!bs || !bs.length) return c;
+    const r = []; if (c) for (let i = 0; i < c.length; i += 2) r.push([i ? c[i - 1] + 1 : -1e9, c[i]]);
+    if (Structures.WALLS.includes(combAt(x, y) || "-")) { let hi = -1e9; for (const b of bs) hi = Math.max(hi, thingZ(x, y) + (b.z + (b.h || 0)) / RELIEF_STEP); if (hi > -1e9) r.push([thingZ(x, y), hi]); }   // (BUILT blocks only: a wall, a door, a window in it (Structures.WALLS). Never a tree, a bush, a rock, a fence or furniture: they stand on the land and do not hide you wholly)
+    r.sort((p, q) => p[0] - q[0]); const m = [];
+    for (const g of r) { const e = m[m.length - 1]; if (e && g[0] <= e[1] + 1) e[1] = Math.max(e[1], g[1]); else m.push(g.slice()); }
+    const out = []; m.forEach((g, i) => { if (i) out.push(g[0] - 1); out.push(g[1]); }); return out;
+  };
+  const blockTop = (x, y) => { const c = blockCol(x, y); return c && c.length ? c[c.length - 1] : 0; };
+  function overB(x, y, L, k, n = 20) { let m = 0; for (let d = 1; d <= n; d++) { const c = blockCol(x, y + d), e = L + (d - .5) * k; if (!c || !c.length) continue; for (let i = 0; i < c.length; i += 2) if (c[i] > e && (i ? c[i - 1] : -1e9) < e + k) m = Math.max(m, i && c[i - 1] > e ? 99 : c[i] - e); } return m > 0 && blockTop(x, y) > L ? 99 : m; }
+  // (what stands on blocks the window sees through: the tile (tx, ty) south of (x, y), within the columns the window opens (xr: its tiles' x range), whose blocks reach over the eye's line (k) to you at level L, and z at or above their top)
+  const onBlocks = (x, y, L, k, tx, ty, z, xr) => { const d = ty - Math.floor(y); return d >= 1 && d <= 20 && tx >= xr[0] && tx <= xr[1] && z > L && blockTop(tx, ty) > L + (d - .5) * k && z >= blockTop(tx, ty) - 1; };
+  return {south, behind, blockCol, blockTop, overB, onBlocks};
 };
 
 // the level a body is drawn at (HdLevel's of), given HdLevel's topAt
@@ -101,11 +115,11 @@ const HdLevel = (() => {
     const b = !p.free && BodyPlace.of(p), [L, Lf] = p.free ? [p.z, p.z] : of(p, now);
     place = {tx: b ? b.tx : Math.round(p.x), ty: b ? b.ty : Math.round(p.y), L, Lf, free: !!p.free}; cov = p.free ? {top: L, dep: 0, roof: false, rim: rim(place.tx, place.ty, L)} : cover(place); return place;
   }
-  const {south, behind} = HdLevelSouth({topAt});
+  const {south, behind, blockCol, blockTop, overB, onBlocks} = HdLevelSouth({topAt, col});
   // aim(P, k, part) -> BUILD MODE'S CURSOR UNDER THE LAND (#466): its cell {tx, ty, L} and the land over it (cover), when it is not your tile and a roof is over it or the land south of it
   // hides it from the eye (hides, as you); else null: in the open nothing changes. The land's window opens round it as round you (hd.js); the eye stays yours
   function aim(P, k, part) { const e = Floors.eye(); if (!e) return null; const w = {tx: e.x, ty: e.y, L: e.z}, c = cover(w);   // (whose window it is: floors.js eye, the cursor's cell in build mode)
-    return (w.tx !== P.tx || w.ty !== P.ty) && !solid(col(w.tx, w.ty), w.L + 1) /* a cell with air over it, as where a body stands: sunk in the ground to dig (build_cursor.js under) it is in no space: no window */ && (c.roof || hides(w.tx, w.ty, w.L, k, 0, part)) ? Object.assign(w, c) : null; }
+    return (w.tx !== P.tx || w.ty !== P.ty) && !solid(col(w.tx, w.ty), w.L + 1) /* a cell with air over it, as where a body stands: sunk in the ground to dig (build_cursor.js under) it is in no space: no window */ && (c.roof || over(w.tx, w.ty, w.L, k) >= part) ? Object.assign(w, c) : null; }
   function cover({tx, ty, L}) { const top = topAt(tx, ty); return {top, dep: Math.max(0, top - L), roof: top > L, rim: rim(tx, ty, L)}; }
   const of = HdLevelOf({topAt});
   function over(x, y, L, k, n = 20, put = false) { let m = 0; for (let d = 1; d <= n; d++) { const c = col(x, y + d), e = L + (d - .5) * k; if (!c || !c.length || (!put && matAt(x, y + d))) continue; for (let i = 0; i < c.length; i += 2) if (c[i] > e && (i ? c[i - 1] : -1e9) < e + k) m = Math.max(m, i && c[i - 1] > e ? 99 : c[i] - e); } return m > 0 && topAt(x, y) > L ? 99 : m; }
@@ -121,11 +135,12 @@ const HdLevel = (() => {
     trail = trail.filter((t) => t.length < 5 && (t[0] !== tx || t[1] !== ty) && Math.abs(t[0] - tx) + Math.abs(t[1] - ty) <= 3).slice(-3).concat([b]); return trail;   // (behind you: only what was under a roof; under the open sky the land there is as it is)
   }
   const rim = (tx, ty, L) => Math.max(L, topAt(tx, ty), topAt(tx + 1, ty), topAt(tx - 1, ty), topAt(tx, ty - 1), topAt(tx, ty + 1));   // (the level of the land round your hole: its rim)
-  // hides(tx, ty, L, k, px) -> the land south of you over the eye's line (k: its climb a tile) hides all of you that shows (a body is a level; px: art px of it under your feet's line, a swimmer's sink): the x-ray window (hd.js).
-  // ONE answer for any wall between the eye and you under the open sky: a shaft's south wall, a gorge's bank, a cliff over a river. (You were LIFTED to the rim south of you instead: in a river at a cliff 12 high, drawn on its top edge)
-  const hides = (tx, ty, L, k, px = 0, part = 1) => over(tx, ty, L, k) >= part - px / 16;   // (part: how much of you hidden is enough: all of you, or a quarter where the eye looks down no steeper, hd.js PART)
+  // headHid(tx, ty, L, k, me, px = 0) -> the share of your head's own px (hd_level_px.js head) the land south of you hides, on the eye's line (k: its climb a tile); px: art px a swimmer sinks. THE circle of sight's one measure (hd.js): blocks that
+  // cover your legs or your waist are in front of you, drawn in front of you; a head they cover opens the circle, under any sky, in a room, in the earth. ONE answer for any wall between the eye and you, a shaft's south wall, a gorge's bank, a cliff
+  // over a river. (You were LIFTED to the rim south of you instead: in a river at a cliff 12 high, drawn on its top edge)
+  const headHid = (tx, ty, L, k, me, px = 0) => head(me, overB(tx, ty, L, k) + px / 16);
   const {veils, wall, wallAt} = HdLevelWall({topAt});
   const {drawsOf} = HdLevelDraws;
-  const {cut, body, covered} = HdLevelPx;
-  return {track, aim, south, foot, DRAW_AT, own, over, front, hides, behind, covered, veils, wall, wallAt, cut, body, drawsOf, get place() { return place; }, get cover() { return cov; }, coverOf: cover};
+  const {cut, body, head} = HdLevelPx;
+  return {track, aim, south, foot, DRAW_AT, own, over, overB, blockCol, blockTop, onBlocks, front, headHid, behind, veils, wall, wallAt, cut, body, head, drawsOf, get place() { return place; }, get cover() { return cov; }, coverOf: cover};
 })();

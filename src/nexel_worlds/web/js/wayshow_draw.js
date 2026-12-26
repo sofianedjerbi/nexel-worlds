@@ -5,7 +5,7 @@
 const WayDraw = (() => {
   const OUT = ["....##....", "...#oo#...", "..#oooo#..", ".#oooooo#.", "#oooooooo#", "####oo####", "...#oo#...", "...#oo#...", "...####..."];      // (the arrow up over the way's end, art px: ink round cream)
   const INK = "#5b3f36", DX = {N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0]};
-  let cap = null, capKey = "", capAt = 0, capSize = [0, 0], capSide = "", capBad = 0, youAt = null, lit = null, fno = 0;
+  let cap = null, capKey = "", capAt = 0, capSize = [0, 0], capSide = "", capBad = 0, youAt = null, keptAt = null, lit = null, fno = 0;
   let nh = 0;   // (the marks of the way hidden this frame: paint's and its parts', api.hidden)
   const touching = () => document.body.classList.contains("touch");
   function hide(S) {      // the cap, the button that blinks: gone when nothing drew them this frame (S: the way, WayShow)
@@ -25,10 +25,11 @@ const WayDraw = (() => {
     if (html !== capKey) { capKey = html; cap.innerHTML = html; cap.style.display = "block"; capSize = [cap.offsetWidth, cap.offsetHeight]; capSide = ""; }
     const S = onArt, rx = S(r.x), ry = S(r.y), [w, h] = capSize, G = 6, keys = Target.drew.map((d) => d.r).filter((v) => v);
     const k = Prompts.keep || [], b0 = k[0], body = youAt ? [{x: youAt[0] - 8 * u, y: youAt[1] - 21 * u, w: 16 * u, h: 23 * u}] : [];
-    const you = [...body, ...(youAt && b0 ? k.map((q) => ({...q, x: q.x - b0.x - b0.w / 2 + youAt[0], y: q.y - b0.y - b0.h + youAt[1]})) : k), ...(not ? [not] : [])];
-    const my = ry + Math.round(r.h / 2 - h / 2), mx = rx + Math.round(r.w / 2 - w / 2), at = {right: [rx + Math.round(r.w) + G, my], left: [rx - G - w, my], over: [mx, ry - G - h], under: [mx, ry + Math.round(r.h) + G]};
+    const you = [...body, ...(youAt && keptAt && b0 ? k.map((q) => ({...q, x: q.x + youAt[0] - keptAt[0], y: q.y + youAt[1] - keptAt[1]})) : k), ...(not ? [not] : [])];
+    const my = ry + Math.round(r.h / 2 - h / 2), mx = rx + Math.round(r.w / 2 - w / 2), at = {right: [rx + Math.round(r.w) + G, my], left: [rx - G - w, my], over: [mx, ry - G - h], under: [mx, ry + Math.round(r.h) + G], rightK: [Math.max(rx + Math.round(r.w), ...you.map((k) => k.x + k.w)) + G, my], leftK: [Math.min(rx, ...you.map((k) => k.x)) - G - w, my]};   // (rightK, leftK: past all of you and your name, the last places when every side lies on you: the cap never lies on your name)
     const on = (l, t = 0) => ([x, y]) => l.some((k) => x < k.x + k.w - t && k.x + t < x + w && y < k.y + k.h - t && k.y + t < y + h), off = ([x, y]) => x < 4 || y < 4 || x + w > innerWidth - 4 || y + h > innerHeight - 4, onYou = on(you), onKey = on(keys);
     // (the side kept until it is on you by more than your step's bob, 2 art px: a cap flush under your name went over the tile and back for one frame each step at a sprint)
+    pref = [...pref, "rightK", "leftK"];
     const kept = pref.includes(capSide) && !off(at[capSide]) && !on(body)(at[capSide]) && (!on(you, 2 * u)(at[capSide]) ? !(capBad = 0) : ++capBad < 4);
     const side = kept ? capSide : pref.find((k) => !off(at[k]) && !onYou(at[k]) && !onKey(at[k])) || pref.find((k) => !off(at[k]) && !onYou(at[k])) || pref[0];
     if (side !== capSide) capBad = 0;
@@ -39,10 +40,10 @@ const WayDraw = (() => {
   // Is a place of the land behind land as the eye sees it (hd.js `art().behind`, the same line: land south of it over the eye's line to it, 2 tan(pitch) levels a tile), its own tile's
   // roof too (own: a block of the land itself is not hidden by its own column); not what the x-ray window shows (a tile of it, or land it has opened: its floor there is the top). -> (x, y, z, own) -> bool
   function hider() {
-    const H = typeof HdLook !== "undefined" && HdLook.on ? HdLook : null; if (!H || !H.cam) return () => false;
-    const k = Math.tan(H.cam.pitch * Math.PI / 180) * 2, open = H.win && H.win.a > 0, top = (x, y) => { const w = open && H.winAt(x, y); return w ? Math.min(w[0], topAt(x, y)) : topAt(x, y); };
-    return (x, y, z, own = true) => { const x0 = Math.floor(x), y0 = Math.floor(y), w = open && H.winAt(x0, y0); if (w && z >= w[0] - 1 && z <= w[1]) return false;      // (a tile of the window is seen, what stands before it cut away, as a body there: hd.js)
-      for (let d = own ? 0 : 1; d <= 8; d++) if (top(x0, y0 + d) > z + Math.max(0, y0 + d - y) * k) return true; return false; };
+    const me = myPos() || {x: 0, y: 0}, H = typeof HdLook !== "undefined" && HdLook.on ? HdLook : null; if (!H || !H.cam) return () => false;
+    const k = Math.tan(H.cam.pitch * Math.PI / 180) * 2, open = H.open(), top = (x, y) => { const w = open && H.openAt(x, y); return w ? Math.min(w[0], topAt(x, y)) : topAt(x, y); };
+    return (x, y, z, own = true) => { const x0 = Math.floor(x), y0 = Math.floor(y), w = open && H.openAt(x0, y0); if (w && z >= w[0] - 1 && z <= w[1] && H.lens(x0, y0, z) < .5) return false;      // (a tile of the window is seen, what stands before it cut away, as a body there: hd.js)
+      for (let d = own ? 0 : 1; d <= 8; d++) { const t = top(x0, y0 + d); if (t > z + Math.max(0, y0 + d - y) * k && !(open && y0 + d >= me.y && t > (H.level[2] === null ? -1e9 : H.level[2]) && H.lens(x0, y0, z) < .5)) return true; } return false; };      // (a block before the mark hides it unless the circle of sight opens it: the block nearer than you, and the land drawn over the mark's own px less than half, hd.js lens: the shader's own opacity, the circle on that px; a block north of you is whole, and a block no higher than your floor, rock under it, is drawn whole too)
   }
   // The picture of it, on g: at(x, y, z) -> where a point of the world is on g, u: an art px there, css: g's units -> css px
   function paint(g, at, u, now, css, wall, S) {
@@ -54,6 +55,7 @@ const WayDraw = (() => {
     const inq = (q, a, b) => { const l = [q[0][0] + (q[3][0] - q[0][0]) * b, q[0][1] + (q[3][1] - q[0][1]) * b], r = [q[1][0] + (q[2][0] - q[1][0]) * b, q[1][1] + (q[2][1] - q[1][1]) * b]; return [l[0] + (r[0] - l[0]) * a, l[1] + (r[1] - l[1]) * a]; };
     // (nothing of it is drawn on YOU: the block over your head, the one south of you lie on you in the picture: you stand in front of them, whole)
     const pe = ents.get("agent" + myId), ft = pe && at(pe.x + .5, pe.y + .5, myZ(me0.x, me0.y)), hid = hider(); nh = 0;
+    keptAt = youAt;      // (Prompts.keep is the last frame's, drawn after this: it sat on your feet of the last frame)
     youAt = ft ? [R(ft[0]) * css, R(ft[1]) * css] : null;      // (you, as you are drawn this frame: pin)
     g.save(); if (ft) { g.beginPath(); g.rect(-1e5, -1e5, 2e5, 2e5); g.rect(R(ft[0]) - 8 * u, R(ft[1]) - 21 * u, 16 * u, 23 * u); g.clip("evenodd"); }
     // where you walk: a dot a tile and one between (down a drop: one a level, on its wall), a light running along them; a pip a block of that step still to break
@@ -109,5 +111,5 @@ const WayDraw = (() => {
       const q = [at(ex, ey, lv), at(ex + 1, ey, lv), at(ex + 1, ey + 1, lv), at(ex, ey + 1, lv)];
       if (q.every((v) => v)) pin(bound(q, css), `<i class="${b.d}${hops() && !touching() ? "" : " go"}"></i>` + (hops() && !touching() ? esc(capOf("jump")) : ""), b.d === "E" || b.d === "W" ? ["over", "under", b.d === "E" ? "right" : "left"] : ["right", "left", "over", "under"], box, u * css); }
   }
-  return {paint, hide, touching};
+  return {paint, hide, touching, hides: (x, y, z) => hider()(x, y, z)};   // (hides: tests ask whether land before a point hides it)
 })();

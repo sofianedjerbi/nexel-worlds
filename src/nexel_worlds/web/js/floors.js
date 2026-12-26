@@ -58,10 +58,7 @@ const floorsIntent = ({STOREY, get, fits, no, colOf}) => {
   // (intent.js asks first): said in a few words, with what does it. Nothing: the ground's own (intent.js goes on)
   function intent(p, shift) {
     const s = myPos(), it = selected && !shift ? selected : null, isMe = s.x === p.x && s.y === p.y;
-    // (a block the room's cut leaves undrawn from where you stand, the roof on the wall you face from inside (hd_room.js), is not aimed at, as it is
-    // not seen: the aim is the highest block under it that is drawn, #535: "Take the roof block" on a wall whose roof is cut)
-    const unseen = (zz) => FLOORS && typeof HdLook !== "undefined" && HdLook.live && !!get(p.x, p.y, zz) && HdThings.hid(p.x, p.y, zz);
-    let z = settleNear(p.x, p.y, myZ(s.x, s.y)); while (unseen(z) && get(p.x, p.y, z - 1)) z--;
+    const z = settleNear(p.x, p.y, myZ(s.x, s.y));
     const c = FLOORS ? get(p.x, p.y, z) : null, on = c ? bedOf(c[1], p.x, p.y, z) : "", zArg = (zz) => (FLOORS ? {z: zz} : {});
     const place = (zz, text) => ({text, ghost: it, ok: true, z: zz, run: (d) => act("place", {dir: d, item: it, ...zArg(zz)})});
     const h = myZ(s.x, s.y);

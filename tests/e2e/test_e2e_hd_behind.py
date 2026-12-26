@@ -11,6 +11,7 @@ import pytest
 
 from test_e2e_hd_land import AT_
 from test_e2e_hd_sun import hd
+from tints import hd_tinted
 
 STEEP = 58          # the eye's pitch from above (hd.js STEEP: 78.6 till the x-ray cut what hides you, 68 when a level was 8 px)
 
@@ -42,20 +43,20 @@ def tidy(g, x, y):
     g.rest()
 
 
-def test_on_a_small_hill_and_behind_it_no_window_opens_and_behind_it_you_show_through(browser, server):
+def test_on_a_small_hill_no_window_opens_and_behind_it_the_x_ray_shows_you_whole_at_the_surface_eye(browser, server):
     g = hd(browser, server)
     calm(g)
     x, y = g.pos()
     g.stamp(3, 1, ["...."] * 3, levels=["4444"] * 3)                       # a hill four high, 4 x 3 (the sixth audit's)
     g.rest()
     on = go(g, x + 4, y + 1, 4)                                            # on its top, its north row
-    assert on["n"] == 0 and on["a"] == 0 and on["pitch"] < 36.1 and on["seen"] > .9, on
+    assert on["a"] == 0 and on["pitch"] < 36.1 and on["seen"] > .9, on
     assert green(g.js(AT_, [x + 5.5, y + 2.5, 4])), "the hill's top is its own grass"
     behind = go(g, x + 4, y)                                               # one tile north of it: behind it, not under it
-    assert behind["pitch"] > 36.1, behind                                  # (land over your head south of you: the eye looks down over it, hd_level.js clear; hidden even so: the window, hd_level.js hides)
-    assert behind["seen"] > .9, behind                                     # whole (it was one px in two of you in the disc's own px: a checker cat, audit A8 B5)
+    assert behind["pitch"] < 36.1, behind                                  # (the one x-ray rule, #729: the eye stays at the surface's pitch, as it does behind a wall you built; the window, hd_level.js hides, opens round you)
+    assert behind["a"] == 1 and behind["seen"] > .9, behind    # the x-ray window on you and you whole in it (it was one px in two of you in a disc: a checker cat, audit A8 B5)
     front = go(g, x + 4, y + 5)
-    assert front["n"] == 0 and front["seen"] > .9, front
+    assert front["a"] == 0 and front["seen"] > .9, front
     tidy(g, x, y)
 
 
@@ -64,7 +65,7 @@ def test_behind_a_wall_you_built_your_body_is_behind_it_not_on_it(browser, serve
     """Behind it, its top edge crosses you at your middle: below that edge you are behind it, not drawn whole over its top
     with its edge running out on both sides of you ("player and block look fused", #281: you were one depth, your head's,
     vox_style_sprites.js); your head over it, whole."""
-    g = hd(browser, server)
+    g = hd_tinted(browser, server)                                         # (it asks catSeen for the share NOT seen: a body of a tint near the land's reads as seen, tints.py, #731)
     calm(g)
     x, y = g.pos()
     g.give(dirt=4)
@@ -73,9 +74,9 @@ def test_behind_a_wall_you_built_your_body_is_behind_it_not_on_it(browser, serve
         assert r.get("ok"), r
     g.settle(f"topAt({x}, {y - 1}) === 1")
     whole = go(g, x, y)
-    assert whole["seen"] > .9 and whole["n"] == 0, whole                   # in front of it: all of you
+    assert whole["seen"] > .9 and whole["a"] == 0, whole                   # in front of it: all of you
     s = go(g, x, y - 2)                                                    # behind it
-    assert s["n"] == 0 and s["pitch"] < 36.1 and s["seen"] < .9, s         # no window, and not the whole cat, feet on the wall's top
+    assert s["a"] == 0 and s["pitch"] < 36.1 and s["seen"] < .9, s         # no window, and not the whole cat, feet on the wall's top
     edge = g.js(f"HdLook.screenOf({x} + .5, {y - 1}, 1)[1]")              # (its top, its north edge: CSS px)
     seen, out, below, n = g.js("(b) => HdLook.catSeen(b, true)", [0, 0, 10000, edge])
     head = (seen * n - out) / max(n - below, 1)                            # (of your px over its edge, the share seen as drawn)
@@ -83,7 +84,7 @@ def test_behind_a_wall_you_built_your_body_is_behind_it_not_on_it(browser, serve
     assert below > 20 and out / below < .6, (out, below, seen)             # below its edge: behind it, not drawn over it
     assert n - below > 10 and head > .9, (n, below, head)                  # your head over it, whole (a share of all of you, > .3, was under it with all of the head seen when the edge sat high)
     lv = go(g, x, y - 1, 1)                                                # ON it
-    assert lv["seen"] > .9 and lv["n"] == 0, lv
+    assert lv["seen"] > .9 and lv["a"] == 0, lv
     tidy(g, x, y)
 
 
@@ -98,13 +99,14 @@ def test_in_a_hole_the_eye_looks_from_above_its_floor_inside_its_rim_and_the_wal
     g.rpc("dev_col", tiles=[[x + i, y + j] for j in (-1, 0, 1) for i in (3, 4, 5)], col=[-4])     # a pit 3 x 3, four deep
     g.rest()
     for at in ((x + 4, y),):                                               # its middle
-        s = go(g, *at, -4, "!HdLook.busy && HdLook.cam.pitch === HdLook.steep && HdLook.win.a === 1")
+        s = go(g, *at, -4, "!HdLook.busy && HdLook.win.a === 1")
         g.js("(() => { WayShow.paint = () => {}; return 1; })()"); g.frames(3)
-        assert s["pitch"] == STEEP and s["seen"] > .9, s
+        assert s["pitch"] < 36.1 and s["seen"] > .9, s       # (#729: the eye keeps the surface's pitch in a pit: it was 58)
         assert all(g.js(f"HdLook.winAt({i}, {j})") for i in (x + 3, x + 4, x + 5) for j in (y, y + 1))      # the floor that wall hid: in the window
         assert not any(g.js(f"HdLook.winAt({i}, {j})") for i in (x + 2, x + 6) for j in (y, y + 2)), "the meadow round the pit is not in the window"
-        far = [g.js(AT_, [x + i + .5, y + 5.5, 0]) for i in (3, 4, 5)]     # the meadow well south of it: grass
-        assert all(c[1] >= c[0] for c in far), far
+        far = [g.js(AT_, [x + i + .5, y + 8.5, 0]) for i in (3, 4, 5)]     # the meadow well south of it: grass (#729: eight tiles, outside the circle; at five and a half the circle round you was on the line to the floor 4 down, and showed it)
+        lens = [g.js("(p) => HdLook.lens(p[0], p[1], p[2])", [x + i + .5, y + 8.5, 0]) for i in (3, 4, 5)]
+        assert all(c[1] >= c[0] for c in far) and all(l > .99 for l in lens), str([far, lens])
         inside = [g.js(AT_, [x + i + .5, y - .5, -4]) for i in (3, 4, 5)]  # the floor's north row: drawn where it is (from 58 degrees a floor 4 down shows past the south rim's line: in the window, the wall cut)
         assert not any(green(c) for c in inside), inside
     tidy(g, x, y)
@@ -122,14 +124,17 @@ def test_a_deep_shaft_is_darker_than_a_shallow_one(browser, server):
     g.rpc("dev_col", tiles=[[x + 7, y]], col=[-6])
     g.rpc("dev_col", tiles=[[x + 11, y]], col=[-12])
     g.rest()
-    DARK = """([x, y]) => { const a = HdLook.screenOf(x + .5, y - 8, 0), b = HdLook.screenOf(x + .5, y + 1, 0), k = cv.width / innerWidth; let n = 0;
-      for (let v = Math.ceil(a[1] * k); v < Math.floor(b[1] * k); v++) { let s = 0; for (const dx of [-3, 0, 3]) { const d = HdLook.read(Math.round(a[0] * k + dx), v, 1, 1).data; s += .3 * d[0] + .59 * d[1] + .11 * d[2]; } if (s / 3 < 45) n++; } return n / k; }"""
+    # (#729: the eye keeps the surface's pitch, so no wall stands tall over you: the circle opens on your tile's own wall, the same length at every depth, and the old count of dark rows over the
+    # shaft (3: 0, 6: 57, 12: 0, the band it counted in lying elsewhere on the screen) says nothing of the depth. The wall's own shade does: the north wall a level and a half over your feet, in the circle's
+    # clear part, is darker the deeper you stand (208, 180, 158 as the three px sums). Dark rows against shade: the old claim, "the dark over you is longer", is gone with the tilt.)
     out = {}
     for d, tx in ((3, x + 3), (6, x + 7), (12, x + 11)):
-        s = go(g, tx, y, -d, "!HdLook.busy && HdLook.cam.pitch === HdLook.steep")
-        assert s["pitch"] == STEEP, s
-        out[d] = g.js(DARK, [tx, y])
-    assert out[6] > out[3] + 12 and out[12] > out[6] + 12, out             # (art px of dark: it was one picture, 68 against 85 of light)
+        s = go(g, tx, y, -d, "!HdLook.busy && HdLook.win.a === 1")
+        assert s["pitch"] < 36.1, s                                       # (#729: the eye keeps the surface's pitch: it was 58)
+        lens = g.js("(p) => HdLook.lens(p[0], p[1], p[2])", [tx + .5, y, -d + 1.5])
+        assert lens < .1, f"the wall's px is in the circle's clear part: lens {lens} at depth {d}"
+        out[d] = sum(g.js(AT_, [tx + .5, y, -d + 1.5]))
+    assert out[3] > out[6] + 15 and out[6] > out[12] + 10, out             # (a px's three channels summed: the wall's shade, darker the deeper the hole)
     tidy(g, x, y)
 
 
@@ -143,16 +148,16 @@ def test_in_a_shaft_six_deep_you_are_seen_through_the_x_ray_at_your_level(browse
     x, y = g.pos()
     g.rpc("dev_col", tiles=[[x + 3, y]], col=[-6])
     g.rest()
-    s = go(g, x + 3, y, -6, "!HdLook.busy && HdLook.cam.pitch === HdLook.steep && HdLook.win.a === 1")
+    s = go(g, x + 3, y, -6, "!HdLook.busy && HdLook.win.a === 1")
     assert s["seen"] > .9, s
     assert g.js(f"HdLook.winAt({x + 3}, {y})")[0] == -6 and g.js("HdLook.level")[3] == 0
     tidy(g, x, y)
 
 
-def test_the_eye_tilts_by_one_rule(browser, server):
-    """From above while land covers you or hides most of you from the surface's eye (hd.js: the cover alone; once from above, till a quarter of you
-    shows): a step one level down hides your legs only, the surface's pitch; two down, from above, and back up that step it stays. Every hole alike.
-    (It was its own rule, sixteen rays "shut in": a dip a level deep tilted the eye and back as you walked through it.) The table: [where, its level, from above?], in the order walked."""
+def test_the_eye_never_tilts_in_any_hole_the_pitch_is_the_surfaces_on_every_row(browser, server):
+    """(#729, the owner's one rule: the circle of sight, not a tilted eye.) Every hole alike (a stair one tile wide or three, a pit, a shaft, a room 14 deep, a cave in a block of land) the eye keeps the surface's pitch
+    on every row of the walk, whether you are in the hole or back out of it. (It tilted from above, by its own rule with a hysteresis, sixteen rays "shut in": a dip a level deep tilted the eye and back as you walked
+    through it. The pitch is read on every drawn frame of the whole walk (min and max 36), so a tilt and back on the way fails it. The old claim, the pitch steep from the second step down on, is gone with the tilt.) The table: [where, its level, the old claim: from above?], in the order walked."""
     g = hd(browser, server)
     calm(g)
     x, y = g.pos()
@@ -175,11 +180,14 @@ def test_the_eye_tilts_by_one_rule(browser, server):
              ("meadow", (x, y, 0), False), ("shaft 6 deep", (x - 5, y - 6, -6), True),
              ("meadow", (x, y, 0), False), ("room 14 deep", (x - 7, y + 8, -14), True),
              ("meadow", (x, y, 0), False), ("cave, a tile in", (x - 8, y - 4, 0), True), ("cave, three tiles in", (x - 8, y - 6, 0), True), ("cave, its end", (x - 8, y - 9, 0), True)]
+    g.js("(() => { window.__pitch = []; window.__stop = false; const f = () => { __pitch.push(HdLook.cam.pitch); if (!window.__stop) requestAnimationFrame(f); }; requestAnimationFrame(f); return 1; })()")   # (every drawn frame of the walk)
     got = []
     for name, (tx, ty, tz), steep in table:
         s = go(g, tx, ty, tz)
         got.append((name, tz, round(s["pitch"])))
-    want = [(name, at[2], round(STEEP) if steep else 36) for name, at, steep in table]
+    pitch = g.js("(() => { window.__stop = true; return __pitch; })()")
+    assert len(pitch) > len(table) and min(pitch) == 36 and max(pitch) == 36, f"the pitch on the {len(pitch)} drawn frames of the walk: min {min(pitch)}, max {max(pitch)}, {sorted(set(pitch))[:8]}"
+    want = [(name, at[2], 36) for name, at, steep in table]
     assert got == want, got
     tidy(g, x, y)
 
@@ -192,9 +200,9 @@ def test_a_tunnel_is_not_opened_from_afar_nor_from_the_hill_over_it(browser, ser
     g.rpc("dev_col", tiles=[[x + i, y] for i in range(4, 13)], col=[0, 2, 6])                          # ... a tunnel through it, east to west
     g.rest()
     far = go(g, x, y)                                                      # four tiles west of its mouth
-    assert far["n"] == 0 and far["a"] == 0 and far["pitch"] < 36.1, far    # (it was 9 boxes: the tunnel cut open through the hill's south front)
+    assert far["a"] == 0 and far["pitch"] < 36.1, far    # (it was 9 boxes: the tunnel cut open through the hill's south front)
     top = go(g, x + 8, y, 6)                                               # on the hill, over the tunnel
-    assert top["n"] == 0 and top["seen"] > .9, top
+    assert top["a"] == 0 and top["seen"] > .9, top
     inside = go(g, x + 8, y, 0, "HdLook.win.a === 1 && !HdLook.busy")
     assert inside["n"] >= 9 and inside["seen"] > .9, inside
     tidy(g, x, y)
@@ -209,7 +217,7 @@ def test_under_a_roof_a_hen_on_the_land_over_you_is_not_drawn_a_hen_in_your_room
     up = g.spawn("chicken", 0, -1, still=60000)                            # on the meadow (level 0), before the room is dug under it
     g.rpc("dev_col", tiles=[[x + i, y + j] for j in range(-2, 3) for i in range(-3, 4)], col=[-4, -2, 0])
     g.rest()
-    go(g, x, y, -4, "HdLook.win.a === 1 && !HdLook.busy && HdLook.cam.pitch > HdLook.steep - .1")
+    go(g, x, y, -4, "HdLook.win.a === 1 && !HdLook.busy")
     down = g.spawn("chicken", 2, 0, still=60000)                           # at your level: in the room
     g.until(f"ents.has('chicken{up}') && HdLook.bodies().some((b) => b[0] === 'chicken' && b[1] === -4)")
     g.rest()
@@ -245,9 +253,9 @@ def test_the_ground_before_a_tunnel_s_mouth_has_no_shade_of_the_hole(browser, se
         g.rpc("dev_col", tiles=hill, col=[0])
 
 
-def test_behind_a_cliff_the_eye_looks_down_over_it_and_you_are_whole(browser, server):
-    """Behind land taller than you (a cliff's back), on the surface: the eye looks down as steeply as it must to see you
-    and the ground at your feet over it (hd_level.js clear). (You were a faint checker on the cliff's face, a sixth of
+def test_behind_a_cliff_the_x_ray_shows_you_whole_at_the_surface_eye(browser, server):
+    """Behind land taller than you (a cliff's back), on the surface: the x-ray opens round you, the eye stays at the
+    surface's pitch (#729, the owner's one rule: the same as behind a wall). (You were a faint checker on the cliff's face, a sixth of
     you; then a disc of one px in two in it: with cubes, a plateau over half the screen.) In front of it: as ever."""
     g = hd(browser, server)
     calm(g)
@@ -260,8 +268,9 @@ def test_behind_a_cliff_the_eye_looks_down_over_it_and_you_are_whole(browser, se
         s = go(g, x + 6, y - 2)
         g.until("HdLook.catSeen() > .9")                      # (the disc opens over 120 ms)
         s = g.js(STATE)
-        assert 50 < s["pitch"] <= STEEP and s["seen"] > .9, s              # all of you, from above as far as STEEP; what still hides you cut
-        assert g.js(GROUND, [x + 6, y - 2]) > .5                           # the meadow at your feet, seen as it is (through the disc it was a checker: .15)
+        assert s["pitch"] < 36.1 and s["seen"] > .9, s                    # all of you, the x-ray on you, the eye at the surface's pitch
+        own = g.js("JSON.stringify([-2,-1,0,1,2].map(j => [-2,-1,0,1,2].map(i => HdLook.winAt(%d + i, %d + j) ? 1 : 0).join('')))" % (x + 6, y - 2))
+        assert own == '["11111","11111","11111","00000","00000"]', own     # (#729) the window is your space: the meadow beside and north of you, 5 wide, and not the cliff, its face and its top, south of you (it was your own tile alone: "00100" in the middle row, the circle's reach was not there)
         s = go(g, x + 6, y + 5)
         assert s["seen"] > .95 and s["pitch"] < 36.1, s                    # in front of it: whole, the surface's pitch
     finally:

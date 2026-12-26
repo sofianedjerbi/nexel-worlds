@@ -12,6 +12,8 @@ CUR = """(() => { const c = WayShow.cur, e = document.getElementById('waycap'), 
     steps: c ? c.path.length - 1 : 0, cap: on ? e.textContent : '', off: r && a ? [Math.round(r.x + r.width / 2 - a[0]), Math.round(r.y + r.height - a[1])] : null, out: WayShow.res ? !!WayShow.res.out : null}; })()"""
 KEYS = {"N": "ArrowUp", "S": "ArrowDown", "W": "ArrowLeft", "E": "ArrowRight"}
 # px of the dashed box round the next block that are the mark's own colours (cream, white), on the world's canvas
+# the circle and the next block's tile as the picture has them (a red prints them as a string: pytest cuts dicts)
+STATE = """(() => { const n = WayShow.cur.next, w = HdLook.win; return 'win ' + JSON.stringify([w.kind, w.ce, w.on, w.n]) + ' open ' + JSON.stringify(HdLook.openAt(n.x, n.y)) + ' space ' + JSON.stringify(HdLook.winAt(n.x, n.y)) + ' next ' + JSON.stringify(n); })()"""
 BRIGHT = """(() => { const c = WayShow.cur, n = c && c.next; if (!n) return 0; const k = DPR, q = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([i, j]) => HdLook.screenOf(n.x + i, n.y + j, n.z));
   const x0 = Math.min(...q.map((v) => v[0])) - 6, y0 = Math.min(...q.map((v) => v[1])) - 6, w = Math.max(...q.map((v) => v[0])) - x0 + 8, h = Math.max(...q.map((v) => v[1])) - y0 + 30;
   const d = HdLook.read(Math.round(x0 * k), Math.round(y0 * k), Math.round(w * k), Math.round(h * k)).data; let m = 0;
@@ -125,7 +127,7 @@ def test_in_the_hd_picture_the_next_block_has_its_dashed_box_and_its_key_on_it(b
     c = g.js(CUR)
     assert c["trapped"] and c["cap"] == "R" and c["digs"][0] == [x + 1, y, -1, "up"], c
     assert 12 < abs(c["off"][0]) <= 90 and -50 <= c["off"][1] <= 60 and not g.js(ON_ME), c            # the key: beside that block, not on it, nor on you or your name
-    assert g.js(BRIGHT) > 40, g.js(BRIGHT)                                   # its dashed box is in the picture
+    assert g.js(BRIGHT) > 40, (g.js(BRIGHT), g.js(STATE))   # its dashed box is in the picture
     assert "Dig on" not in g.actions() and "Dig into" not in g.actions(), g.actions()   # beside what you face: no other key than the block's
     g.press("r", 100)
     g.wait(f"!solidAt({x + 1}, {y}, -1) && !myAction", 8000)

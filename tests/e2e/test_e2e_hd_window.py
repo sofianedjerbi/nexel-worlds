@@ -36,7 +36,7 @@ def room(g, flowers=False):
 
 def inside(g, x, y):
     g.rpc("dev_teleport", x=x, y=y, z=1)
-    g.wait("HdLook.win.a === 1 && HdLook.win.n >= 21 && !HdLook.busy && HdLook.cam.pitch > HdLook.steep - .1", timeout=8000)
+    g.wait("HdLook.win.a === 1 && HdLook.win.n >= 21 && !HdLook.busy && HdLook.level[1] === 1", timeout=8000)   # (#729: the eye never tilts, so the pitch is no sign you are under the land: your level is)
     g.js("(() => { WayShow.paint = () => {}; Target.off = true; return 1; })()")       # (the way out's marks and the keys' boxes are painted over these px)
     g.rest()
 

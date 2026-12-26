@@ -55,15 +55,15 @@ const HdLevelPx = (() => {
     const x0 = Math.round(a[0] / zs) - me.fx, y0 = Math.round(a[1] / zs) - me.fy; g.beginPath(); g.rect(-1e5, -1e5, 2e5, 2e5); for (let i = 0; i < r.l.length; i += 3) g.rect((x0 + r.l[i]) * zs, (y0 + r.l[i + 1]) * zs, r.l[i + 2] * zs, zs); g.clip("evenodd");
   }
   const body = (me, a, zs) => { const r = me && a && runsOf(me.canvas); if (!r || !r.b) return null; const x0 = Math.round(a[0] / zs) - me.fx, y0 = Math.round(a[1] / zs) - me.fy; return {x: (x0 + r.b[0]) * zs, y: (y0 + r.b[1]) * zs, w: (r.b[2] - r.b[0]) * zs, h: (r.b[3] - r.b[1]) * zs}; };
-  // covered(list, at) -> something that STANDS south of you (a tree, a bush, a rock: the frame's list, hd.js; at: the camera's art px of a place) covers your body on the screen: its own px' box over
-  // a quarter of your body's or more. Then you show through what is in front of you, one px in two (hd.js hid). (Not "anything standing within two rows south and a column each side": a flower
-  // at your feet would make you show through the land in front, a wide crown three tiles off that covers you would not)
-  function covered(list, at) {
-    const me = list.find((s) => s.top), a = me && at(me.x, me.y, me.z), B = a && body(me, [Math.round(a[0]), Math.round(a[1])], 1); if (!B) return false;
-    for (const s of list) { if (s.tx === undefined || s.lie || !(s.y > me.y)) continue; const p = at(s.x, s.y, s.z), r = p && runsOf(s.canvas); if (!r || !r.b) continue;
-      const x0 = Math.round(p[0]) - s.fx + r.b[0], y0 = Math.round(p[1]) - s.fy + r.b[1], w = Math.min(x0 + r.b[2] - r.b[0], B.x + B.w) - Math.max(x0, B.x), h = Math.min(y0 + r.b[3] - r.b[1], B.y + B.h) - Math.max(y0, B.y);
-      if (w > 0 && h > 0 && w * h >= .25 * B.w * B.h) return true; }
-    return false;
+  // head(me, m) -> the share of your head's own px that blocks hide, m: how high from your feet (a body is one level) they hide you. The head is the sprite's rows above the collar (COLLAR art px over the feet line, the sprite's fy: the
+  // cat's frames, every race is made on them: races.js analysis, collar row 25 is the sprite's row fy-1: 2 art px over the feet line up, the head), counted px by px from the sprite as drawn: a bunny's ears are head, a hat is head, a swimmer's sunk body is read as it is.
+  // (No sprite yet: the cat's own head, from the collar up to 14 art px.)
+  const COLLAR = 2, HEAD_TOP = 14, share = (up, m) => (up - .5) / 16 < m ? 1 : 0;
+  function head(me, m) {
+    const r = me && runsOf(me.canvas); let n = 0, hid = 0;
+    if (r && r.b) for (let i = 0; i < r.l.length; i += 3) { const up = me.fy - r.l[i + 1]; if (up < COLLAR) continue; n += r.l[i + 2]; hid += r.l[i + 2] * share(up, m); }
+    else for (let up = COLLAR; up <= HEAD_TOP; up++) { n++; hid += share(up, m); }
+    return n ? hid / n : 0;
   }
-  return {cut, body, covered};
+  return {cut, body, head};
 })();

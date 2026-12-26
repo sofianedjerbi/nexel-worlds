@@ -16,7 +16,7 @@
 //      are their own faces, below.
 //   2. ONE MATERIAL: a cell is stone at and under its tile's stone height, earth over it (the world's own rule, stone.py made_of; here
 //      VoxPaint.rocky, a block put there by somebody: its own). Every face of a cell is painted as that cell is: a top with its ground (grass,
-//      sand, snow, a floor) only where it is the land's top under the sky or a floor; the side of a cell, the cut's section and the cut's first line
+//      sand, snow, a floor) only where it is the land's top under the sky or a floor; the side of a cell
 //      with the cell's own material, earth or stone, never the grass over it.
 //   3. WHOLE ART PX: a face shows its paint px for px, 16 of them a tile, a level's 16 rows a level: never stretched. Where the eye sees fewer
 //      px than the paint has (a face seen aslant, a level foreshortened), whole rows or columns are left out (vox_style_glsl.js pick, whole),
@@ -25,13 +25,12 @@
 //      cut has opened, no px of a paint that is not there (raw, em).
 //   5. LIGHT, NOT PAINT, TELLS DEPTH AND PLACE: lips, feet, mouths' shadows, the window's dimming and the strata's steps are light laid over a
 //      face's own paint (flags in e, vox_style_glsl.js), never another paint in its place.
-// Where the code still breaks it (to route through the rule, then strike from this list): the cut's section takes stone or earth from the
-// surface's top cell and your height, not from each cell it shows (vox_style.js sectAt, flag 8388608); its first line is the land's own
-// top px, grass on a meadow (vox_style_glsl.js wn 11);
+// Where the code still breaks it (to route through the rule, then strike from this list): (the circle of sight, #716, has no section and no first line:
+// the land over your space is seen through, never cut)
 // a fence's 12 rows of paint over a whole level's height (hd_fences.js, 4/3); a roof's rows over its pitched face, longer than
 // they are (hd_blocks.js: flat roofs, or roof art with a row for each px of the slope).
 const VoxStyleLand = (() => {
-  const H = VoxStyleGLSL.H, C = 16, N = 10, CH = 8, KINDS = ["main", "model", "shade", "water"], TRI = [0, 1, 2, 0, 2, 3];   // (TRI: a quad's two triangles)
+  const H = VoxStyleGLSL.H, C = 16, N = 10, CH = 8, FLR = 9, KINDS = ["main", "model", "shade", "water"], TRI = [0, 1, 2, 0, 2, 3];   // (TRI: a quad's two triangles)
   const gp = (x, y, z) => [x, z * H, y];
   const FACES = [
     {n: [0, 0, 1], k: 1, q: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]]},
@@ -75,7 +74,7 @@ const VoxStyleLand = (() => {
     // (not one earth brown for every block: that shows a brown strip down the west side of each stone step, brown corners, a mountain's terraces a lattice)
     const tones = new Map(), tmp = new Uint32Array(C * C);
     const tone = (lv) => { let v = tones.get(lv); if (v === undefined) { host.paintFront(lv, 0, tmp, 0, C); const n = new Map(); for (let i = 0; i < C * cfg.up; i++) n.set(tmp[i], (n.get(tmp[i]) || 0) + 1); v = [...n].sort((a, b) => b[1] - a[1])[0][0]; tones.set(lv, v); } return v; };
-    function topPaint(x, y, z, px, at, st) { host.paintTop(x, y, z, px, at, st); if (!host.paintFront) return; let v = 0;
+    function topPaint(x, y, z, px, at, st, fl) { (fl && host.paintFloor || host.paintTop)(x, y, z, px, at, st); if (!host.paintFront) return; let v = 0;
       for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) if ((px[at + j * st + i] >>> 24) < 128) px[at + j * st + i] = v || (v = tone(lim(VoxMesh.rock(cfg, z, z, !host.rock || host.rock(x, y, z))))); }
     // a tile's own paints (its top at each height asked for): named by its tile, so a tile that changed gets new ones
     const topSlot = (x, y, z, paint, m) => { const k = x + "," + y + "," + z + (m ? "m" + m : ""); return slot(k, (px, at, st) => { const t = x + "," + y; let l = tops.get(t); if (!l) tops.set(t, l = []); if (!l.includes(k)) l.push(k); paint(px, at, st); }); };
@@ -118,13 +117,13 @@ const VoxStyleLand = (() => {
   const groundOf = (host, cfg, {lim, slot}) => {
     function* ground({cx, cy, L, o, r, deep, pt, cols}) {
       const cached = (m, fn) => (x, y) => { const k = x * 1048576 + y; let c = m.get(k); if (c === undefined) { c = fn(x, y); m.set(k, c); } return c; };
-      // real: the land as it is (where you can walk, what covers you, the window, the light); col: as it is drawn, its faces: under the land, the cut (cutH) leaves out
-      // its cells over your space, and south of it those high enough to hide it from the eye (the owner: "underground view should show the real blocks around the player")
-      const cutH = new Map(), real = cached(cols, host.column), col = cached(new Map(), (x, y) => { const c = real(x, y), h = cutH.get(x * 1048576 + y); return c && h !== undefined ? VoxMesh.clip(c, h) : c; });
+      // real: the land as it is (where you can walk, what covers you, the window, the light), and as it is drawn (col): nothing of it is cut, the window shows your space through it (#716)
+      const real = cached(cols, host.column), col = real;
       const inBox = (x, y) => Math.abs(x - cx) <= r && Math.abs(y - cy) <= r;
       const D = 2 * r + 1, NO = -32768, BIG = 32767, DIR = [[1, 0], [-1, 0], [0, 1], [0, -1]], at = (x, y) => (inBox(x, y) ? (y - cy + r) * D + x - cx + r : -1);
       const topOf = (x, y) => { const c = real(x, y); return c && c.length ? c[c.length - 1] : NO; };
-      const S = VoxLandSpace({host, real, topOf, inBox, at, cx, cy, r, L, pt, D, NO, BIG, DIR, solidC}), {hop, inTo, mouth, reachA, clsA, win} = S;   // (your space and the cut: vox_land_space.js)
+      const spaceOf = cached(new Map(), host.space || host.column), topS = (x, y) => { const c = spaceOf(x, y); return c && c.length ? c[c.length - 1] : NO; };   // (your space and what hides you: the land with what is built on it, cells.js spaceAt; the faces drawn stay the land's)
+      const S = VoxLandSpace({host, real: spaceOf, topOf: topS, inBox, at, cx, cy, r, L, pt, D, NO, BIG, DIR, solidC}), {hop, inTo, mouth, reachA, clsA, walkA, walkC, win} = S;   // (your space, land and built cells, and the boxes of its window: vox_land_space.js)
       const mouths = (x, y, z) => { let m = 0; for (let d = 0; d < 4; d++) { const X = x + MD[d][0], Y = y + MD[d][1], t = topOf(X, Y); if (t > z + 1 && mouth(x, y, z, X, Y)) m |= 1 << d; else if (d === 0 && t < z - 1 && !walled(X, Y, t) && mouth(X, Y, t, x, y)) m |= 16 << d; } return m; };   // (this top under the sky: in front of a mouth on side d, or over one that opens north (its arch): an east or west one's mark is on the ground before it alone, "except for north facing entries, don't show the shadow above")
       // a wide mouth: for each side d it is on, whether the tile before (256 << 2d: west, or north on an east or west side) and the one after (512 << 2d) along that edge have the same
       // mouth, at the same height: its mark is one over all of them, not one a tile ("dont do one per tile, fuse them beautifully")
@@ -135,14 +134,13 @@ const VoxStyleLand = (() => {
       // (under the open sky yourself (behind a mountain, in a pit): a cave is not your space past the two tiles you are about to step into; the owner: "being behind a mountain shouldn't show the caves")
       if (pt) yield "flood";
       if (pt) S.boxes();
-      S.cut(cutH);
       const solidIn = (x, y, z) => { const c = col(x, y); if (!inBox(x, y)) return solidC(c, z); if (z <= L - deep) return true; return solidC(c, z); };
       // (a mouth that opens onto a floor walled on two facing sides or on three (a pit's, a trench's): the top over it has no shade: a stair dug west from a 1x2 pit left a dark smudge on the terrace over it, "shadow shouldn't appear here")
       const walled = (x, y, z) => { const wl = DIR.map(([dx, dy]) => +solidIn(x + dx, y + dy, z + 1)); return (wl[0] && wl[1]) || (wl[2] && wl[3]) || wl[0] + wl[1] + wl[2] + wl[3] >= 3; };
       const front = (x, y, z, top, two, ore) => { const lv = lim(VoxMesh.rock(cfg, top, z, !host.rock || host.rock(x, y, z))), v = VoxMesh.pick(x, y, z, cfg.variants), b = host.built && host.built(x, y) ? 1 : 0; return slot((two ? "F" : "f") + lv + "," + v + (b ? "b" : "") + (ore ? "o" + ore : ""), (px, at, st) => { host.paintFront(lv, v, px, at + (C - cfg.up) * st, st, b); if (two) host.paintFront(lv, v, px, at, st, b); if (ore) OrePaint.nuggets(px, at + (C - cfg.up) * st, st, C, cfg.up, ore, v * 7 + 3); }); };   // (two: its rows twice: a tile's whole top)
       const rx = Math.min(r, o.rx || r), X0 = cx - rx, X1 = cx + rx, Y0 = cy - r, Y1 = cy + Math.min(r, o.rs || r);
       const good = (ch, bx, by) => !!ch && ch.mk === (host.chunkKey ? host.chunkKey(bx * CH, by * CH, CH) : "") && (ch.low ? ch.L === L : ch.lo - 1 > L - deep);
-      return {real, col, cutH, inBox, D, topOf, hop, inTo, mouth, reachA, clsA, win, mouths, runs, solidIn, walled, front, X0, X1, Y0, Y1, good};
+      return {real, col, inBox, D, topOf, hop, inTo, mouth, reachA, clsA, walkA, walkC, win, mouths, runs, solidIn, walled, front, X0, X1, Y0, Y1, good};
     }
     return ground;
   };
@@ -173,6 +171,8 @@ const VoxStyleLand = (() => {
         quad(dst, x, y, z - 1, F, F.k, sky, kind, z, e, s, solidIn, f === 0);
       }
     };
+    // THE FLOOR UNDER A BLOCK THE CIRCLE OPENS: where the land is solid at your level and the cell over it too, no face lies between them, so the eye ran through the rock to whatever lay behind it. That cell's top, at your level, painted as the ground you stand on (host.paintFloor): buried in the land, seen only where the circle takes the block in front of it away. Never read for feet, aim, build or light
+    faces.floor = (x, y, z, dst) => { const s = topSlot(x, y, z, (px, at, st) => topPaint(x, y, z, px, at, st, true), "fl"); quad(dst, x, y, z - 1, FACES[0], FACES[0].k, 1, 1, z, 16777216, s, null, true); };
     return faces;
   };
   // A CHUNK made, a tile a step: the faces of its cells, what stands in it as boxes, its water
@@ -242,7 +242,7 @@ const VoxStyleLand = (() => {
     const ground = groundOf(host, cfg, {lim, slot});
     function* steps(cx, cy, L, o) {
       const cols = new Map(), r = o.r, deep = o.deep, pt = o.win || null, fresh = new Map(); let made = 0; far.box(cx, cy, r);
-      const G = yield* ground({cx, cy, L, o, r, deep, pt, cols}), {D, reachA, clsA, win, cutH, X0, X1, Y0, Y1, good} = G;
+      const G = yield* ground({cx, cy, L, o, r, deep, pt, cols}), {topOf, real, D, reachA, clsA, walkA, walkC, win, X0, X1, Y0, Y1, good} = G;
       const faces = facesOf(host, cfg, {...G, topSlot, topPaint, quad}), chunk = chunkOf(host, {...G, L, deep, model, waterFaces, faces});
       const patches = patchesOf(K, host, far, {o, r, cx, cy, patch: patchOf(host, o, {...G, topSlot, topPaint, SL})});
       const want = []; for (let by = Math.floor(Y0 / CH); by <= Math.floor(Y1 / CH); by++) for (let bx = Math.floor(X0 / CH); bx <= Math.floor(X1 / CH); bx++) want.push([bx, by]);
@@ -252,14 +252,15 @@ const VoxStyleLand = (() => {
         const kept = new Map(), need = want.filter(([bx, by]) => { const k = bx + "," + by, ch = store.get(k); if (good(ch, bx, by)) { kept.set(k, ch); return false; } K.why[k] = !ch ? "none" : ch.mk !== (host.chunkKey ? host.chunkKey(bx * CH, by * CH, CH) : "") ? "key " + ch.mk + " > " + host.chunkKey(bx * CH, by * CH, CH) : "level"; return true; }); K.wantK = new Set(want.map(([bx, by]) => bx + "," + by)); K.partN = 0; K.partOf = need.length + 1; for (const ch of kept.values()) P.use(ch.slots); yield "scan";   // (kept: the chunks of the store this land is made with, held from the scan to its end, their paints this land's from the scan on: a tile touched or the land forgotten meanwhile takes them out of the store, never out of this land; late makes them again for the next (#106))   // (part: how much of this land is made, the chunks and then the far land: the first screen's wait, index.html #boot)
         for (const [bx, by] of need) { K.into = []; const ch = yield* chunk(bx, by); ch.slots = K.into; K.into = null; fresh.set(bx + "," + by, ch); made++; K.partN++; }
         const [fl, fs] = yield* patches(); K.partN = K.partOf;
+        const flo = []; if (pt && topOf(cx, cy) <= L) for (let y = cy - FLR; y <= cy + FLR; y++) for (let x = cx - FLR; x <= cx + FLR; x++) { const c = real(x, y); if (c && c.length && c[c.length - 1] > L && solidC(c, L) && solidC(c, L + 1)) faces.floor(x, y, L, flo); }   // (the floors under the blocks of land the circle opens, round you: every one the same rule, vox_style_fs.js)   // (made before the spill check: a floor's paint asked after it could empty the sheet of the land being made, nobody reading that, and the land shown with faces naming emptied places)
         if (P.spill() && (!o.again || o.r > 6)) { K.making = false; return yield* steps(cx, cy, L, Object.assign({}, o, {again: true, r: o.again ? Math.max(6, o.r - 4) : o.r})); }   // (and from none it ran out again: a land 4 tiles narrower each time, till it fits. Never shown half made: faces made before the sheet was emptied name places of other paints)   // (the paints ran out while making it: faces made before that had another face's paint (a meadow all earth, a black hole): once more, from none)
-        const list = want.map(([bx, by]) => fresh.get(bx + "," + by) || kept.get(bx + "," + by)), parts = {far: fl, sea: fs}; let wet = 0;
+        const list = want.map(([bx, by]) => fresh.get(bx + "," + by) || kept.get(bx + "," + by)), parts = {far: fl, sea: fs, floor: new Float32Array(flo)}; let wet = 0;
         const near = list.slice().reverse();   // (the land's own faces: the chunks nearest the eye first (the south ones), so the GPU drops the px of what is behind them before painting them; far to near would paint every hidden px, then paint over it)
         for (const k of KINDS) { const l = k === "main" ? near : list; let n = 0; for (const ch of l) n += ch[k].length; const d = new Float32Array(n); n = 0; for (const ch of l) { d.set(ch[k], n); n += ch[k].length; } parts[k] = d; }
         for (const ch of list) wet += ch.wet;
         for (const [k, ch] of fresh) if (!late.has(k)) store.set(k, ch);   // (a tile changed in it while being made: not kept, made again next time)
         if (store.size > 400) { const keep = new Set(want.map(([bx, by]) => bx + "," + by)); for (const k of store.keys()) if (!keep.has(k)) store.delete(k); }
-        return {parts, clip: [X0, X1 + 1, Y0, Y1 + 1], wet, made, space: pt ? {x: cx - r, y: cy - r, D, lvl: reachA, cls: clsA} : null, win, cut: cutH};
+        return {parts, clip: [X0, X1 + 1, Y0, Y1 + 1], wet, made, space: pt ? {x: cx - r, y: cy - r, D, lvl: reachA, cls: clsA, wlk: walkA, wcl: walkC} : null, win};
       } finally { K.making = false; }
     }
     return steps;

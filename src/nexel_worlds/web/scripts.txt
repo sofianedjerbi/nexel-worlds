@@ -128,7 +128,6 @@ hd_cards.js
 hd_walls.js
 hd_fences.js
 hd_thickets.js
-hd_room.js
 hd_blocks.js
 hd_things.js
 hd_view.js

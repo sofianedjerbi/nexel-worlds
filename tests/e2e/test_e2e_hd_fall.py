@@ -5,6 +5,7 @@ frame of it a jump; and what stands in front of you is one px in two round you, 
 
 import pytest
 from test_e2e_hd_sun import hd
+from tints import hd_tinted
 
 # a px of the land's top at (x, y, z), a tile's fraction in: the sum of r, g, b
 PX = """([x, y, z]) => { const p = HdLook.screenOf(x, y, z), k = devicePixelRatio, d = HdLook.read(Math.round(p[0] * k), Math.round(p[1] * k), 1, 1).data; return d[0] + d[1] + d[2]; }"""
@@ -105,9 +106,14 @@ def test_with_frames_of_any_length_the_eye_comes_to_you_and_never_past_and_the_w
     assert g.js("HdLook.level")[:3] == [z - 14, z - 14, z - 14] and g.js("HdLook.catSeen()") > .8
 
 
-def test_a_tree_in_front_of_you_is_one_px_in_two_round_you(browser, server):
-    g = hd(browser, server)
+def test_a_tree_in_front_of_you_is_whole_and_none_of_you_shows_through_it(browser, server):
+    g = hd_tinted(browser, server)                                       # (catSeen reads a colour: a far tint, asserted; the grass's own #b8e0a0 read 0.345 behind a tree, #731)
     g.stamp(0, 1, ["T"])
     g.rest()
     seen = g.js("HdLook.catSeen()")
-    assert .3 < seen < .9, seen                                         # (a whole hole in the tree showed all of you: 1; the tree whole: under .3)
+    hits = g.js("HdLook.catHits()")   # (the px of you found on the screen: X, Y, your colour, the screen's. A red's picture was a green's, you hidden: a Mac, 1 run in 10, 0.29 to 0.345)
+    state = g.js("'win ' + HdLook.win.kind + ' ce ' + HdLook.win.ce + ' on ' + HdLook.win.on + ' busy ' + HdLook.busy + ' share ' + HdLook.rawShare + ' hid ' + HdLook.rawHid + ' work ' + JSON.stringify(HdLook.work) + ' listed ' + HdLook.listed()")
+    later = [] if seen == 0 else [(g.frames(2), g.js("HdLook.catSeen()"))[1] for _ in range(4)]
+    me = g.js("(() => { const s = HdLook.seen && HdLook.seen.me; return s ? [s.canvas.width, s.canvas.height, s.fx, s.fy].join() : 'no sprite'; })()")
+    px = g.js("[...document.querySelectorAll('canvas')].map((c) => c.id + ':' + c.width + 'x' + c.height).join(' ')")
+    assert seen == 0, f"seen {seen}; px found (X,Y, yours r,g,b, the screen's r,g,b), the first 8 of {hits.count('|') + 1}: {' | '.join(hits.split(' | ')[:8])}; your sprite {me}; canvases {px}; {state}; then {later}"   # (the tree whole, none of you through it: CI measured exactly 0; any px of you seen is a hole in the tree)

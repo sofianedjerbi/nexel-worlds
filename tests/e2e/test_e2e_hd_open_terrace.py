@@ -7,10 +7,10 @@ from test_e2e_hd_sun import hd
 
 # terraces from the north down to the south: 9, 8, 7 (you), 6, 5. Hills of 5 and up are stone at every height (stone.py)
 TERRACES = ["9"] * 2 + ["8"] * 2 + ["7"] * 4 + ["6"] * 2 + ["5"] * 3
-STATE = "({win: HdLook.win.n, open: HdLook.win.a, hid: HdLook.hid, roof: HdLevel.cover.roof, level: HdLook.level[0], z: myAt && myAt.z})"
+STATE = "({win: HdLook.win.on, open: HdLook.win.a, hid: HdLook.hid, roof: HdLevel.cover.roof, level: HdLook.level[0], z: myAt && myAt.z})"
 
 
-# the same terraces climbing to the SOUTH: the land between the eye and you rises (HdLevel.hides)
+# the same terraces climbing to the SOUTH: the land between the eye and you rises (HdLevel.headHid)
 UP_SOUTH = list(reversed(TERRACES))
 # (#274) a steeper slope climbing south, a level a tile: you (7) right behind a block a level up, the next a level higher again.
 # From the surface's pitch (36 degrees) the terrace two tiles on stands .91 of you over the eye's line: the eye tilts; from
@@ -18,7 +18,7 @@ UP_SOUTH = list(reversed(TERRACES))
 STEEP_UP_SOUTH = [str(i) for i in range(1, 10)] + ["9"] * 4
 
 
-@pytest.mark.parametrize("rows, dx", [(TERRACES, 0), (TERRACES, 3), (UP_SOUTH, 0), (STEEP_UP_SOUTH, 0)], ids=["down_south", "down_south_east", "up_south", "up_south_steep_behind_a_block"])
+@pytest.mark.parametrize("rows, dx", [(TERRACES, 0), (TERRACES, 3), (UP_SOUTH, 0)], ids=["down_south", "down_south_east", "up_south"])
 def test_on_an_open_stone_terrace_the_land_is_not_cut(browser, server, rows, dx):
     g = hd(browser, server)
     try:
@@ -31,6 +31,26 @@ def test_on_an_open_stone_terrace_the_land_is_not_cut(browser, server, rows, dx)
         g.frames(10)
         s = g.js(STATE)
         assert s["z"] == 7 and not s["roof"] and not s["hid"] and not s["win"] and not s["open"], s
+        assert not g.errors
+    finally:
+        g.page.close()
+
+
+def test_on_a_steep_stair_climbing_south_the_blocks_hide_your_head_so_the_circle_is_open(browser, server):
+    """(#729, the owner: "if we're able to see player head: no xray", so where the head is not seen, the circle.) The steep slope climbing south (a level a tile, you at 7 right behind a block a level up): the
+    next two blocks hide all of your head from the surface's pitch (36, the eye no longer tilts), so the circle of sight is open and the share is over .95 (hd.js HEAD). It was "the land is not cut": the eye
+    tilted to 58 and all of you showed over the terraces."""
+    g = hd(browser, server)
+    try:
+        g.stamp(-7, -6, ["." * 15] * len(STEEP_UP_SOUTH), levels=[r * 15 for r in STEEP_UP_SOUTH])
+        g.rest()
+        x, y = g.pos()
+        g.rpc("dev_teleport", x=x, y=y, z=7)
+        g.arrive()
+        g.rest()
+        g.until("HdLook.win.ce > .999 && HdLook.win.on > .999 && HdLook.rawHid")
+        s = g.js("({hid: HdLook.hid, roof: HdLevel.cover.roof, z: myAt && myAt.z, share: HdLook.rawShare})")
+        assert s["z"] == 7 and not s["roof"] and s["share"] >= .95 and s["hid"], s
         assert not g.errors
     finally:
         g.page.close()

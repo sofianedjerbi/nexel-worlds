@@ -6,6 +6,7 @@ const Voxels = (() => {
   const one = new Map();
   const host = {
     column: (x, y) => (blockOf(x, y) ? WaterBed.column(x, y) : null),      // (clear water, waterbed.js: a water tile's is its bed)
+    space: (x, y) => (blockOf(x, y) ? spaceAt(x, y, WaterBed.column(x, y)) : null),    // (the land with what is built on it, cells.js: where you can walk, what hides you)
     waterTop: (x, y) => topAt(x, y),                            // (a hole that filled, a pool up on a hill: its face at its own height)
     water: (x, y) => { const g = gndAt(x, y) || "."; return wet(g) || g === ":"; },      // (under a bridge too: its deck is a model over it)
     flow: Flow.col,                                             // (water that runs, in the land's cells: flow.js)

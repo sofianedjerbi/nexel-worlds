@@ -22,12 +22,19 @@ def ridge(g):
 
 def test_behind_a_ridge_the_way_is_faint_and_through_the_window_it_is_whole(browser, server):
     """"Path rendering when hid by mountain": the dots were drawn over the land between the eye and the way. With
-    the x-ray window open the tunnel is shown and its dots are whole; shut (as when you have walked out, or a hill
+    the circle of sight open the dots inside it are whole (the tunnel past its edge is behind the ridge: one circle, no whole-tunnel window); shut (as when you have walked out, or a hill
     stands between), the dots behind the ridge are two faint px each, and the arrow at the screen's edge stays."""
     g = hd(browser, server)
+    x, y = g.pos()
     ridge(g)
+    g.wait("HdLook.win.ce > .999 && HdLook.win.on > .999 && WayShow.cur && !WayShow.busy && WayShow.dots > 0", 8000)
+    # each dot of the way on the ridge's side (columns x-1 to x+13 of the ridge, three rows south, nine high): whole if the circle is on its px (the shader's lens
+    # under half there, hd.js: the land over it is drawn faded), else behind the ridge; the dots past the ridge's east end are whole. The wrong ones are printed, with the circle
+    dots = g.js(f"""WayShow.cur.path.map((p) => [p.x, p.y, p.z, WayShow.hides(p.x, p.y, p.z), p.x - {x - 1} < 15 && HdLook.lens(p.x, p.y, p.z) >= .5, +HdLook.lens(p.x, p.y, p.z).toFixed(2), !!HdLook.openAt(p.x, p.y)])""")
+    wrong = [d for d in dots if d[3] != d[4]]
     n = g.js("[WayShow.hidden, WayShow.dots]")
-    assert n[1] >= 20 and n[0] <= 3, n                                      # (the last tiles of the tunnel, past the window: behind the ridge)
+    state = g.js("'win ' + HdLook.win.ce + ' ' + HdLook.win.on + ' circle ' + JSON.stringify(HdLook.win.c)")
+    assert not wrong and any(d[3] for d in dots) and not all(d[3] for d in dots), (str(wrong), str(dots), n, state)   # (the dots as [x, y, z, hidden, hidden by the rule]; some of each kind)
     g.js("HdLook.nowin = true")
     g.wait("HdLook.win.a === 0", 4000)
     g.rest(frames=3)

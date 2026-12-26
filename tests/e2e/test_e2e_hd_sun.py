@@ -8,7 +8,7 @@ from conftest import Game, new_name
 
 
 
-def hd(browser, server, size=(960, 540), sheet=None):
+def hd(browser, server, size=(960, 540), sheet=None, name=None):
     """A player on the HD tests' place (home.py: flat dry land, the same for every test), the meadow laid out round it:
     every run of a test on the same land. (It played where the player woke, by chance: the world's hills and the
     meadow's patches there were read with what the test laid out, one run in eight.) What tests before it on this
@@ -19,7 +19,7 @@ def hd(browser, server, size=(960, 540), sheet=None):
     if sheet:
         page.add_init_script(f"window.SHEET_AW = {sheet}")
     g = Game(page, server)
-    g.join(new_name(), 3)
+    g.join(name or new_name(), 3)
     g.js("setOpt('names', false); setOpt('hints', false)")
     x, y = home.PLACE
     g.rpc("dev_teleport", x=x, y=y)

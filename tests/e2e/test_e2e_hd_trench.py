@@ -1,7 +1,7 @@
 """A stair and a passage one tile wide in the HD look, and what stands in the x-ray window (vox_style_glsl.js,
 vox_style_land.js, vox_style.js, hd.js, hd_ease.js): a dug stair's treads under the land are warm steps, lighter at the top than at
 the bottom (its open ones are ground under the sky, lit as any is: test_e2e_hd_cut.py); over a passage one
-tile wide the section is the ground's height and the floor a whole tile of the hole; what stands in a deep room is as dim as its
+tile wide the floor is a whole tile of the hole, seen through the land (#716); what stands in a deep room is as dim as its
 floor, you are not; the plants over your room go and come over a few frames, not in one; a paint that is not there is
 never drawn as earth brown, and no px is drawn from one on ten walks down the stair and back (two_walks); on grey stone the hole has
 a darker lip."""
@@ -46,11 +46,11 @@ def test_a_stair_s_covered_treads_are_warm_steps_lighter_at_the_top_and_the_floo
     # sprite and shadow on its tile made it (149, 135, 115), not warm, one run in two.)
     assert lum(treads[7]) > lum(treads[8]), treads
     assert g.js("HdLook.raw()") == 0
-    # the passage at its foot, one tile wide, 14 deep, a roof three over its floor: the land over it is not drawn (hd_cutaway.js), its floor a good part of the hole
+    # the passage at its foot, one tile wide, 14 deep, a roof three over its floor: the land over it is seen through (test_e2e_hd_cutaway.py), its floor a good part of the hole
     at(g, x + 17, y, -14)
     a, b, w = (g.js(f"HdLook.screenOf({x + 17.5}, {y + dy}, {z})")[1] / g.js("zoom") for dy, z in ((0, -14), (1, -14), (0, -11)))
     floor, wall = b - a, a - w
-    assert g.js(f"HdLook.cut({x + 17}, {y})") == -12
+    assert [x + 17, y] in [t[:2] for t in g.js("HdLook.win.tiles")]
     assert floor / (floor + wall) >= .3, (floor, wall)                    # (from 58 degrees a tile's floor is 13.6 px, a level of wall 8.5: the floor a whole tile, a third of the hole; from 78.6 it was .6)
     assert warm(g.js(TILE, [x + 16, y, -14])) and g.js("HdLook.catSeen()") > .8
 
@@ -103,6 +103,10 @@ ON_YOU = "(() => { const p = myPos(), m = p && HdLook.screenOf(p.x + .5, p.y + .
 # it full (overs). That is the brown meadow of iteration 211 (db34745c): a full shown sheet wiped all its paints at once, and with
 # that undone the second walk down read 57000 raw px in one frame (stress run 51478732435); with it, 1 at the most. Walks 1 to 8
 # are on that sheet; walks 9 and 10 on the game's own, as the ten were on main.
+# the circle at the walk's end, as a string (pytest cuts dicts)
+SAY_WIN = "'win kind ' + HdLook.win.kind + ' ce ' + HdLook.win.ce + ' on ' + HdLook.win.on"
+
+
 def two_walks(browser, server, sheet=1024):
     """Two walks down the stair and back from a fresh page, every frame read: no px from a paint that is not there; then
     the shown land's paints lost: the counter sees it, and the land is its mean colour, not one earth brown. sheet: the
@@ -145,5 +149,5 @@ def two_walks(browser, server, sheet=1024):
     g.wait(SHOWN, timeout=8000)
     lost = g.js(PX, spot)
     assert g.js("HdLook.raw()") > 1000, g.js("HdLook.raw()")
-    assert grass[1] > grass[0] and not (lost[0] > lost[1] + 12), (grass, lost, g.js(WHERE, spot))   # (it was (107, 82, 64) whatever the land)
+    assert grass[1] > grass[0] and not (lost[0] > lost[1] + 12), (grass, lost, g.js(WHERE, spot), raw, g.js("HdLook.work"), g.js(SAY_WIN))   # (it was (107, 82, 64) whatever the land)
     assert not g.errors

@@ -90,6 +90,6 @@ const WayShow = (() => {
   api.land = () => landOf(cur, genKey);      // (for the land's painter: WayLand, above)
   const shown = () => ({cur, api, hops, fno});      // (what the picture draws, once a frame: wayshow_draw.js)
   const hide = () => WayDraw.hide(shown());
-  api.paint = (g, at, u, now, css, wall) => WayDraw.paint(g, at, u, now, css, wall, shown()); api.tick = tick; api.frame = () => { try { tick(performance.now()); } catch (e) { clear(); } };   // (once a frame, first: render.js frame)
+  api.paint = (g, at, u, now, css, wall) => WayDraw.paint(g, at, u, now, css, wall, shown()); api.tick = tick; api.hides = (x, y, z) => WayDraw.hides(x, y, z); api.frame = () => { try { tick(performance.now()); } catch (e) { clear(); } };   // (once a frame, first: render.js frame)
   return api;
 })();
