@@ -31,7 +31,7 @@ def test_down_a_passage_a_level_floor_has_no_band_a_step_up_its_riser_a_step_dow
     # (a band is a row of the floor darker ACROSS the passage: each row's median of three px across the floor's middle, .35 to .65
     #  of the tile. Not out to its sides: seen aslant, the passage's walls stand over the floor's edges there, more in some rows
     #  than others, and a median out to .2 and .8 went from the floor's grey to the walls' at one row: a "band" that was the walls)
-    across = [[g.js(PX, [x - 4 + k, y - 1 + .5 - i * .05, 0]) for k in (.35, .5, .65)] for i in range(70) if clear(x - 3.5, y - .5 - i * .05, 0) and all(g.js(f"HdLook.spaceAt({x - 4}, Math.floor({y - .5 - i * .05 + e}))") is not None for e in (-.02, .02))]   # (the floor of YOUR space: past its end the floor is the land's own, cold, a step in light that is the edge of what you see, not a band across the way)
+    across = [[g.js(PX, [x - 4 + k, y - 1 + .5 - i * .05, 0]) for k in (.35, .5, .65)] for i in range(70) if clear(x - 3.5, y - .5 - i * .05, 0)]
     assert len(across) >= 12, f"only {len(across)} rows of the level passage are in the circle (nothing to prove)"
     level = [sorted(lum(c) for c in row)[1] for row in across]
     med = sorted(level)[len(level) // 2]
@@ -101,10 +101,14 @@ def test_the_circle_opens_the_same_to_the_left_and_to_the_right_of_a_symmetric_p
     assert not odd, f"tiles (dx, dy from you) in your space on one side and not the mirror one: {odd}; your space: {sorted(seen)}"
 
 
-def _land_with_open_tiles(g, open_tiles, passage_to=-2):
-    """A four-high hill with a passage north from a corridor, roofed up to dy -4, and `open_tiles` (dx, dy): floor at your level, no roof, under the sky."""
+def _land_with_open_tiles(g, open_tiles, passage_to=-2, level_of=None, meadow=None):
+    """A four-high hill with a passage north from a corridor, roofed up to dy -4, and `open_tiles` (dx, dy): floor at your level, no roof, under the sky
+    (`level_of`: a level of its own for some of them; `meadow`: a level for all the open ground north of the passage's end, dy -7 to -5, the rest of the row)."""
     x, y = g.pos()
     lv = {(dx, -1): "0" for dx in range(-6, 7)} | {(0, dy): "0" for dy in range(-4, -1)} | {t: "0" for t in open_tiles}
+    lv |= level_of or {}
+    open_tiles = list(open_tiles) + [(dx, dy) for dx in range(-8, 9) for dy in range(-7, -4) if meadow and (dx, dy) not in lv]
+    lv |= {t: meadow for t in open_tiles if t not in lv}
     rows = ["".join("-" if (dx, dy) in lv else "." for dx in range(-8, 9)) for dy in range(-7, 2)]
     covered = lambda dx, dy: (dx, dy) in lv and (dx, dy) not in open_tiles
     g.stamp(-8, -7, ["." * 17] * 9, levels=["4" * 17] * 9)
@@ -139,3 +143,23 @@ def test_a_tunnel_s_mouth_into_a_one_wide_cutting_to_the_meadow_is_not_your_spac
     x, y = _land_with_open_tiles(g, [(0, -5), (0, -6), (0, -7)], passage_to=-2)
     inside = [(dx, dy) for dx, dy in ((0, -5), (0, -6), (0, -7)) if g.js(f"HdLook.spaceAt({x + dx}, {y + dy})") is not None]
     assert not inside, f"tiles of the cutting in your space: {inside}"
+
+
+def test_a_shaft_with_a_step_up_and_a_step_down_in_its_floor_is_lit_like_the_passage(browser, server):
+    """#729, one logic: the patch of joined open air is walked as the game walks, a step of one level up or down included. A shaft one tile wide whose floor
+    steps up and down again, with the hill's wall at its end, is shut in by land on every side: the cave's (a step down ended the patch as outdoors, the shaft went dark)."""
+    g = hd(browser, server)
+    calm(g)
+    x, y = _land_with_open_tiles(g, [(0, -5), (0, -6)], passage_to=-2, level_of={(0, -5): "1"})
+    out = [(dx, dy) for dx, dy in ((0, -5), (0, -6)) if g.js(f"HdLook.spaceAt({x + dx}, {y + dy})") is None]
+    assert not out, f"tiles of the stepped shaft (dx, dy from you) not in your space: {out}; your space north of you: {[(dy, g.js(f'HdLook.spaceAt({x}, {y + dy})')) for dy in range(-8, 0)]}"
+
+
+def test_a_hollow_one_block_deep_in_the_meadow_outside_a_tunnel_s_mouth_is_not_your_space(browser, server):
+    """#729, one logic: a step up onto land you can step onto does not close a patch. A tunnel comes out in a hollow one block deep in a meadow one level
+    higher: the patch goes up onto the meadow and on past the reach, it is outdoors (a step up counted as a wall, the hollow entered the cave's space)."""
+    g = hd(browser, server)
+    calm(g)
+    x, y = _land_with_open_tiles(g, [(0, -5)], passage_to=-2, meadow="1")
+    inside = [(dx, dy) for dx, dy in ((0, -5),) if g.js(f"HdLook.spaceAt({x + dx}, {y + dy})") is not None]
+    assert not inside, f"tiles of the hollow in your space: {inside}"

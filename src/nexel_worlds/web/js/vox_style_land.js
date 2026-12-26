@@ -16,7 +16,7 @@
 //      are their own faces, below.
 //   2. ONE MATERIAL: a cell is stone at and under its tile's stone height, earth over it (the world's own rule, stone.py made_of; here
 //      VoxPaint.rocky, a block put there by somebody: its own). Every face of a cell is painted as that cell is: a top with its ground (grass,
-//      sand, snow, a floor) only where it is the land's top under the sky or a floor; the side of a cell, the cut's section and the cut's first line
+//      sand, snow, a floor) only where it is the land's top under the sky or a floor; the side of a cell
 //      with the cell's own material, earth or stone, never the grass over it.
 //   3. WHOLE ART PX: a face shows its paint px for px, 16 of them a tile, a level's 16 rows a level: never stretched. Where the eye sees fewer
 //      px than the paint has (a face seen aslant, a level foreshortened), whole rows or columns are left out (vox_style_glsl.js pick, whole),
@@ -25,9 +25,8 @@
 //      cut has opened, no px of a paint that is not there (raw, em).
 //   5. LIGHT, NOT PAINT, TELLS DEPTH AND PLACE: lips, feet, mouths' shadows, the window's dimming and the strata's steps are light laid over a
 //      face's own paint (flags in e, vox_style_glsl.js), never another paint in its place.
-// Where the code still breaks it (to route through the rule, then strike from this list): the cut's section takes stone or earth from the
-// surface's top cell and your height, not from each cell it shows (vox_style.js sectAt, flag 8388608); its first line is the land's own
-// top px, grass on a meadow (vox_style_glsl.js wn 11);
+// Where the code still breaks it (to route through the rule, then strike from this list): (the circle of sight, #716, has no section and no first line:
+// the land over your space is seen through, never cut)
 // a fence's 12 rows of paint over a whole level's height (hd_fences.js, 4/3); a roof's rows over its pitched face, longer than
 // they are (hd_blocks.js: flat roofs, or roof art with a row for each px of the slope).
 const VoxStyleLand = (() => {
