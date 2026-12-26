@@ -195,3 +195,18 @@ def test_the_circle_s_rim_shows_the_back_wall_to_its_top_not_the_meadow_behind_t
     cols = {dx: g.js(scan, [mid[0] + dx, mid[1] - 130, mid[1] + 130]) for dx in (0, 12, 24, 36, 48)}
     bad = {dx: c for dx, c in cols.items() if "g" in c.lstrip("g")}
     assert not bad, "columns (px right of the passage's middle) where meadow green comes back after the hill's top: " + " | ".join(f"{dx}: {c}" for dx, c in bad.items())
+    scan = """([cx0, y0, y1, n, me]) => { const k = devicePixelRatio, bad = [], D = (d, a, b) => Math.abs(d[a] - d[b]) + Math.abs(d[a + 1] - d[b + 1]) + Math.abs(d[a + 2] - d[b + 2]);
+      for (let j = 0; j < n; j++) { const cx = cx0 + j / 4; if (Math.abs(cx - me) < 24) continue; const d = HdLook.read(Math.round(cx * k), Math.round(y0 * k), 1, Math.round((y1 - y0) * k)).data, rows = d.length / 4;
+        for (let r = 1; r + 3 < rows; r++) for (const len of [1, 2]) { const a = (r - 1) * 4, z = (r + len) * 4;                          // (the rows r .. r+len-1 against the row above and the row below)
+          if (D(d, a, z) > 24) continue; let all = true; for (let q = r; q < r + len; q++) if (D(d, q * 4, a) <= 40 || D(d, q * 4, z) <= 40) all = false;
+          if (all) { bad.push([cx - cx0, r, len, [a, r * 4, z].map(i => d.slice(i, i + 3).join(','))]); break; } } } return bad; }"""   # (a sliver: one or two px rows of a colour far from the rows above and below, which are alike: a line. A fade or a gradient moves by steps, a tuft is three rows or more. Columns every quarter px from the passage's middle to 48 px east of it, but not those of your own sprite)
+    for size in ({"width": 1200, "height": 800}, {"width": 390, "height": 844}):                  # (the screen and a phone's)
+        g.page.set_viewport_size(size)
+        for dy in (-2, -3, -4, -5):                                                               # (and along the passage: the circle's rim goes over its back wall from each place)
+            g.rpc("dev_teleport", x=x - 4, y=y + dy, z=0)
+            g.wait("HdLook.win.a === 1 && HdLook.win.ce >= .999 && !HdLook.busy", timeout=8000)
+            quiet(g)
+            mid = g.js(SCR, [x - 3.5, y - 4, 0])
+            me = g.js(SCR, [x - 4, y + dy, 0])                                                        # (not the columns of your own body: its sprite is no meadow, and not below it: the passage's mouth opens on the meadow)
+            bad = g.js(scan, [mid[0], mid[1] - 130, me[1] - 30, 193, me[0]])
+            assert not bad, f"viewport {size}, you at dy {dy}: a sliver (a line of one or two px of a colour far from the rows above and below, which are alike) in the rim: {len(bad)} columns (px east of the passage's middle, row from the scan's top, rows, colours above/in/below), the first: {bad[:2]}"
