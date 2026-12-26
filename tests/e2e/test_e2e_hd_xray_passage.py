@@ -1,0 +1,76 @@
+"""Down a passage in the HD look (split out of test_e2e_hd_xray.py, one file a concern, tests/test_code_size.py): a level floor has no band across it, a step up shows its
+riser, a step down its rim; a shaft at a passage's end is a level floor, not a band. #729: read from where you stand, on the px the circle clears (HdLook.lens)."""
+
+from test_e2e_hd_sun import hd
+from test_e2e_hd_window import PX
+from test_e2e_hd_xray import SCR, calm, far, lum, quiet
+
+
+def test_down_a_passage_a_level_floor_has_no_band_a_step_up_its_riser_a_step_down_its_lip(browser, server):
+    """doben1: "see the line in the path in front of me? I am unable to tell whether it goes up or down." Three passages north
+    from your corridor: one level, one a level up, one a level down."""
+    g = hd(browser, server)
+    calm(g)
+    x, y = g.pos()
+    lv = {(dx, -1): "0" for dx in range(-6, 7)}
+    for dy in range(-6, -1):
+        lv[(-4, dy)], lv[(0, dy)], lv[(4, dy)] = "0", "0" if dy > -4 else "1", "0" if dy > -4 else "a"
+    rows = ["".join("-" if (dx, dy) in lv else "." for dx in range(-8, 9)) for dy in range(-7, 2)]
+    g.stamp(-8, -7, ["." * 17] * 9, levels=["4" * 17] * 9)                              # (an earth hill, four high: in a stone one, five and over, the floors are stone: too pale for a lit lip, test_e2e_hd_trench.py)
+    g.stamp(-8, -7, rows, levels=["".join(lv.get((dx, dy), "4") for dx in range(-8, 9)) for dy in range(-7, 2)],
+            roofs=[r.replace("-", "4").replace(".", "0") for r in rows], heads=[r.replace("-", "2").replace(".", "0") for r in rows])
+    # (#729: you see through a circle round you, 24 px clear, not a window over the whole passage: each claim is read from where you stand at that passage, on the px the circle
+    #  clears (HdLook.lens < .5), as many as the claim needs. The passages are 3 to 4 tiles from one another: from your corridor the other two are land)
+    def at(dx, dy):
+        g.rpc("dev_teleport", x=x + dx, y=y + dy, z=0)
+        g.wait("HdLook.win.a === 1 && HdLook.win.ce >= .999 && !HdLook.busy", timeout=8000)     # (the circle open and at rest: where it is eased, a px read is of its fade)
+        quiet(g)
+    clear = lambda px, py, z: g.js(f"HdLook.lens({px}, {py}, {z}) < .02")           # (whole clear: not on the circle's fade, where the land shows through)
+    at(-3, -1)                                                                # (beside the passage's mouth, not in it: your body stood over its floor's px)
+    col = lambda dx, z: [g.js(PX, [x + dx + .5, y - 1 + .5 - i * .05, z]) for i in range(70)]
+    # (a band is a row of the floor darker ACROSS the passage: each row's median of three px across the floor's middle, .35 to .65
+    #  of the tile. Not out to its sides: seen aslant, the passage's walls stand over the floor's edges there, more in some rows
+    #  than others, and a median out to .2 and .8 went from the floor's grey to the walls' at one row: a "band" that was the walls)
+    across = [[g.js(PX, [x - 4 + k, y - 1 + .5 - i * .05, 0]) for k in (.35, .5, .65)] for i in range(70) if clear(x - 3.5, y - .5 - i * .05, 0)]
+    assert len(across) >= 12, f"only {len(across)} rows of the level passage are in the circle (nothing to prove)"
+    level = [sorted(lum(c) for c in row)[1] for row in across]
+    med = sorted(level)[len(level) // 2]
+    assert min(level) > med * .8, f"median {med:.1f}; rows at or under .8 of it (row, lum): {[(i, round(v, 1)) for i, v in enumerate(level) if v <= med * .8]}; all rows: {' '.join(str(round(v)) for v in level)}; px of row 0..2: {across[:3]}; lens at the sample {g.js(f'HdLook.lens({x - 3.5}, {y - .5}, 0)')}, screen {g.js(SCR, [x - 3.5, y - .5, 0])}, you {g.js(SCR, [x + .5, y - .5, 0])}, win {g.js(f'HdLook.winAt({x - 4}, {y - 1})')}"   # level: no band across it (the dark rows: i * .05 of a tile north of y - .5)
+    at(0, -2)
+    up = [c for i, c in enumerate(col(0, 0)) if 30 <= i < 54 and clear(x + .5, y - .5 - i * .05, 0)]                                                     # (the step's edge is at y - 3.5 .. y - 4: its riser over the lower floor)
+    assert len(up) >= 10 and any(far(c, up[0]) > 40 for c in up), f"{len(up)} px in the circle: {up}"                            # a step up: its riser, another tone than the floor
+    at(4, -2)
+    down = [lum(g.js(PX, [x + 4.5, y - 3 + .01 + i * .015, 0])) for i in range(5)]
+    near, low = lum(g.js(PX, [x + 4.5, y - 3 + .2, 0])), lum(g.js(PX, [x + 4.5, y - 3.5, -1]))
+    lens = [round(g.js(f"HdLook.lens({x + 4.5}, {y - 3 + d}, {z})"), 2) for d, z in ((.01, 0), (.2, 0), (-.5, -1), (-1.5, -1))]
+    assert all(v < .02 for v in lens[:3]), f"lens at the lip rows, the near floor, the lower floor .5 north of the lip: {lens}"
+    # (#729, the owner's one rule: your lantern is whole 3 tiles round you and the circle clears 1.5, so the floors of both levels are at full light and the old claim, the near floor's edge lit
+    #  over the lower floor darker, is gone. The step down is seen as the edge itself: a dark row of the step's rim between two floors of one tone)
+    assert min(down) < near * .75 and abs(near - low) < near * .15, f"lip rows {[round(v) for v in down]}, near floor {near:.0f}, lower floor {low:.0f}"   # a step down: the near floor's edge, lit, over the lower floor, darker (its lip was one row of paint: left out at this pitch)
+
+
+def test_a_shaft_at_a_passage_s_end_is_a_level_floor_not_a_band(browser, server):
+    """doben1's cave: a passage north from his corridor ends in a shaft open to the sky, its floor level with the passage's. It was a
+    dark band across the way (a mouth's shade laid on it, the hole's step of shade): "up or down?". Up the passage into the shaft
+    no row is much darker than the passage: a level floor reads level."""
+    g = hd(browser, server)
+    calm(g)
+    x, y = g.pos()
+    lv = {(dx, -1): "0" for dx in range(-6, 7)} | {(0, dy): "0" for dy in range(-5, -1)}
+    rows = ["".join("-" if (dx, dy) in lv else "." for dx in range(-8, 9)) for dy in range(-7, 2)]
+    covered = lambda dx, dy: (dx, dy) in lv and dy > -5                     # (the shaft: (0, -5), open to the sky, land north, east, west of it)
+    g.stamp(-8, -7, ["." * 17] * 9, levels=["4" * 17] * 9)
+    g.stamp(-8, -7, rows, levels=["".join(lv.get((dx, dy), "4") for dx in range(-8, 9)) for dy in range(-7, 2)],
+            roofs=["".join("4" if covered(dx, dy) else "0" for dx in range(-8, 9)) for dy in range(-7, 2)],
+            heads=["".join("2" if covered(dx, dy) else "0" for dx in range(-8, 9)) for dy in range(-7, 2)])
+    g.rpc("dev_teleport", x=x, y=y - 1, z=0)
+    g.wait("HdLook.win.a === 1 && !HdLook.busy", timeout=8000)
+    quiet(g)
+    # (up the passage's middle, y - 1.1 to y - 4, then the shaft's floor to y - 4.55, short of its north wall's foot: that wall's
+    #  foot shade (vox_style_glsl.js, 7 px out in three steps) ends 5.8 px out, at y - 4.64, and the last px read at y - 4.65 was
+    #  in it or not by a part of a px, by where you woke: 140 against 173, one run in five)
+    way = [lum(g.js(PX, [x + .5, y - 1.1 - i * .05, 0])) for i in range(70)]
+    passage, shaft = way[:56], way[62:]
+    med = sorted(passage)[len(passage) // 2]
+    assert min(shaft) > med * .7 and max(shaft) - min(shaft) < .05 * med, f"{med} {' '.join(str(round(v)) for v in way)}"   # no band: one tone across the shaft's floor, lit by your lantern as the passage is (it was 51 against 173, darkest at the passage's end: the walls' corner shade, the sun's, a mouth's).
+    # (.7: the shaft's floor is its own tile's paint under the sky, the passage's the soil under the land: a little darker, the same light)

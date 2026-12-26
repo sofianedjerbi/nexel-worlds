@@ -44,6 +44,7 @@ def quiet(g):
 # north-east, and a separate cave south-west no way joins (dx, dy from where you were)
 CAVE = {(dx, -2) for dx in range(-8, 9)} | {(0, dy) for dy in range(-6, -2)} | {(dx, dy) for dx in (-5, 5) for dy in range(-1, 3)} | \
        {(dx, dy) for dx in range(6, 10) for dy in range(-6, -3)} | {(8, -3)}
+SIGHT = 7                                                                   # (vox_land_space.js SIGHT: tiles of your space made, the circle's reach and a margin)
 APART = {(dx, dy) for dx in (-9, -8) for dy in (2, 3)}
 
 
@@ -51,7 +52,12 @@ def test_the_window_opens_the_whole_cave_you_are_in_and_not_another(browser, ser
     """The owner in a cave under a stone plateau, the porthole round him: "the whole point of x-ray is to unlock the whole view
     of a cave entirely, not a little circle. I'm blind in that cave!" Every floor of the cave you are in, its branches and its
     room, is seen where the screen shows it; a cave no way joins stays under the stone; its sides are cut in whole art px, no checker
-    (owner: "that x-ray you did created awful borders": a 4x4 dither down every side)."""
+    (owner: "that x-ray you did created awful borders": a 4x4 dither down every side).
+
+    #729, the owner's one rule (circle-spec.md point 3, "the window in your space's whole shape ... delete them"): the window is no longer the cave's whole shape. The floors of
+    your cave in a straight line of air within SIGHT tiles of you are in it and seen, what is past SIGHT + 1 tiles (the far end of the corridor, the room) is not; the other
+    cave still has no window. Gone with the whole shape: every floor of the cave seen from one end,
+    and the edge looks B and C (HdLook.edge, read nowhere since 46a58c91: B and C were the same picture); the side's no-checker check stays."""
     g = hd(browser, server)
     calm(g)
     x, y = g.pos()
@@ -65,35 +71,29 @@ def test_the_window_opens_the_whole_cave_you_are_in_and_not_another(browser, ser
     W, H = g.js("[innerWidth, innerHeight]")
     stone = g.js(PX, [x - 8.5, y + 2.5, 5])                                 # (the plateau's top, far from the caves and past the land's cut round you)
     on = lambda p: 8 < p[0] < W - 8 and 8 < p[1] < H - 60
-    shut, opened = [], []
+    shut, opened, leak = [], [], []
     for dx, dy in sorted(CAVE | APART):
         if not on(g.js(SCR, [x + dx + .5, y + dy + .5, 0])):
             continue
         c, w = g.js(PX, [x + dx + .5, y + dy + .5, 0]), g.js(f"HdLook.winAt({x + dx}, {y + dy})")
         if (dx, dy) in APART and (w is not None or not (max(c) - min(c) < 20 and lum(c) > 50)):     # (opened: in the window, or not stone's grey. It was within 40 of one px of the top's stone: the plateau's top has its darker px, [142, 150, 143] against [159, 165, 157])
             opened.append(((dx, dy), c, w))
-        elif (dx, dy) in CAVE and (w is None or far(c, stone) <= 40):
+        elif (dx, dy) in CAVE and (dx == 0 or dy == -2) and max(abs(dx), abs(dy + 2)) <= SIGHT and (w is None or far(c, stone) <= 40):
             shut.append(((dx, dy), c, w))
+        elif (dx, dy) in CAVE and max(abs(dx), abs(dy + 2)) > SIGHT + 1 and w is not None:
+            leak.append(((dx, dy), w))
     seen = [t for t in CAVE if on(g.js(SCR, [x + t[0] + .5, y + t[1] + .5, 0]))]
     assert len(seen) >= 30, seen                                             # (most of the cave is on the screen)
-    assert not shut, (shut, stone)                                            # every floor of it is seen, in the window (it was a circle 4 tiles round you: the branches under the stone)
+    assert not shut, f"a floor of your cave in a straight line of air within {SIGHT} tiles is shut: {shut}; stone {stone}"     # (#729) the floors the circle reaches are in the window and seen
+    assert not leak, f"a floor of your cave past {SIGHT + 1} tiles is in the window: {leak}"                                 # (#729) the cave's far branches and room are not looked through
     assert not opened, (opened, stone)                                        # the other cave: no window on it, the plateau's top over it
-    # the side: across the corridor's west end (its floor at dx -8), art px by art px, in each look
-    a, b = g.js(SCR, [x - 10, y - 2, 0]), g.js(SCR, [x - 6, y - 1.4, 0])
+    # the side: across the window's west end (the corridor's floor at dx -SIGHT, #729), art px by art px, in each look
+    a, b = g.js(SCR, [x - SIGHT - 2, y - 2, 0]), g.js(SCR, [x - SIGHT + 2, y - 1.4, 0])
     rows = {e: g.js(ROWS, [e, a[0], a[1], b[0], b[1]]) for e in ("B", "C", "A")}
     for e, rs in rows.items():
         bad = [(j, i) for j, r in enumerate(rs) for i in range(len(r) - 3)
                if far(r[i], r[i + 2]) < 12 and far(r[i + 1], r[i + 3]) < 12 and far(r[i], r[i + 1]) > 40]
         assert not bad, (e, bad[:5], [r[max(0, bad[0][1] - 3):bad[0][1] + 6] for r in rs] if bad else None)        # no checker: no px alternating with another along a row (the dither did, a px each)
-    diff = [[i for i in range(len(rb)) if far(rb[i], rc[i]) > 30] for rb, rc in zip(rows["B"], rows["C"])]
-    first = [(j, [i for n, i in enumerate(d) if i - d[0] == n]) for j, d in enumerate(diff) if d]                     # (the first run of px B changes, from the kept land in: the fade; the floor's foot shade further in is each look's own)
-    assert len(first) >= len(diff) // 2 and all(1 <= len(f) <= 4 for _, f in first), diff     # B: the kept land comes back over 3 px or so, side by side (solid steps of opacity), crisp in C
-    # (the fade starts where the kept stone is: the px before it is stone's grey. It was within 40 of one px of the top's
-    #  stone, the row's fifth: the cut's side is that stone a step darker a level, with its seams (99 against 159), and
-    #  which of them is just before the fade is by where you woke: 4 runs in 5)
-    grey = lambda c: max(c) - min(c) < 20 and lum(c) > 50
-    assert all(grey(rows["B"][j][f[0] - 1]) for j, f in first), [(j, rows["B"][j][f[0] - 1]) for j, f in first]
-    assert g.js("HdLook.edge") == "B"
 
 
 # the owner's gorge (doben8, caves -11,-40): cliffs 12 high, a river in two depths and a cliff's corner in it
@@ -144,37 +144,6 @@ def test_a_pit_s_floor_is_shaded_by_its_walls_not_in_tile_squares(browser, serve
     mid = lum(g.js(PX, [x + .5, y + .5, -2]))
     foot = lum(g.js(PX, [x + .5, y - 1 + .04, -2]))
     assert foot < mid * .9, (foot, mid)                                       # at the north wall's foot: its shade
-
-
-def test_down_a_passage_a_level_floor_has_no_band_a_step_up_its_riser_a_step_down_its_lip(browser, server):
-    """doben1: "see the line in the path in front of me? I am unable to tell whether it goes up or down." Three passages north
-    from your corridor: one level, one a level up, one a level down."""
-    g = hd(browser, server)
-    calm(g)
-    x, y = g.pos()
-    lv = {(dx, -1): "0" for dx in range(-6, 7)}
-    for dy in range(-6, -1):
-        lv[(-4, dy)], lv[(0, dy)], lv[(4, dy)] = "0", "0" if dy > -4 else "1", "0" if dy > -4 else "a"
-    rows = ["".join("-" if (dx, dy) in lv else "." for dx in range(-8, 9)) for dy in range(-7, 2)]
-    g.stamp(-8, -7, ["." * 17] * 9, levels=["4" * 17] * 9)                              # (an earth hill, four high: in a stone one, five and over, the floors are stone: too pale for a lit lip, test_e2e_hd_trench.py)
-    g.stamp(-8, -7, rows, levels=["".join(lv.get((dx, dy), "4") for dx in range(-8, 9)) for dy in range(-7, 2)],
-            roofs=[r.replace("-", "4").replace(".", "0") for r in rows], heads=[r.replace("-", "2").replace(".", "0") for r in rows])
-    g.rpc("dev_teleport", x=x, y=y - 1, z=0)
-    g.wait("HdLook.win.a === 1 && !HdLook.busy", timeout=8000)
-    quiet(g)
-    col = lambda dx, z: [g.js(PX, [x + dx + .5, y - 1 + .5 - i * .05, z]) for i in range(70)]
-    # (a band is a row of the floor darker ACROSS the passage: each row's median of three px across the floor's middle, .35 to .65
-    #  of the tile. Not out to its sides: seen aslant, the passage's walls stand over the floor's edges there, more in some rows
-    #  than others, and a median out to .2 and .8 went from the floor's grey to the walls' at one row: a "band" that was the walls)
-    across = [[g.js(PX, [x - 4 + k, y - 1 + .5 - i * .05, 0]) for k in (.35, .5, .65)] for i in range(70)]
-    level = [sorted(lum(c) for c in row)[1] for row in across]
-    med = sorted(level)[len(level) // 2]
-    assert min(level) > med * .8, (med, [(i, round(v, 1)) for i, v in enumerate(level) if v <= med * .8])   # level: no band across it (the dark rows: i * .05 of a tile north of y - .5)
-    up = col(0, 0)[30:54]                                                     # (the step's edge is at y - 3.5 .. y - 4: its riser over the lower floor)
-    assert any(far(c, up[0]) > 40 for c in up), up                            # a step up: its riser, another tone than the floor
-    down = [lum(g.js(PX, [x + 4.5, y - 3 + .01 + i * .015, 0])) for i in range(5)]
-    near, low = lum(g.js(PX, [x + 4.5, y - 3 + .2, 0])), lum(g.js(PX, [x + 4.5, y - 4.5, -1]))
-    assert max(down) > near * 1.15 and max(down) > low * 1.3, (down, near, low)   # a step down: the near floor's edge, lit, over the lower floor, darker (its lip was one row of paint: left out at this pitch)
 
 
 def test_a_strip_under_a_plateau_is_open_to_its_back_corners(browser, server):
@@ -237,33 +206,6 @@ def test_under_the_open_sky_the_opened_strip_keeps_the_cut_land_s_sun_shade(brow
     (s1, m1), (s0, m0) = out
     assert m1 < m0 * .9, out                                                 # (the meadow is in the plateau's shade)
     assert abs(s1 / s0 - m1 / m0) < .04, out                                 # the strip as shaded as the meadow (it was lit: no shade in the window)
-
-
-def test_a_shaft_at_a_passage_s_end_is_a_level_floor_not_a_band(browser, server):
-    """doben1's cave: a passage north from his corridor ends in a shaft open to the sky, its floor level with the passage's. It was a
-    dark band across the way (a mouth's shade laid on it, the hole's step of shade): "up or down?". Up the passage into the shaft
-    no row is much darker than the passage: a level floor reads level."""
-    g = hd(browser, server)
-    calm(g)
-    x, y = g.pos()
-    lv = {(dx, -1): "0" for dx in range(-6, 7)} | {(0, dy): "0" for dy in range(-5, -1)}
-    rows = ["".join("-" if (dx, dy) in lv else "." for dx in range(-8, 9)) for dy in range(-7, 2)]
-    covered = lambda dx, dy: (dx, dy) in lv and dy > -5                     # (the shaft: (0, -5), open to the sky, land north, east, west of it)
-    g.stamp(-8, -7, ["." * 17] * 9, levels=["4" * 17] * 9)
-    g.stamp(-8, -7, rows, levels=["".join(lv.get((dx, dy), "4") for dx in range(-8, 9)) for dy in range(-7, 2)],
-            roofs=["".join("4" if covered(dx, dy) else "0" for dx in range(-8, 9)) for dy in range(-7, 2)],
-            heads=["".join("2" if covered(dx, dy) else "0" for dx in range(-8, 9)) for dy in range(-7, 2)])
-    g.rpc("dev_teleport", x=x, y=y - 1, z=0)
-    g.wait("HdLook.win.a === 1 && !HdLook.busy", timeout=8000)
-    quiet(g)
-    # (up the passage's middle, y - 1.1 to y - 4, then the shaft's floor to y - 4.55, short of its north wall's foot: that wall's
-    #  foot shade (vox_style_glsl.js, 7 px out in three steps) ends 5.8 px out, at y - 4.64, and the last px read at y - 4.65 was
-    #  in it or not by a part of a px, by where you woke: 140 against 173, one run in five)
-    way = [lum(g.js(PX, [x + .5, y - 1.1 - i * .05, 0])) for i in range(70)]
-    passage, shaft = way[:56], way[62:]
-    med = sorted(passage)[len(passage) // 2]
-    assert min(shaft) > med * .7 and max(shaft) - min(shaft) < .05 * med, f"{med} {' '.join(str(round(v)) for v in way)}"   # no band: one tone across the shaft's floor, lit by your lantern as the passage is (it was 51 against 173, darkest at the passage's end: the walls' corner shade, the sun's, a mouth's).
-    # (.7: the shaft's floor is its own tile's paint under the sky, the passage's the soil under the land: a little darker, the same light)
 
 
 def test_in_a_gorge_a_bank_s_corner_far_east_of_the_river_is_cut(browser, server):
